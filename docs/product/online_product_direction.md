@@ -12,7 +12,7 @@ Một vụ án hay không cần mọi người ngồi chung một bàn. Bất k�
 
 ## 2. Sứ mệnh
 
-Làm những vụ án tiếng Việt, bối cảnh Việt Nam, có logic chặt chẽ, chơi trọn vẹn trên trình duyệt, một mình hoặc cùng bạn bè từ xa.
+Làm những vụ án tiếng Việt, bối cảnh Việt Nam, có logic chặt chẽ, chơi trọn vẹn trên trình duyệt, một mình hoặc cùng bạn bè mà không cần gặp mặt.
 
 ## 3. Nguyên tắc sản phẩm
 
@@ -21,27 +21,28 @@ Năm nguyên tắc dùng để quyết định khi có tranh cãi về tính nă
 1. **Suy luận từ bằng chứng, không đánh đố.** Mọi đáp án phải suy ra được từ tài liệu trong case. Không có câu đố phi thực tế.
 2. **Ai cũng vào được, ai giỏi cũng có chỗ thử thách.** Người mới chọn trắc nghiệm; người thích thử thách tự lập luận. Bị kẹt thì có gợi ý theo từng mức.
 3. **Màn hình là dụng cụ điều tra.** Điện thoại nạn nhân, hiện trường 360°, bảng ghim manh mối tồn tại vì chúng giúp điều tra, không phải để trình diễn công nghệ.
-4. **Chơi cùng nhau là trải nghiệm chính.** Ưu tiên những gì làm cho buổi chơi nhóm từ xa trôi chảy hơn.
+4. **Chơi cùng nhau là trải nghiệm chính.** Ưu tiên những gì làm cho buổi chơi nhóm online trôi chảy hơn.
 5. **Li kì, nhức đầu, cãi nhau vui.** Hồi hộp vừa phải, không kinh dị nặng.
 
 ---
 
-## 4. Cơ hội
+## 4. Cơ hội và cạnh tranh
 
 - **Thể loại phá án đã có người mua tại Việt Nam,** nhưng gần như toàn bộ ở dạng hộp giấy. Riêng Trace bán khoảng 5.500 bộ trong 12 tháng trên TikTok Shop (ước tính Kalodata).
-- **Hộp giấy cần mọi người ngồi cùng một chỗ.** Nhóm bạn ở xa nhau hiện chưa có lựa chọn nào trong thể loại này.
+- **Hộp giấy cần mọi người ngồi cùng một chỗ.** Nhóm bạn không gặp được nhau, hoặc đơn giản thích chơi online cùng nhau, hiện có ít lựa chọn trong thể loại này, chủ yếu là sản phẩm cá nhân quy mô nhỏ.
 - **Ở nước ngoài đã có các sản phẩm bán case chơi trên trình duyệt,** với giá khoảng $6–8 mỗi case hoặc thuê bao. Trong nước, bản online mới có một đối thủ thử nghiệm ở quy mô nhỏ.
-- **Điều chưa biết:** người chơi Việt có chịu trả tiền cho bản số hay không. Đây là câu hỏi cần trả lời trước khi đầu tư lớn (mục 9).
+- **Rào cản gia nhập thấp.** Đã xuất hiện nhiều game phá án online quy mô nhỏ do cá nhân tự làm (quan sát, chưa có số liệu về số lượng hay doanh thu). Công cụ làm web và AI khiến việc dựng một vụ án chơi được trên trình duyệt ngày càng dễ. Hệ quả: công nghệ một mình không giữ được khách. Lợi thế phải đến từ chất lượng vụ án (logic chặt, ít lỗi), trải nghiệm chơi nhóm trọn vẹn, và khả năng ra vụ án mới đều đặn nhờ Studio.
+- **Điều chưa biết:** người chơi Việt có chịu trả tiền cho bản số hay không. Đây là câu hỏi cần trả lời trước khi đầu tư lớn (xem [`online_trial_evaluation.md`](online_trial_evaluation.md)).
 
 ---
 
 ## 5. Khách hàng
 
-|              | Nhóm bạn ở xa                                      | Người chơi một mình                         |
+|              | Nhóm bạn chơi online                               | Người chơi một mình                         |
 | ------------ | -------------------------------------------------- | ------------------------------------------- |
-| Là ai        | Bạn bè khác thành phố, du học sinh                 | Fan trinh thám, true crime                  |
+| Là ai        | Bạn bè ở xa nhau; bận, khó hẹn gặp; hoặc quen chơi game online cùng nhau | Fan trinh thám, true crime                  |
 | Khi nào chơi | Một buổi tối đã hẹn, vừa gọi Zalo/Discord vừa chơi | Buổi tối, chơi từ từ, có thể chia nhiều lần |
-| Cần gì       | Một hoạt động chung không phụ thuộc khoảng cách    | Chơi ngay, không chờ giao hàng              |
+| Cần gì       | Một hoạt động chung mà không cần gặp mặt           | Chơi ngay, không chờ giao hàng              |
 | Ai trả tiền  | Người tạo phòng                                    | Chính người chơi                            |
 
 **Chưa nhắm tới:** cặp đôi ngồi cùng nhà (hộp giấy hợp hơn), doanh nghiệp làm team building (cần bán kiểu B2B), người dưới 16 tuổi.
@@ -54,7 +55,7 @@ Cả hai nhóm trên đều là giả thuyết. Dữ liệu sau khi mở bán s�
 
 | Với người chơi               | Cụ thể                                                                     |
 | ---------------------------- | -------------------------------------------------------------------------- |
-| Chơi cùng nhau dù ở xa       | Một phòng chung, mọi người thấy cùng tiến độ theo thời gian thực           |
+| Chơi cùng nhau không cần gặp mặt | Một phòng chung, mọi người thấy cùng tiến độ theo thời gian thực           |
 | Cảm giác điều tra thật       | Hồ sơ, lời khai, điện thoại nạn nhân, hiện trường 360°, bảng ghim manh mối |
 | Không bị kẹt đến mức bỏ cuộc | Gợi ý theo nhiều mức, chọn độ khó                                          |
 | Gần gũi                      | Tiếng Việt, bối cảnh và nhân vật Việt Nam                                  |
@@ -117,7 +118,7 @@ Thời lượng mục tiêu cho một case: một buổi tối, khoảng 1,5–2
 | Trải nghiệm có trọn vẹn không?   | Tỉ lệ chơi hết vụ án, mốc bị kẹt lâu nhất, số gợi ý đã dùng           |
 | Làm nội dung đủ nhanh không?     | Thời gian làm xong một vụ án                                          |
 
-Ngưỡng đánh giá cụ thể đặt trước khi mở bán, theo mục 9 của [`online_market_research.md`](online_market_research.md).
+Chỉ số, ngưỡng và quyết định sau bán thử: [`online_trial_evaluation.md`](online_trial_evaluation.md).
 
 ---
 
@@ -139,4 +140,4 @@ Giai đoạn sau chỉ bắt đầu khi giai đoạn trước đạt. Nếu giai
 1. Mức giá các gói và giá ra mắt.
 2. Số lượt tạo phòng nhóm mỗi license.
 3. Làm lưu tiến độ theo tài khoản trước hay sau khi bán thử.
-4. Ngưỡng đánh giá cho giai đoạn bán thử.
+4. Ngưỡng đánh giá cho giai đoạn bán thử: điền trong [`online_trial_evaluation.md`](online_trial_evaluation.md).

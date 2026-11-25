@@ -58,6 +58,7 @@ docs/
 | [`product/rating_leaderboard.md`](product/rating_leaderboard.md)                                               | Điểm thám tử, xếp hạng (chưa triển khai)                           |
 | [`product/online_market_research.md`](product/online_market_research.md)                                       | Nghiên cứu thị trường bản online, đối thủ, rào cản                 |
 | [`product/online_product_direction.md`](product/online_product_direction.md)                                   | Định hướng sản phẩm bản online: khách hàng, tính năng, mô hình bán |
+| [`product/online_trial_evaluation.md`](product/online_trial_evaluation.md)                                     | Khung đánh giá bán thử bản online: chỉ số, ngưỡng, quyết định      |
 
 ### Tư liệu gốc vụ án (`cases/<case_id>/`)
 
