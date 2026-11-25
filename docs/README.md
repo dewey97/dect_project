@@ -44,19 +44,20 @@ docs/
 
 ## Nghiệp vụ
 
-| Tài liệu                                                                                                       | Nội dung                                           |
-| :------------------------------------------------------------------------------------------------------------- | :------------------------------------------------- |
-| [`cases/case_000/01_design/case_design.md`](cases/case_000/01_design/case_design.md)                           | Case #000: bối cảnh, nhân vật, sự thật vụ án       |
-| [`cases/case_000/01_design/gameplay_design.md`](cases/case_000/01_design/gameplay_design.md)                   | Case #000: luồng điều tra, checkpoint, mở bộ hồ sơ |
-| [`cases/case_000/01_design/reinvestigation_hotspots.md`](cases/case_000/01_design/reinvestigation_hotspots.md) | Case #000: điểm khám xét lại hiện trường 360       |
-| [`cases/case_000/01_design/FIGMA_HANDOVER_SPEC.md`](cases/case_000/01_design/FIGMA_HANDOVER_SPEC.md)           | Case #000: bàn giao Figma                          |
-| [`cases/case_000/02_photos/ASSET_CATALOG.md`](cases/case_000/02_photos/ASSET_CATALOG.md)                       | Danh mục asset `public/` của Case #000             |
-| [`product/license_access.md`](product/license_access.md)                                                       | Mô hình cấp quyền Board Game / Online              |
-| [`product/license_technical.md`](product/license_technical.md)                                                 | Kỹ thuật license (JWT, RLS)                        |
-| [`product/business_model.md`](product/business_model.md)                                                       | Mô hình kinh doanh                                 |
-| [`product/financial_founder_model.md`](product/financial_founder_model.md)                                     | Chi phí, hòa vốn, founder                          |
-| [`product/rating_leaderboard.md`](product/rating_leaderboard.md)                                               | Điểm thám tử, xếp hạng (chưa triển khai)           |
-| [`product/online_market_research.md`](product/online_market_research.md)                                       | Nghiên cứu thị trường bản online, đối thủ, rào cản |
+| Tài liệu                                                                                                       | Nội dung                                                           |
+| :------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------- |
+| [`cases/case_000/01_design/case_design.md`](cases/case_000/01_design/case_design.md)                           | Case #000: bối cảnh, nhân vật, sự thật vụ án                       |
+| [`cases/case_000/01_design/gameplay_design.md`](cases/case_000/01_design/gameplay_design.md)                   | Case #000: luồng điều tra, checkpoint, mở bộ hồ sơ                 |
+| [`cases/case_000/01_design/reinvestigation_hotspots.md`](cases/case_000/01_design/reinvestigation_hotspots.md) | Case #000: điểm khám xét lại hiện trường 360                       |
+| [`cases/case_000/01_design/FIGMA_HANDOVER_SPEC.md`](cases/case_000/01_design/FIGMA_HANDOVER_SPEC.md)           | Case #000: bàn giao Figma                                          |
+| [`cases/case_000/02_photos/ASSET_CATALOG.md`](cases/case_000/02_photos/ASSET_CATALOG.md)                       | Danh mục asset `public/` của Case #000                             |
+| [`product/license_access.md`](product/license_access.md)                                                       | Mô hình cấp quyền Board Game / Online                              |
+| [`product/license_technical.md`](product/license_technical.md)                                                 | Kỹ thuật license (JWT, RLS)                                        |
+| [`product/business_model.md`](product/business_model.md)                                                       | Mô hình kinh doanh                                                 |
+| [`product/financial_founder_model.md`](product/financial_founder_model.md)                                     | Chi phí, hòa vốn, founder                                          |
+| [`product/rating_leaderboard.md`](product/rating_leaderboard.md)                                               | Điểm thám tử, xếp hạng (chưa triển khai)                           |
+| [`product/online_market_research.md`](product/online_market_research.md)                                       | Nghiên cứu thị trường bản online, đối thủ, rào cản                 |
+| [`product/online_product_direction.md`](product/online_product_direction.md)                                   | Định hướng sản phẩm bản online: khách hàng, tính năng, mô hình bán |
 
 ### Tư liệu gốc vụ án (`cases/<case_id>/`)
 
