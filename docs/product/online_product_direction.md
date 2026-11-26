@@ -96,12 +96,21 @@ Thời lượng mục tiêu cho một case: một buổi tối, khoảng 1,5–2
 
 - **Bán theo từng vụ án, trả một lần.** Không thu phí định kỳ.
 - **Chơi thử miễn phí phần đầu** để người chơi tin trước khi trả tiền.
-- **Một license:** chơi một mình không giới hạn, cộng một số lượt tạo phòng nhóm.
-- **Hướng giá đang cân nhắc:**
-  - Gói chơi một mình ở mức thấp.
-  - Gói cho cả nhóm, người tạo phòng trả.
-  - Giá ra mắt có thời hạn.
-  - Combo khi có từ 2 vụ án.
+- **Một license cho cả nhóm:** chơi một mình không giới hạn, tạo phòng nhóm không giới hạn. Người vào phòng chỉ cần nickname, không cần mua. Một người mua là cả nhóm chơi được.
+- **Một mức giá duy nhất, không tách gói một mình và gói nhóm** (đề xuất 2026-11-26, cần kiểm chứng):
+
+| | Giá | Lý do |
+|---|---|---|
+| Niêm yết | 149k/vụ án | Nhóm 4 người thì mỗi người ~37k. Bằng ~55% giá hộp 269k, nên ít kéo khách khỏi hộp hơn mức 69–89k cũ. Thấp hơn sản phẩm online nước ngoài cùng loại (~$8, ~200k) dù cho chơi nhóm |
+| Giá ra mắt | 99k, có hạn ngày rõ ràng | Giảm rào cản trong giai đoạn bán thử |
+| Người đã mua hộp | ~75k (giảm 50%) | Để mời bạn bè không ngồi cùng chơi chung |
+
+- **Tách gói chơi một mình rẻ hơn chỉ khi** bán thử cho thấy người chơi một mình chê giá.
+- **Rủi ro của phòng không giới hạn:** quán hoặc câu lạc bộ mua một license rồi tổ chức chơi thu tiền nhiều lượt. Cách xử lý:
+  - Giới hạn số người mỗi phòng, khoảng 6.
+  - Ghi "không dùng cho mục đích kinh doanh" trong điều khoản.
+  - Theo dõi số phòng mỗi license trong bán thử.
+- **Combo** khi có từ 2 vụ án.
 - **Quan hệ với hộp giấy:** mỗi vụ án viết một lần, bán được cả hai dạng. Bản online phục vụ những người hộp giấy không phục vụ được, không cạnh tranh với hộp giấy.
 
 **Điều kiện để mô hình này có lãi:** có người trả tiền, và ra được vụ án mới đều đặn. Cả hai điều kiện đều cần đo.
@@ -137,7 +146,6 @@ Giai đoạn sau chỉ bắt đầu khi giai đoạn trước đạt. Nếu giai
 
 ## 12. Quyết định còn mở
 
-1. Mức giá các gói và giá ra mắt.
-2. Số lượt tạo phòng nhóm mỗi license.
-3. Làm lưu tiến độ theo tài khoản trước hay sau khi bán thử.
-4. Ngưỡng đánh giá cho giai đoạn bán thử: điền trong [`online_trial_evaluation.md`](online_trial_evaluation.md).
+1. Chốt giá 149k / ra mắt 99k sau bán thử (mục 9).
+2. Làm lưu tiến độ theo tài khoản trước hay sau khi bán thử.
+3. Ngưỡng đánh giá cho giai đoạn bán thử: điền trong [`online_trial_evaluation.md`](online_trial_evaluation.md).

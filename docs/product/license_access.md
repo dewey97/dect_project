@@ -91,6 +91,8 @@ Bất kỳ ai submit đáp án → Case kết thúc → Phòng đóng
 
 > Cập nhật 2026-11-05: luồng chơi nhóm của **bản hộp** đã chốt trong [`group_play_realtime.md`](../architecture/group_play_realtime.md) (tạo phòng miễn phí, không trừ lượt). Luồng chơi nhóm của **bản online** (trừ `group_credits` hay không) để sau. Thuật ngữ: bước cuối gọi là "kết luận".
 
+> **Đề xuất thay thế (2026-11-26), chưa đổi code:** bỏ hai gói Solo/Party và việc tính lượt. Một license duy nhất cho mỗi vụ án: chơi một mình không giới hạn, tạo phòng nhóm không giới hạn, tối đa ~6 người/phòng. Giá đề xuất 149k, giá ra mắt 99k, người đã mua hộp ~75k. Lý do và rủi ro: mục 9 của [`online_product_direction.md`](online_product_direction.md). Khi chốt cần đổi: bảng `offers` (ẩn `solo`, `party`, `party-upgrade`, thêm 1 gói), bỏ trừ `group_credits` khi tạo phòng, đặt trần `maxPlayers` (code đang cho 1–99), cập nhật trang vụ án. Bảng gói bên dưới là spec code đang chạy.
+
 **Gói bán online (chốt 2026-11-09: chỉ 2 gói, bỏ gói Duo/Nhóm):**
 
 | Gói | SKU | Nội dung | Ai mua được |
