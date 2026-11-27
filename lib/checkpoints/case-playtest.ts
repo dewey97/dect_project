@@ -52,6 +52,12 @@ export function launchPlaytestFromCheckpoint(params: {
   // 1. Luôn coi như đã qua intro
   setStorageItem(caseStorageKey(caseId, "intro_seen"), "true");
 
+  // Flow câu hỏi: mọi tiền đề coi như đã giải, mục tiêu X đang mở.
+  setStorageItem(
+    caseStorageKey(caseId, "solved_checkpoints"),
+    JSON.stringify(ancestors.map((cp) => cp.checkpoint_id)),
+  );
+
   const investigatedSuspects: string[] = [];
   const solvedFollowups: string[] = [];
   const unlockedDossiers: string[] = ["ban_dau", "bo_a"];
@@ -81,7 +87,10 @@ export function launchPlaytestFromCheckpoint(params: {
       }
     } else if (kind === "indictment") {
       setStorageItem(caseStorageKey(caseId, "indictment_solved"), "true");
-      setStorageItem(caseStorageKey(caseId, "indictment_culprit"), sKey || "culprit");
+      setStorageItem(
+        caseStorageKey(caseId, "indictment_culprit"),
+        sKey || "culprit",
+      );
       unlockedDossiers.push("ket_luan");
     }
 

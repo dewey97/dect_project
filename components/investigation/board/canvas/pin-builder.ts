@@ -83,6 +83,13 @@ export type PinBuilderInput = {
         [key: string]: unknown;
       }>;
   victimName?: string;
+  /**
+   * Flow câu hỏi: chỉ giữ ghim checkpoint đang mở (đủ tiền đề `depends_on`).
+   * Bỏ trống (Studio) = hiện mọi ghim.
+   */
+  openCheckpointIds?: ReadonlySet<string>;
+  /** Checkpoint đã giải: ghim hiện trạng thái đã xong. */
+  solvedCheckpointIds?: ReadonlySet<string>;
 };
 
 /**
@@ -187,9 +194,12 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
 
       if (node.checkpoint_id) {
         const linkedCp = allCheckpoints.find(
-          (c) => c.id === node.checkpoint_id || (c as any).checkpoint_id === node.checkpoint_id,
+          (c) =>
+            c.id === node.checkpoint_id ||
+            (c as any).checkpoint_id === node.checkpoint_id,
         );
-        const cpBoardCfg = (linkedCp?.boardConfig || linkedCp?.board_config) as any;
+        const cpBoardCfg = (linkedCp?.boardConfig ||
+          linkedCp?.board_config) as any;
         if (cpBoardCfg?.hidden === true) return;
       }
 
@@ -204,13 +214,17 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
       let detail = node.title ? `Vật chứng / Khu vực: ${node.title}` : "";
       let photoUrl =
         cfg.photo_url ||
-        (cfg.display_mode === "photo" ? "/images/avatar_placeholder.svg" : undefined);
+        (cfg.display_mode === "photo"
+          ? "/images/avatar_placeholder.svg"
+          : undefined);
       let scale =
         typeof cfg.scale === "number" && cfg.scale > 0 ? cfg.scale : 1.0;
       const rotation = typeof cfg.rotation === "number" ? cfg.rotation : 0;
       let color = (cfg.note_style as PinPoint["color"]) || "yellow";
       let pinColor: PinPoint["pinColor"] = "yellow";
-      let noteColor: PinPoint["noteColor"] = (cfg.note_color as PinPoint["noteColor"]) || (cfg.note_style ? "white" : undefined);
+      let noteColor: PinPoint["noteColor"] =
+        (cfg.note_color as PinPoint["noteColor"]) ||
+        (cfg.note_style ? "white" : undefined);
       let pulseBorder: boolean | undefined = undefined;
 
       if (node.node_kind === "victim_phone") {
@@ -239,7 +253,9 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
           (vChar as unknown as { avatarUrl?: string })?.avatarUrl ||
           (vChar?.key ? input.sheetPhotoMap?.[vChar.key] : undefined) ||
           input.sheetPhotoMap?.["victim"] ||
-          (vChar?.key ? input.sheetPhotoMap?.[`avatar_${vChar.key}`] : undefined);
+          (vChar?.key
+            ? input.sheetPhotoMap?.[`avatar_${vChar.key}`]
+            : undefined);
         if (charAvatar) {
           photoUrl = charAvatar;
         } else if (!photoUrl) {
@@ -251,7 +267,7 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
       const victimChar =
         node.node_kind === "victim"
           ? (node.subject_key &&
-            characters.find((c) => c.key === node.subject_key)) ||
+              characters.find((c) => c.key === node.subject_key)) ||
             characters.find((c) => c.role === "victim")
           : undefined;
 
@@ -264,7 +280,8 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
         checkpointId: node.checkpoint_id || undefined,
         x: pos.x,
         y: pos.y,
-        label: cfg.pin_title || victimChar?.name || node.title || node.node_kind,
+        label:
+          cfg.pin_title || victimChar?.name || node.title || node.node_kind,
         detail,
         photoUrl,
         noteTextureUrl: undefined,
@@ -273,12 +290,18 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
         pinColor,
         noteColor,
         displayMode: cfg.display_mode || (photoUrl ? "photo" : "note"),
-        hasPin: Boolean(cfg.has_pin ?? (cfg.display_mode === "photo" || Boolean(photoUrl))),
+        hasPin: Boolean(
+          cfg.has_pin ?? (cfg.display_mode === "photo" || Boolean(photoUrl)),
+        ),
         isPolaroid: cfg.is_polaroid !== false,
-        textScale: typeof cfg.text_scale === "number" && cfg.text_scale > 0 ? cfg.text_scale : 1.0,
+        textScale:
+          typeof cfg.text_scale === "number" && cfg.text_scale > 0
+            ? cfg.text_scale
+            : 1.0,
         scale,
         rotation,
-        zIndex: typeof (cfg as any)?.z_index === "number" ? (cfg as any).z_index : 0,
+        zIndex:
+          typeof (cfg as any)?.z_index === "number" ? (cfg as any).z_index : 0,
         pulseBorder,
         actionType: "info",
       });
@@ -300,7 +323,8 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
   if (phoneCp) {
     const phoneCpId = phoneCp.id;
     processedCpIds.add(phoneCp.id);
-    if ((phoneCp as any).checkpoint_id) processedCpIds.add((phoneCp as any).checkpoint_id);
+    if ((phoneCp as any).checkpoint_id)
+      processedCpIds.add((phoneCp as any).checkpoint_id);
 
     const phoneNodeId = `${caseSlug}:phone_lookup:${phoneCpId || "system"}`;
     const phoneBoardCfg = (phoneCp.boardConfig || phoneCp.board_config) as any;
@@ -330,17 +354,31 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
         label: phoneBoardCfg?.pin_title || "Mở rộng điều tra",
         detail: phoneDetail,
         color: input.effectivePhoneSolved ? "cyan" : "yellow",
-        pinColor: phoneBoardCfg?.pin_color || (input.effectivePhoneSolved ? "cyan" : "yellow"),
+        pinColor:
+          phoneBoardCfg?.pin_color ||
+          (input.effectivePhoneSolved ? "cyan" : "yellow"),
         noteColor: phoneBoardCfg?.note_color || "white",
         displayMode: phoneBoardCfg?.display_mode || "note",
         hasPin: Boolean(phoneBoardCfg?.has_pin),
-        zIndex: typeof phoneBoardCfg?.z_index === "number" ? phoneBoardCfg.z_index : 0,
+        zIndex:
+          typeof phoneBoardCfg?.z_index === "number"
+            ? phoneBoardCfg.z_index
+            : 0,
         isSolved: input.effectivePhoneSolved,
         actionType: phoneCpId ? "sheet_checkpoint" : "info",
-        rotation: typeof phoneBoardCfg?.rotation === "number" ? phoneBoardCfg.rotation : 0,
-        scale: typeof phoneBoardCfg?.scale === "number" && phoneBoardCfg.scale > 0 ? phoneBoardCfg.scale : 1.0,
-        hasExplicitScale: typeof phoneBoardCfg?.scale === "number" && phoneBoardCfg.scale > 0,
-        hasExplicitRotation: typeof phoneBoardCfg?.rotation === "number" && phoneBoardCfg.rotation !== 0,
+        rotation:
+          typeof phoneBoardCfg?.rotation === "number"
+            ? phoneBoardCfg.rotation
+            : 0,
+        scale:
+          typeof phoneBoardCfg?.scale === "number" && phoneBoardCfg.scale > 0
+            ? phoneBoardCfg.scale
+            : 1.0,
+        hasExplicitScale:
+          typeof phoneBoardCfg?.scale === "number" && phoneBoardCfg.scale > 0,
+        hasExplicitRotation:
+          typeof phoneBoardCfg?.rotation === "number" &&
+          phoneBoardCfg.rotation !== 0,
       });
     }
   }
@@ -355,11 +393,12 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
   if (indictmentCp) {
     const indictmentCpId = indictmentCp.id;
     processedCpIds.add(indictmentCp.id);
-    if ((indictmentCp as any).checkpoint_id) processedCpIds.add((indictmentCp as any).checkpoint_id);
+    if ((indictmentCp as any).checkpoint_id)
+      processedCpIds.add((indictmentCp as any).checkpoint_id);
 
     const indictmentNodeId = `${caseSlug}:indictment:${indictmentCpId || "verdict"}`;
-    const indictmentBoardCfg =
-      (indictmentCp.boardConfig || indictmentCp.board_config) as any;
+    const indictmentBoardCfg = (indictmentCp.boardConfig ||
+      indictmentCp.board_config) as any;
     const isIndictmentHidden = indictmentBoardCfg?.hidden === true;
 
     if (!isIndictmentHidden) {
@@ -387,13 +426,27 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
         noteColor: indictmentBoardCfg?.note_color || "white",
         displayMode: indictmentBoardCfg?.display_mode || "note",
         hasPin: Boolean(indictmentBoardCfg?.has_pin ?? true),
-        zIndex: typeof indictmentBoardCfg?.z_index === "number" ? indictmentBoardCfg.z_index : 0,
+        zIndex:
+          typeof indictmentBoardCfg?.z_index === "number"
+            ? indictmentBoardCfg.z_index
+            : 0,
         isSolved: input.effectiveIndictmentSolved,
         actionType: indictmentCpId ? "sheet_checkpoint" : "info",
-        rotation: typeof indictmentBoardCfg?.rotation === "number" ? indictmentBoardCfg.rotation : 0,
-        scale: typeof indictmentBoardCfg?.scale === "number" && indictmentBoardCfg.scale > 0 ? indictmentBoardCfg.scale : 1.0,
-        hasExplicitScale: typeof indictmentBoardCfg?.scale === "number" && indictmentBoardCfg.scale > 0,
-        hasExplicitRotation: typeof indictmentBoardCfg?.rotation === "number" && indictmentBoardCfg.rotation !== 0,
+        rotation:
+          typeof indictmentBoardCfg?.rotation === "number"
+            ? indictmentBoardCfg.rotation
+            : 0,
+        scale:
+          typeof indictmentBoardCfg?.scale === "number" &&
+          indictmentBoardCfg.scale > 0
+            ? indictmentBoardCfg.scale
+            : 1.0,
+        hasExplicitScale:
+          typeof indictmentBoardCfg?.scale === "number" &&
+          indictmentBoardCfg.scale > 0,
+        hasExplicitRotation:
+          typeof indictmentBoardCfg?.rotation === "number" &&
+          indictmentBoardCfg.rotation !== 0,
       });
     }
   }
@@ -448,7 +501,11 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
       }
 
       // 2. Khớp theo checkpoint ID định danh
-      const cpIdLower = (cp.id || (cp as any).checkpoint_id || "").toLowerCase();
+      const cpIdLower = (
+        cp.id ||
+        (cp as any).checkpoint_id ||
+        ""
+      ).toLowerCase();
       if (
         cpIdLower.endsWith(`:${s.key}`) ||
         cpIdLower.endsWith(`-${s.key}`) ||
@@ -468,22 +525,24 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
     });
     if (!matchCp) {
       matchCp = allCheckpoints.find((cp) => {
-        const sKey = (cp.subjectKey || cp.subject_key || "").trim().toLowerCase();
+        const sKey = (cp.subjectKey || cp.subject_key || "")
+          .trim()
+          .toLowerCase();
         return sKey && sKey === s.key;
       });
     }
     if (matchCp) {
       processedCpIds.add(matchCp.id);
-      if ((matchCp as any).checkpoint_id) processedCpIds.add((matchCp as any).checkpoint_id);
+      if ((matchCp as any).checkpoint_id)
+        processedCpIds.add((matchCp as any).checkpoint_id);
     }
 
     const cpBoardCfg = (matchCp?.boardConfig || matchCp?.board_config) as any;
     if (cpBoardCfg?.hidden === true) return;
 
-    const fallbackCoord =
-      c0DefaultSuspectCoords[s.key]
-        ? c0DefaultSuspectCoords[s.key]
-        : undefined;
+    const fallbackCoord = c0DefaultSuspectCoords[s.key]
+      ? c0DefaultSuspectCoords[s.key]
+      : undefined;
 
     const pos = resolveNodePosition(
       primaryId,
@@ -497,10 +556,10 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
     const displayMode = cpBoardCfg?.display_mode || "photo";
     const photoUrl =
       displayMode === "photo"
-        ? (cpBoardCfg?.photo_url ||
+        ? cpBoardCfg?.photo_url ||
           s.avatarUrl ||
           input.sheetPhotoMap?.[s.key] ||
-          "/images/avatar_placeholder.svg")
+          "/images/avatar_placeholder.svg"
         : undefined;
     const noteTemplate =
       cpBoardCfg?.note_template ||
@@ -513,7 +572,12 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
 
     pins.push({
       id: primaryId,
-      nodeKind: displayMode === "photo" ? "suspect" : displayMode === "badge" ? "badge" : "note",
+      nodeKind:
+        displayMode === "photo"
+          ? "suspect"
+          : displayMode === "badge"
+            ? "badge"
+            : "note",
       subjectKey: s.key,
       checkpointId: matchCp?.id,
       x: pos.x,
@@ -527,7 +591,7 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
       noteTemplate,
       photoUrl,
       isAvatar: displayMode === "photo",
-      hasPin: Boolean(cpBoardCfg?.has_pin ?? (displayMode === "photo")),
+      hasPin: Boolean(cpBoardCfg?.has_pin ?? displayMode === "photo"),
       isPolaroid: cpBoardCfg?.is_polaroid !== false,
       textScale:
         typeof cpBoardCfg?.text_scale === "number" && cpBoardCfg.text_scale > 0
@@ -542,8 +606,10 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
         typeof cpBoardCfg?.scale === "number" && cpBoardCfg.scale > 0
           ? cpBoardCfg.scale
           : 1.0,
-      hasExplicitScale: typeof cpBoardCfg?.scale === "number" && cpBoardCfg.scale > 0,
-      hasExplicitRotation: typeof cpBoardCfg?.rotation === "number" && cpBoardCfg.rotation !== 0,
+      hasExplicitScale:
+        typeof cpBoardCfg?.scale === "number" && cpBoardCfg.scale > 0,
+      hasExplicitRotation:
+        typeof cpBoardCfg?.rotation === "number" && cpBoardCfg.rotation !== 0,
     });
   });
 
@@ -553,13 +619,20 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
   const activeFollowupSet = new Set<string>(input.followupCulpritIds || []);
 
   suspectsList.forEach((s) => {
-    if (!input.isStudioMode && !activeFollowupSet.has(s.key)) return;
+    // Flow câu hỏi: ghim câu phụ lên bảng khi checkpoint mở (lọc cuối hàm).
+    if (
+      !input.isStudioMode &&
+      !input.openCheckpointIds &&
+      !activeFollowupSet.has(s.key)
+    )
+      return;
 
     // Tìm checkpoint followup khớp chính xác với nghi phạm s
     const matchCp = allCheckpoints.find((cp) => {
       if (
         processedCpIds.has(cp.id) ||
-        ((cp as any).checkpoint_id && processedCpIds.has((cp as any).checkpoint_id))
+        ((cp as any).checkpoint_id &&
+          processedCpIds.has((cp as any).checkpoint_id))
       ) {
         return false;
       }
@@ -591,7 +664,11 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
       }
 
       // 3. Khớp qua checkpoint id định danh với ranh giới rõ ràng
-      const cpIdLower = (cp.id || (cp as any).checkpoint_id || "").toLowerCase();
+      const cpIdLower = (
+        cp.id ||
+        (cp as any).checkpoint_id ||
+        ""
+      ).toLowerCase();
       if (
         cpIdLower.endsWith(`-${s.key}`) ||
         cpIdLower.endsWith(`:${s.key}`) ||
@@ -613,7 +690,8 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
 
     if (!matchCp) return;
     processedCpIds.add(matchCp.id);
-    if ((matchCp as any).checkpoint_id) processedCpIds.add((matchCp as any).checkpoint_id);
+    if ((matchCp as any).checkpoint_id)
+      processedCpIds.add((matchCp as any).checkpoint_id);
 
     const boardCfg = (matchCp.boardConfig || matchCp.board_config) as any;
     if (boardCfg?.hidden === true) return;
@@ -637,20 +715,31 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
       fallbackCoord,
     );
 
-    const displayMode = boardCfg?.display_mode || (boardCfg?.photo_url ? "photo" : "note");
+    const displayMode =
+      boardCfg?.display_mode || (boardCfg?.photo_url ? "photo" : "note");
     const photoUrl =
       displayMode === "photo"
-        ? (boardCfg?.photo_url || "/images/avatar_placeholder.svg")
-        : (boardCfg?.photo_url || undefined);
-    const noteTemplate = boardCfg?.note_template || (displayMode === "note" ? "custom" : undefined);
+        ? boardCfg?.photo_url || "/images/avatar_placeholder.svg"
+        : boardCfg?.photo_url || undefined;
+    const noteTemplate =
+      boardCfg?.note_template ||
+      (displayMode === "note" ? "custom" : undefined);
     const noteColor = boardCfg?.note_color || "yellow";
-    const pinColor = boardCfg?.pin_color || (boardCfg?.color || "yellow");
-    const pulseBorder = Boolean(boardCfg?.pulse || (input.isReinvestigateBlinking && s.key === "reinvestigate"));
+    const pinColor = boardCfg?.pin_color || boardCfg?.color || "yellow";
+    const pulseBorder = Boolean(
+      boardCfg?.pulse ||
+      (input.isReinvestigateBlinking && s.key === "reinvestigate"),
+    );
     const label = boardCfg?.pin_title || matchCp.title || "Nghi vấn";
 
     pins.push({
       id: primaryId,
-      nodeKind: displayMode === "photo" ? "photo" : displayMode === "badge" ? "badge" : "followup",
+      nodeKind:
+        displayMode === "photo"
+          ? "photo"
+          : displayMode === "badge"
+            ? "badge"
+            : "followup",
       subjectKey: s.key,
       checkpointId: matchCp.id,
       x: pos.x,
@@ -673,22 +762,39 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
       pulseBorder,
       actionType: "sheet_checkpoint",
       rotation: typeof boardCfg?.rotation === "number" ? boardCfg.rotation : 0,
-      scale: typeof boardCfg?.scale === "number" && boardCfg.scale > 0 ? boardCfg.scale : 1.0,
-      hasExplicitScale: typeof boardCfg?.scale === "number" && boardCfg.scale > 0,
-      hasExplicitRotation: typeof boardCfg?.rotation === "number" && boardCfg.rotation !== 0,
+      scale:
+        typeof boardCfg?.scale === "number" && boardCfg.scale > 0
+          ? boardCfg.scale
+          : 1.0,
+      hasExplicitScale:
+        typeof boardCfg?.scale === "number" && boardCfg.scale > 0,
+      hasExplicitRotation:
+        typeof boardCfg?.rotation === "number" && boardCfg.rotation !== 0,
     });
   });
 
   // 4.2. STANDALONE CHECKPOINT PINS (Checkpoints tự do đưa lên bảng)
   allCheckpoints.forEach((cp, idx) => {
-    if (processedCpIds.has(cp.id) || ((cp as any).checkpoint_id && processedCpIds.has((cp as any).checkpoint_id))) return;
+    if (
+      processedCpIds.has(cp.id) ||
+      ((cp as any).checkpoint_id &&
+        processedCpIds.has((cp as any).checkpoint_id))
+    )
+      return;
     if (cp.kind === "epilogue" || cp.kind === "suspect_interrogation") return;
 
     const boardCfg = (cp.boardConfig || cp.board_config) as any;
-    if (!boardCfg || boardCfg.hidden !== false) return;
+    // Flow câu hỏi: mọi checkpoint là câu hỏi trên bảng trừ khi ẩn rõ ràng.
+    // Studio giữ quy ước cũ: chỉ hiện khi `hidden === false`.
+    if (input.openCheckpointIds) {
+      if (boardCfg?.hidden === true) return;
+    } else if (!boardCfg || boardCfg.hidden !== false) {
+      return;
+    }
 
     processedCpIds.add(cp.id);
-    if ((cp as any).checkpoint_id) processedCpIds.add((cp as any).checkpoint_id);
+    if ((cp as any).checkpoint_id)
+      processedCpIds.add((cp as any).checkpoint_id);
     const cpKey = (cp.subjectKey || cp.subject_key || cp.id).toLowerCase();
     const primaryId = `${caseSlug}:checkpoint:${cp.id || (cp as any).checkpoint_id || idx}`;
 
@@ -701,20 +807,28 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
       { x: 0.5, y: 0.5 },
     );
 
-    const displayMode = boardCfg?.display_mode || (boardCfg?.photo_url ? "photo" : "note");
+    const displayMode =
+      boardCfg?.display_mode || (boardCfg?.photo_url ? "photo" : "note");
     const photoUrl =
       displayMode === "photo"
-        ? (boardCfg?.photo_url || "/images/avatar_placeholder.svg")
-        : (boardCfg?.photo_url || undefined);
-    const noteTemplate = boardCfg?.note_template || (displayMode === "note" ? "custom" : undefined);
+        ? boardCfg?.photo_url || "/images/avatar_placeholder.svg"
+        : boardCfg?.photo_url || undefined;
+    const noteTemplate =
+      boardCfg?.note_template ||
+      (displayMode === "note" ? "custom" : undefined);
     const noteColor = boardCfg?.note_color || "yellow";
-    const pinColor = boardCfg?.pin_color || (boardCfg?.color || "yellow");
+    const pinColor = boardCfg?.pin_color || boardCfg?.color || "yellow";
     const pulseBorder = Boolean(boardCfg?.pulse);
     const label = boardCfg?.pin_title || cp.title || "Nghi vấn";
 
     pins.push({
       id: primaryId,
-      nodeKind: displayMode === "photo" ? "photo" : displayMode === "badge" ? "badge" : "followup",
+      nodeKind:
+        displayMode === "photo"
+          ? "photo"
+          : displayMode === "badge"
+            ? "badge"
+            : "followup",
       subjectKey: cpKey,
       checkpointId: cp.id,
       x: pos.x,
@@ -737,9 +851,14 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
       pulseBorder,
       actionType: "sheet_checkpoint",
       rotation: typeof boardCfg?.rotation === "number" ? boardCfg.rotation : 0,
-      scale: typeof boardCfg?.scale === "number" && boardCfg.scale > 0 ? boardCfg.scale : 1.0,
-      hasExplicitScale: typeof boardCfg?.scale === "number" && boardCfg.scale > 0,
-      hasExplicitRotation: typeof boardCfg?.rotation === "number" && boardCfg.rotation !== 0,
+      scale:
+        typeof boardCfg?.scale === "number" && boardCfg.scale > 0
+          ? boardCfg.scale
+          : 1.0,
+      hasExplicitScale:
+        typeof boardCfg?.scale === "number" && boardCfg.scale > 0,
+      hasExplicitRotation:
+        typeof boardCfg?.rotation === "number" && boardCfg.rotation !== 0,
     });
   });
 
@@ -775,7 +894,7 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
       if (positions[primaryId]) {
         posX = positions[primaryId].x;
         posY = positions[primaryId].y;
-            }
+      }
     }
 
     const rawUrl = item.drive_url || item.direct_cdn_url || item.url || "";
@@ -801,7 +920,7 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
     pins.push({
       id: primaryId,
       nodeKind: isAvatar ? "photo" : "photo",
-            x: posX,
+      x: posX,
       y: posY,
       label: item.label || item.title || rawCode || "Vật chứng",
       detail: item.description || `Vật chứng vụ án: ${item.label || rawCode}`,
@@ -812,7 +931,16 @@ export function buildCustomPins(input: PinBuilderInput): PinPoint[] {
     });
   });
 
-  return pins;
+  const open = input.openCheckpointIds;
+  const solved = input.solvedCheckpointIds;
+  if (!open) return pins;
+  return pins
+    .filter((pin) => !pin.checkpointId || open.has(pin.checkpointId))
+    .map((pin) =>
+      pin.checkpointId && solved?.has(pin.checkpointId)
+        ? { ...pin, isSolved: true }
+        : pin,
+    );
 }
 
 /**
@@ -866,7 +994,7 @@ export function buildCustomConnections(opts: {
       const fPin = findPin(
         (p) =>
           (p.nodeKind === "followup" && p.subjectKey === canonicalId) ||
-          p.id.includes(`followup-${canonicalId}`)
+          p.id.includes(`followup-${canonicalId}`),
       );
       if (fPin) {
         conns.push({
@@ -904,9 +1032,11 @@ function findMatchingOverride<T>(
   // 1. Khớp chính xác ID tuyệt đối
   if (dict[pin.id] !== undefined) return dict[pin.id];
   // 2. Khớp theo legacyId nếu có
-  if (pin.legacyId && dict[pin.legacyId] !== undefined) return dict[pin.legacyId];
+  if (pin.legacyId && dict[pin.legacyId] !== undefined)
+    return dict[pin.legacyId];
   // 3. Khớp theo checkpointId nếu có
-  if (pin.checkpointId && dict[pin.checkpointId] !== undefined) return dict[pin.checkpointId];
+  if (pin.checkpointId && dict[pin.checkpointId] !== undefined)
+    return dict[pin.checkpointId];
 
   // 3. Khớp tương quan theo chủng loại node (canonical alias matching)
   if (pin.nodeKind === "phone_lookup") {
@@ -975,17 +1105,20 @@ function findMatchingOverride<T>(
   }
   if (pin.nodeKind === "victim_phone") {
     for (const [key, val] of Object.entries(dict)) {
-      if (key.includes(":victim_phone:") || key === "c0-pin-victim-phone") return val;
+      if (key.includes(":victim_phone:") || key === "c0-pin-victim-phone")
+        return val;
     }
   }
   if (pin.nodeKind === "reinvestigate") {
     for (const [key, val] of Object.entries(dict)) {
-      if (key.includes(":reinvestigate:") || key === "c0-pin-reinvestigate") return val;
+      if (key.includes(":reinvestigate:") || key === "c0-pin-reinvestigate")
+        return val;
     }
   }
   if (pin.nodeKind === "suspects_hub") {
     for (const [key, val] of Object.entries(dict)) {
-      if (key.includes(":suspects_hub:") || key === "c0-pin-suspects") return val;
+      if (key.includes(":suspects_hub:") || key === "c0-pin-suspects")
+        return val;
     }
   }
 
@@ -1022,22 +1155,20 @@ export function applyLayoutOverrides(
     const hasExplicitScale = Boolean(pin.hasExplicitScale);
     const hasExplicitRot = Boolean(pin.hasExplicitRotation);
 
-    const finalRot =
-      hasExplicitRot
-        ? (pin.rotation ?? 0)
-        : typeof tf?.rotation === "number"
-          ? tf.rotation
-          : typeof pin.rotation === "number"
-            ? pin.rotation
-            : 0;
-    const finalScale =
-      hasExplicitScale
-        ? (pin.scale ?? 1.0)
-        : typeof tf?.scale === "number" && tf.scale > 0
-          ? tf.scale
-          : typeof pin.scale === "number" && pin.scale > 0
-            ? pin.scale
-            : 1.0;
+    const finalRot = hasExplicitRot
+      ? (pin.rotation ?? 0)
+      : typeof tf?.rotation === "number"
+        ? tf.rotation
+        : typeof pin.rotation === "number"
+          ? pin.rotation
+          : 0;
+    const finalScale = hasExplicitScale
+      ? (pin.scale ?? 1.0)
+      : typeof tf?.scale === "number" && tf.scale > 0
+        ? tf.scale
+        : typeof pin.scale === "number" && pin.scale > 0
+          ? pin.scale
+          : 1.0;
 
     return {
       ...pin,
@@ -1065,7 +1196,6 @@ export function findFollowupCulprit(
     return parts[2];
   }
 
-  
   if (id.startsWith("followup-")) {
     return id.replace("followup-", "");
   }
@@ -1089,7 +1219,6 @@ export function detectCheckpointForPin(pin?: PinPoint): string | null {
   if (parts.length >= 3 && parts[1] === "followup") {
     return `cp-${parts[2]}-followup`;
   }
-  
 
   return null;
 }

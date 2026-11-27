@@ -9,6 +9,7 @@ export interface CaseLintIssue {
     | "missing_dependency"
     | "missing_answer"
     | "unreachable_node"
+    | "opens_at_start"
     | "missing_victim"
     | "suspect_without_interrogation"
     | "unknown_evidence_code";
@@ -46,7 +47,8 @@ export function lintCase(params: {
       issues.push({
         level: "warning",
         rule: "missing_victim",
-        message: "Vụ án chưa thiết lập nhân vật đóng vai trò nạn nhân (victim).",
+        message:
+          "Vụ án chưa thiết lập nhân vật đóng vai trò nạn nhân (victim).",
       });
     }
 
@@ -82,9 +84,22 @@ export function lintCase(params: {
           level: "error",
           checkpointId: cp.checkpoint_id,
           rule: "missing_dependency",
-          message: `Checkpoint phụ thuộc vào "${dep}" nhưng không tìm thấy checkpoint này trong vụ án.`,
+          message: `Checkpoint phụ thuộc vào "${dep}" nhưng không tìm thấy checkpoint này trong vụ án. Khi chơi, tiền đề này bị bỏ qua nên câu hỏi mở sớm.`,
         });
       }
+    }
+
+    // Flow câu hỏi: câu không tiền đề mở ngay từ đầu game.
+    if (
+      deps.length === 0 &&
+      (cp.kind === "indictment" || cp.kind === "epilogue")
+    ) {
+      issues.push({
+        level: "warning",
+        checkpointId: cp.checkpoint_id,
+        rule: "opens_at_start",
+        message: `Checkpoint "${cp.title || cp.checkpoint_id}" (${cp.kind}) không có tiền đề nên mở ngay từ đầu game.`,
+      });
     }
   }
 
@@ -181,7 +196,8 @@ export function lintCase(params: {
             level: "error",
             checkpointId: cp.checkpoint_id,
             rule: "missing_answer",
-            message: "Câu hỏi trắc nghiệm (choice) cần ít nhất 2 phương án lựa chọn trong options.",
+            message:
+              "Câu hỏi trắc nghiệm (choice) cần ít nhất 2 phương án lựa chọn trong options.",
           });
         }
       }
@@ -200,7 +216,8 @@ export function lintCase(params: {
           level: "error",
           checkpointId: cp.checkpoint_id,
           rule: "missing_answer",
-          message: "Tra cứu danh bạ (phone_lookup) chưa cấu hình danh sách trường số điện thoại.",
+          message:
+            "Tra cứu danh bạ (phone_lookup) chưa cấu hình danh sách trường số điện thoại.",
         });
       } else {
         for (const input of inputs as Record<string, unknown>[]) {
@@ -229,7 +246,8 @@ export function lintCase(params: {
           level: "warning",
           checkpointId: cp.checkpoint_id,
           rule: "missing_answer",
-          message: "Thẩm tra nghi phạm chưa cấu hình mã chứng cứ động cơ hoặc mâu thuẫn.",
+          message:
+            "Thẩm tra nghi phạm chưa cấu hình mã chứng cứ động cơ hoặc mâu thuẫn.",
         });
       }
     } else if (kind === "indictment") {
@@ -241,7 +259,8 @@ export function lintCase(params: {
           level: "error",
           checkpointId: cp.checkpoint_id,
           rule: "missing_answer",
-          message: "Cáo trạng (indictment) chưa chỉ định hung thủ hợp lệ (valid_suspects).",
+          message:
+            "Cáo trạng (indictment) chưa chỉ định hung thủ hợp lệ (valid_suspects).",
         });
       }
       if (required.length === 0) {
@@ -249,7 +268,8 @@ export function lintCase(params: {
           level: "error",
           checkpointId: cp.checkpoint_id,
           rule: "missing_answer",
-          message: "Cáo trạng chưa chỉ định danh sách mã chứng cứ bắt buộc (required_evidence_ids).",
+          message:
+            "Cáo trạng chưa chỉ định danh sách mã chứng cứ bắt buộc (required_evidence_ids).",
         });
       }
     }
@@ -272,12 +292,18 @@ export function lintCase(params: {
 
       const cleanPool = new Set(
         availableEvidenceCodes.map((c) =>
-          c.trim().toLowerCase().replace(/[^a-z0-9]/g, ""),
+          c
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, ""),
         ),
       );
 
       for (const code of codesToCheck) {
-        const clean = String(code).trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+        const clean = String(code)
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "");
         if (clean && !cleanPool.has(clean)) {
           issues.push({
             level: "warning",

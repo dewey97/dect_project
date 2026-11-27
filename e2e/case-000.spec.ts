@@ -25,13 +25,32 @@ async function tap(page: Page, text: string) {
     .click();
 }
 
-async function openBoard(page: Page) {
-  await page.addInitScript(() => {
-    // Bỏ màn dẫn truyện mở đầu; chỉ đặt một lần để reload giữ tiến trình.
+/** Đồ thị câu hỏi case_000 (migration 55), theo thứ tự giải. */
+const CP = {
+  phone: "cp-000-0",
+  vu: "cp-000-1a",
+  vuFollowup: "cp-000-1a-followup",
+  tung: "cp-000-1b",
+  tungFollowup: "cp-000-1b-followup",
+  ha: "cp-000-1c",
+  haFollowup: "cp-000-1c-followup",
+  indictment: "cp-000-2b",
+} as const;
+
+/**
+ * Mở bàn điều tra. `solved` = các câu đã giải sẵn (flow câu hỏi chỉ hiện câu
+ * đủ tiền đề), chỉ đặt một lần để reload giữ tiến trình.
+ */
+async function openBoard(page: Page, solved: string[] = []) {
+  await page.addInitScript((seed) => {
+    // Bỏ màn dẫn truyện mở đầu.
     if (!localStorage.getItem("intro_seen")) {
       localStorage.setItem("intro_seen", "true");
+      if (seed.length > 0) {
+        localStorage.setItem("solved_checkpoints", JSON.stringify(seed));
+      }
     }
-  });
+  }, solved);
   await page.route("**/api/scan-answer", (route) =>
     route.fulfill({
       json: { isCorrect: true, confidenceScore: 95, feedback: "E2E mock" },
@@ -81,6 +100,10 @@ async function clickPin(page: Page, pinId: string) {
 
 async function storage(page: Page, key: string) {
   return page.evaluate((k) => localStorage.getItem(k), key);
+}
+
+async function solvedIds(page: Page): Promise<string[]> {
+  return JSON.parse((await storage(page, "solved_checkpoints")) || "[]");
 }
 
 async function addEvidenceCodes(page: Page, codes: string[]) {
@@ -157,18 +180,51 @@ test.describe("case_000 baseline", () => {
     );
     expect((await checkpoints).ok()).toBe(true);
 
-    for (const selector of [
-      '[data-node-kind="phone_lookup"], [data-pin-id="c0-pin-phone"]',
-      '[data-node-kind="suspects_hub"], [data-pin-id="c0-pin-suspects"]',
-      '[data-node-kind="indictment"], [data-pin-id="c0-pin-indictment"]',
-      '[data-subject-key="vu"], [data-pin-id="node-suspect-vu"]',
-      '[data-subject-key="tung"], [data-pin-id="node-suspect-tung"]',
-      '[data-subject-key="ha"], [data-pin-id="node-suspect-ha"]',
-    ]) {
-      await expect(page.locator(selector).first()).toBeAttached({
-        timeout: 25_000,
-      });
+    // Khởi đầu chỉ mở câu tra SĐT; thẩm tra và cáo trạng chờ tiền đề.
+    await expect(
+      page
+        .locator(
+          '[data-node-kind="phone_lookup"], [data-pin-id="c0-pin-phone"]',
+        )
+        .first(),
+    ).toBeAttached({ timeout: 25_000 });
+    for (const key of ["vu", "tung", "ha"]) {
+      await expect(page.locator(`[data-subject-key="${key}"]`)).toHaveCount(0);
     }
+    await expect(page.locator('[data-node-kind="indictment"]')).toHaveCount(0);
+  });
+
+  test("giải một câu mở nhiều câu, câu hội tụ chờ đủ tiền đề", async ({
+    page,
+  }) => {
+    await openBoard(page, [CP.phone]);
+    for (const key of ["vu", "tung"]) {
+      await expect(
+        page.locator(`[data-subject-key="${key}"]`).first(),
+      ).toBeAttached({ timeout: 25_000 });
+    }
+    // Hà mở khi giải xong cả hai câu phụ của Vũ và Tùng.
+    await expect(page.locator('[data-subject-key="ha"]')).toHaveCount(0);
+  });
+
+  test("tiến độ kiểu cũ theo nghi phạm được chuyển sang câu đã giải", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      if (localStorage.getItem("intro_seen")) return;
+      localStorage.setItem("intro_seen", "true");
+      localStorage.setItem("phone_solved", "true");
+      localStorage.setItem("investigated_suspects", JSON.stringify(["vu"]));
+    });
+    await page.goto(CASE_URL);
+    await expect(
+      page.locator('[data-board-ready="true"]').first(),
+    ).toBeAttached({
+      timeout: 30_000,
+    });
+    await expect
+      .poll(() => solvedIds(page))
+      .toEqual(expect.arrayContaining([CP.phone, CP.vu]));
   });
 
   test("sổ tay mở từ toolbar cạnh nút âm lượng", async ({ page }) => {
@@ -187,6 +243,7 @@ test.describe("case_000 baseline", () => {
     await openBoard(page);
     await solvePhoneLookup(page, ["Vũ", "Tùng", "Đạt"]);
     await expect.poll(() => storage(page, "phone_solved")).toBe("true");
+    await expect.poll(() => solvedIds(page)).toContain(CP.phone);
     await expect(
       page
         .getByText(/lấy lời khai/i)
@@ -196,7 +253,7 @@ test.describe("case_000 baseline", () => {
   });
 
   test("thẩm tra nhận mã chứng cứ sai thì không ghi nhận", async ({ page }) => {
-    await openBoard(page);
+    await openBoard(page, [CP.phone]);
     await clickPin(page, "node-suspect-vu");
     await tap(page, "Động cơ gây án");
     await page.getByPlaceholder("Nhập động cơ...").fill("Vũ có động cơ");
@@ -209,7 +266,7 @@ test.describe("case_000 baseline", () => {
   });
 
   test("Vũ: thẩm tra 2 lớp và câu hỏi phụ mốc thời gian", async ({ page }) => {
-    await openBoard(page);
+    await openBoard(page, [CP.phone]);
     await interrogate(
       page,
       "node-suspect-vu",
@@ -223,9 +280,13 @@ test.describe("case_000 baseline", () => {
     const vu = suspects.find((s: { id: string }) => s.id === "vu");
     expect(vu?.motiveClueIds).toEqual(["A-12", "sms_phone_0988200991"]);
     expect(vu?.contradictionClueIds).toContain("A-18");
-    expect(
-      JSON.parse((await storage(page, "investigated_suspects")) || "[]"),
-    ).toContain("vu");
+    expect(await solvedIds(page)).toContain(CP.vu);
+    // Thẩm tra Vũ mở Bộ B (sổ thu chi Quán Bia 88) trước câu mốc giờ.
+    await expect
+      .poll(async () =>
+        JSON.parse((await storage(page, "unlocked_dossiers")) || "[]"),
+      )
+      .toContain("bo_b");
 
     await clickPin(page, "c0-pin-followup-vu");
     // Ô trả lời theo nhãn, không theo placeholder: Studio có thể đổi kiểu ô (mốc giờ / mã).
@@ -237,19 +298,13 @@ test.describe("case_000 baseline", () => {
     await answer.fill("21:15");
     await answer.press("Enter");
     await expect.poll(() => storage(page, "followup_vu")).toBe("21:15");
-    expect(
-      JSON.parse((await storage(page, "solved_followups")) || "[]"),
-    ).toContain("vu");
-    // Checkpoint câu hỏi phụ của Vũ có unlocksDossier = Bộ B.
-    await expect
-      .poll(async () => JSON.parse((await storage(page, "unlocked_dossiers")) || "[]"))
-      .toContain("bo_b");
+    await expect.poll(() => solvedIds(page)).toContain(CP.vuFollowup);
   });
 
   test("Tùng: câu hỏi phụ trắc nghiệm chấm theo nhãn phương án", async ({
     page,
   }) => {
-    await openBoard(page);
+    await openBoard(page, [CP.phone]);
     await interrogate(page, "node-suspect-tung", ["A-10", "A-11"], ["A-09"]);
 
     await clickPin(page, "c0-pin-followup-tung");
@@ -262,19 +317,29 @@ test.describe("case_000 baseline", () => {
     await page.getByRole("button", { name: "KHÔNG", exact: true }).click();
     await tap(page, "CẬP NHẬT KẾT LUẬN");
     await expect.poll(() => storage(page, "followup_tung")).toBe("KHÔNG");
-    expect(
-      JSON.parse((await storage(page, "solved_followups")) || "[]"),
-    ).toContain("tung");
+    await expect.poll(() => solvedIds(page)).toContain(CP.tungFollowup);
   });
 
   test("Hà: thẩm tra (SĐT, ghi âm) và mật khẩu hộp thiếc", async ({ page }) => {
-    await openBoard(page);
+    await openBoard(page, [
+      CP.phone,
+      CP.vu,
+      CP.vuFollowup,
+      CP.tung,
+      CP.tungFollowup,
+    ]);
     await interrogate(
       page,
       "node-suspect-ha",
       ["0978552109", "0984112568"],
       ["voice_phone_0984112568", "C-01", "A-23"],
     );
+    // Thẩm tra Hà mở Bộ C (khám xét nhà Hà) trước câu mật khẩu hộp thiếc.
+    await expect
+      .poll(async () =>
+        JSON.parse((await storage(page, "unlocked_dossiers")) || "[]"),
+      )
+      .toContain("bo_c");
 
     await clickPin(page, "c0-pin-followup-ha");
     const answer = page.getByPlaceholder("Nhập đáp án hoặc kết luận...");
@@ -285,16 +350,25 @@ test.describe("case_000 baseline", () => {
     await answer.fill("120713");
     await tap(page, "CẬP NHẬT KẾT LUẬN");
     await expect.poll(() => storage(page, "followup_ha")).toBe("120713");
-    // Checkpoint câu hỏi phụ của Hà có unlocksDossier = Bộ C.
-    await expect
-      .poll(async () => JSON.parse((await storage(page, "unlocked_dossiers")) || "[]"))
-      .toContain("bo_c");
+    await expect.poll(() => solvedIds(page)).toContain(CP.haFollowup);
+    // Câu phụ của Hà là tiền đề duy nhất của cáo trạng.
+    await expect(
+      page.locator('[data-node-kind="indictment"]').first(),
+    ).toBeAttached({ timeout: 25_000 });
   });
 
   test("cáo trạng: sai bị can bị từ chối, đúng thì kết án", async ({
     page,
   }) => {
-    await openBoard(page);
+    await openBoard(page, [
+      CP.phone,
+      CP.vu,
+      CP.vuFollowup,
+      CP.tung,
+      CP.tungFollowup,
+      CP.ha,
+      CP.haFollowup,
+    ]);
     await clickPin(page, "c0-pin-indictment");
 
     const submitIndictment = async (suspect: string, codes: string[]) => {
@@ -322,6 +396,7 @@ test.describe("case_000 baseline", () => {
     await submitIndictment("Trần Thị Hà", ["C-02", "D-04", "D-05"]);
     await expect.poll(() => storage(page, "indictment_solved")).toBe("true");
     expect(await storage(page, "indictment_culprit")).toBe("ha");
+    await expect.poll(() => solvedIds(page)).toContain(CP.indictment);
   });
 
   test("hậu án hiển thị 4 phần có nội dung sau cáo trạng", async ({ page }) => {

@@ -154,13 +154,12 @@ Mọi tính năng, trang hoặc thành phần mới phải đảm bảo chạy �
   - Không import hoặc inject font thông qua `next/font/google`.
 - **Bộ font chuẩn (chỉ dùng font có hỗ trợ tiếng Việt cho nội dung tiếng Việt)**:
 
-  | Utility | Font | Dùng cho |
-  | :--- | :--- | :--- |
-  | `font-sans` | Inter (400–900) | Giao diện, tiêu đề, nội dung |
-  | `font-mono` | Roboto Mono | Nhãn kỹ thuật, mã hồ sơ, giấy đánh máy |
-  | `font-serif` | EB Garamond | Tiêu đề hồ sơ giấy, epilogue, tài liệu diegetic |
-  | `font-handwriting` | Playpen Sans (dự phòng Caveat) | Ghi chú viết tay trên bảng điều tra |
-
+  | Utility            | Font                           | Dùng cho                                        |
+  | :----------------- | :----------------------------- | :---------------------------------------------- |
+  | `font-sans`        | Inter (400–900)                | Giao diện, tiêu đề, nội dung                    |
+  | `font-mono`        | Roboto Mono                    | Nhãn kỹ thuật, mã hồ sơ, giấy đánh máy          |
+  | `font-serif`       | EB Garamond                    | Tiêu đề hồ sơ giấy, epilogue, tài liệu diegetic |
+  | `font-handwriting` | Playpen Sans (dự phòng Caveat) | Ghi chú viết tay trên bảng điều tra             |
   - Token khai báo trong `:root` (`--font-geist-sans`, `--font-geist-mono`) và `@theme inline` của `app/globals.css`. Dùng utility, không viết `font-[family-name:...]`, `fontFamily: "monospace"` hay tên font cứng trong JSX.
   - `Dancing Script` chỉ dùng cho chữ ký trong Dossier Studio.
   - Không dùng `Special Elite` / `Courier Prime`: hai font này không có glyph tiếng Việt, dấu bị tách.
@@ -185,11 +184,12 @@ Mọi tính năng, trang hoặc thành phần mới phải đảm bảo chạy �
 
 ## ⚖️ 13. Quy Chuẩn Thẩm Tra Nghi Phạm 2 Lớp & Chặn Chọn Manh Mối Rác (2-Tier Interrogation & Valid Clue Pool Rule)
 
+- **Một engine flow câu hỏi duy nhất**: bảng điều tra hiện checkpoint đã đủ tiền đề `depends_on`; thẩm tra nghi phạm là một kiểu câu hỏi (`kind: suspect_interrogation`), không dựng lại engine "thẩm tra từng người" riêng (code cũ: git tag `legacy-suspect-flow`). Luật: [`docs/studio/authoring_guide.md`](docs/studio/authoring_guide.md) mục 4.6.
 - **Mô hình Thẩm tra 2 lớp độc lập (`AddSuspectModal`)**:
   - Giao diện thẩm tra đối tượng tình nghi phân chia thành 2 thẻ (Tiles) tương tác cốt lõi:
     1. **Động cơ phạm tội (Motive)**: Cần các chứng cứ chứng minh lý do đối tượng có hiềm khích/lợi ích khi nạn nhân chết.
     2. **Mâu thuẫn lời khai (Contradiction)**: Bắt thóp những điểm nói dối trắng trợn trong biên bản lấy lời khai (doc `14`, `08`, `12`...).
-  - *(Đã loại bỏ hoàn toàn tầng Xác minh ngoại phạm / Alibi theo quy chuẩn thiết kế tinh gọn).*
+  - _(Đã loại bỏ hoàn toàn tầng Xác minh ngoại phạm / Alibi theo quy chuẩn thiết kế tinh gọn)._
   - Checkpoint CMS quản lý đáp án qua các nhóm key: `dong_co`/`tuy_chon_dong_co`, `mau_thuan` (`contradiction`)/`tuy_chon_mau_thuan`, và phân loại gợi ý đa cấp bằng tiêu đề block `[động cơ]`, `[mâu thuẫn]`.
 - **Nguyên tắc Chặn Chọn Manh Mối Rác (`validateEvidenceSelection`)**:
   - Khi người chơi chọn bộ chứng cứ để giải đố, hệ thống áp dụng hàm thẩm tra hai chiều `validateEvidenceSelection`:

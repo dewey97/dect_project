@@ -16,9 +16,8 @@ import { PhoneModal } from "@/components/investigation/evidence/phone-modal";
 import { EpilogueModal } from "@/components/investigation/modals/epilogue-modal";
 import { detectiveAudio } from "@/lib/investigation/investigation-audio";
 import { toast } from "@/components/ui/toast";
-import { setStorageItem } from "@/lib/investigation/storage";
 import type { useBoardLayout } from "./use-board-layout";
-import type { useInvestigationState, CulpritKey } from "./use-investigation-state";
+import type { useInvestigationState } from "./use-investigation-state";
 // Modal khám xét hiện trường kéo theo three.js (Scene360Viewer) — chỉ tải khi cần.
 const ReinvestigationModal = nextDynamic(
   () =>
@@ -67,19 +66,11 @@ export function CanvasModals({
           existingSuspects={state.suspects}
           onSelectSuspect={(s) => state.setEditingSuspect(s)}
           isPhoneSolved={state.phoneLookupSuccess}
+          checkpointId={state.activeCheckpointId}
           onSubmitConclusion={(culprit) => {
             detectiveAudio.playStampSound();
             detectiveAudio.playUnlockJingle();
-            state.setInvestigatedSuspects((prev) => {
-              const next = Array.from(
-                new Set([...prev, culprit]),
-              ) as CulpritKey[];
-              setStorageItem("investigated_suspects", JSON.stringify(next));
-              return next;
-            });
-            state.setNarrativeCulprit(culprit);
-            state.setActiveFollowupCulprit(culprit);
-            state.setIsEpilogueOpen(true);
+            state.handleInterrogationSuccess(culprit);
           }}
         />
       )}
@@ -153,7 +144,8 @@ export function CanvasModals({
             state.activeFollowupCulprit ||
             state.narrativeCulprit ||
             state.solvedCulprit ||
-            (state.suspects[0]?.id || "")
+            state.suspects[0]?.id ||
+            ""
           }
           culprit={
             state.narrativeCulprit ||
@@ -172,7 +164,8 @@ export function CanvasModals({
               state.narrativeCulprit ||
               state.activeFollowupCulprit ||
               state.solvedCulprit ||
-              (state.suspects[0]?.id || "");
+              state.suspects[0]?.id ||
+              "";
             state.setActiveFollowupCulprit(c);
             state.setIsEpilogueOpen(false);
             state.setNarrativeCulprit(null);
@@ -198,18 +191,21 @@ export function CanvasModals({
             state.activeFollowupCulprit ||
             state.narrativeCulprit ||
             state.solvedCulprit ||
-            (state.suspects[0]?.id || "")
+            state.suspects[0]?.id ||
+            ""
           }
           culprit={
             state.activeFollowupCulprit ||
             state.narrativeCulprit ||
             state.solvedCulprit ||
-            (state.suspects[0]?.id || "")
+            state.suspects[0]?.id ||
+            ""
           }
           onClose={() => {
             state.setIsFollowupQuestionOpen(false);
             state.setActiveFollowupCulprit(null);
           }}
+          checkpointId={state.activeCheckpointId}
           onSuccess={state.handleFollowupSuccess}
           isPhoneSolved={state.phoneLookupSuccess}
         />

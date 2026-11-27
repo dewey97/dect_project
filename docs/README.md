@@ -74,6 +74,7 @@ Asset dùng lúc chạy game nằm ở `public/` và phải có trong `ASSET_CAT
 | Tài liệu                                                                                             | Trạng thái                 |
 | :--------------------------------------------------------------------------------------------------- | :------------------------- |
 | [`plans/2026-10-25_live_cursor_group_play.md`](plans/2026-10-25_live_cursor_group_play.md)           | Chưa giao                  |
+| [`plans/2026-11-27_question_flow_plan.md`](plans/2026-11-27_question_flow_plan.md) | Flow câu hỏi: code xong, chờ áp migration 55 |
 | [`history/2026-10-28_spec22_refactor_plan.md`](history/2026-10-28_spec22_refactor_plan.md)           | Refactor SPEC-22, đã xong  |
 | [`history/2026-10-28_worktree_plan_v6.md`](history/2026-10-28_worktree_plan_v6.md)                   | Plan B26/B27, đã xong      |
 | [`history/2026-10-28_audit_db_studio_structure.md`](history/2026-10-28_audit_db_studio_structure.md) | Audit DB/Studio, đã xử lý  |

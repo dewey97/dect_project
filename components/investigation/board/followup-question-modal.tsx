@@ -27,6 +27,8 @@ interface FollowupQuestionModalProps {
   isOpen: boolean;
   culprit?: string | null;
   subjectKey?: string | null;
+  /** Flow câu hỏi: checkpoint của ghim vừa bấm, ưu tiên hơn khớp theo nghi phạm. */
+  checkpointId?: string | null;
   onClose: () => void;
   onSuccess?: (culprit: string, choice?: string) => void;
   isPhoneSolved?: boolean;
@@ -43,6 +45,7 @@ export function FollowupQuestionModal({
   isOpen,
   culprit,
   subjectKey,
+  checkpointId,
   onClose,
   onSuccess,
   isPhoneSolved,
@@ -75,6 +78,12 @@ export function FollowupQuestionModal({
 
   // 1. Tự động nhận diện Checkpoint tương ứng với đối tượng đang thẩm vấn
   const activeCheckpoint = useMemo(() => {
+    const byId = checkpointId
+      ? checkpoints.find(
+          (cp) => cp.id === checkpointId && isAnswerKind(cp.kind),
+        )
+      : undefined;
+    if (byId) return byId;
     if (!targetCulprit) return null;
     const cLow = targetCulprit.toLowerCase().trim();
     const charKeyLow = matchedCharacter?.key.toLowerCase().trim();
@@ -96,7 +105,9 @@ export function FollowupQuestionModal({
               isAnswerKind(cp.kind) &&
               normalizeForMatch(cp.title || "")
                 .toLowerCase()
-                .includes(normalizeForMatch(matchedCharacter.name).toLowerCase()),
+                .includes(
+                  normalizeForMatch(matchedCharacter.name).toLowerCase(),
+                ),
           )
         : undefined) ||
       checkpoints.find(
@@ -122,14 +133,11 @@ export function FollowupQuestionModal({
       }) ||
       null
     );
-  }, [checkpoints, targetCulprit, matchedCharacter]);
+  }, [checkpoints, targetCulprit, matchedCharacter, checkpointId]);
 
   // 2. Xác định Loại Form tương tác tổng quan (time | choice | code | text)
   const questionType = useMemo<"time" | "choice" | "code" | "text">(() => {
-    const rawType = (
-      activeCheckpoint?.questionType ||
-      activeCheckpoint?.type
-    )
+    const rawType = (activeCheckpoint?.questionType || activeCheckpoint?.type)
       ?.toString()
       .toLowerCase()
       .trim();
@@ -262,7 +270,10 @@ export function FollowupQuestionModal({
     setShowPhotoPopup(false);
 
     const targetKey =
-      targetCulprit || activeCheckpoint?.subjectKey || activeCheckpoint?.id || "default";
+      targetCulprit ||
+      activeCheckpoint?.subjectKey ||
+      activeCheckpoint?.id ||
+      "default";
 
     if (questionType === "code") {
       setCodeInput("");
@@ -447,7 +458,6 @@ export function FollowupQuestionModal({
     }
   };
 
-
   const choiceQuestionText =
     activeCheckpoint?.question ||
     "Toàn bộ lời khai và hành tung của đối tượng đã được thu thập & phân tích.\n\nDựa vào những gì đang nắm giữ, bạn đưa ra nhận định thế nào về đối tượng này?";
@@ -474,101 +484,101 @@ export function FollowupQuestionModal({
         "relative bg-[#f6f1e5] text-[#1a120b] flex flex-col cursor-default",
         embedded
           ? "w-full p-3 sm:p-4 border-0"
-          : "w-full max-w-3xl border-2 border-[#2b1f14] shadow-[0_30px_90px_rgba(0,0,0,0.98)] rounded-none overflow-hidden max-h-[92vh]"
+          : "w-full max-w-3xl border-2 border-[#2b1f14] shadow-[0_30px_90px_rgba(0,0,0,0.98)] rounded-none overflow-hidden max-h-[92vh]",
       )}
     >
-          {/* HEADER */}
-          <div className="bg-[#ede3d1] p-4 sm:p-5 border-b-2 border-[#2b1f14] flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <HelpCircle className="size-5 text-amber-800" />
-              <div>
-                <h3 className="font-mono font-bold text-xs sm:text-sm md:text-base text-[#1a120b] uppercase tracking-wider">
-                  {modalTitle}
-                </h3>
-                {suspectDisplayLabel && (
-                  <span className="font-mono text-xs font-bold text-[#8c1d1d] block mt-0.5">
-                    Đối tượng: {suspectDisplayLabel}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  detectiveAudio.playPaperRustle();
-                  onClose();
-                }}
-                className="p-2 text-[#5c4026] hover:text-black hover:bg-[#dfd3bd] transition-colors rounded-none cursor-pointer border border-[#5c4026] pointer-events-auto"
-                title="Đóng"
-              >
-                <X className="size-5 pointer-events-none" />
-              </button>
-            </div>
+      {/* HEADER */}
+      <div className="bg-[#ede3d1] p-4 sm:p-5 border-b-2 border-[#2b1f14] flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <HelpCircle className="size-5 text-amber-800" />
+          <div>
+            <h3 className="font-mono font-bold text-xs sm:text-sm md:text-base text-[#1a120b] uppercase tracking-wider">
+              {modalTitle}
+            </h3>
+            {suspectDisplayLabel && (
+              <span className="font-mono text-xs font-bold text-[#8c1d1d] block mt-0.5">
+                Đối tượng: {suspectDisplayLabel}
+              </span>
+            )}
           </div>
+        </div>
 
-          {/* DYNAMIC FORM ROUTER THEO QUESTION TYPE */}
-          {questionType === "time" && (
-            <FollowupTimeForm
-              caseId={caseId}
-              checkpoint={activeCheckpoint}
-              timeInput={timeInput}
-              onTimeInputChange={setTimeInput}
-              errorMsg={errorMsg}
-              onClearError={() => setErrorMsg("")}
-              onSubmit={handleSubmitTime}
-              onClose={onClose}
-            />
-          )}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              detectiveAudio.playPaperRustle();
+              onClose();
+            }}
+            className="p-2 text-[#5c4026] hover:text-black hover:bg-[#dfd3bd] transition-colors rounded-none cursor-pointer border border-[#5c4026] pointer-events-auto"
+            title="Đóng"
+          >
+            <X className="size-5 pointer-events-none" />
+          </button>
+        </div>
+      </div>
 
-          {questionType === "choice" && (
-            <FollowupChoiceForm
-              caseId={caseId}
-              checkpoint={activeCheckpoint}
-              questionText={choiceQuestionText}
-              options={choiceOptions}
-              selectedOption={selectedChoice}
-              onSelectOption={(id) => {
-                setSelectedChoice(id);
-                setErrorMsg("");
-              }}
-              errorMsg={errorMsg}
-              onClearError={() => setErrorMsg("")}
-              onSubmit={handleSubmitChoice}
-              onClose={onClose}
-            />
-          )}
+      {/* DYNAMIC FORM ROUTER THEO QUESTION TYPE */}
+      {questionType === "time" && (
+        <FollowupTimeForm
+          caseId={caseId}
+          checkpoint={activeCheckpoint}
+          timeInput={timeInput}
+          onTimeInputChange={setTimeInput}
+          errorMsg={errorMsg}
+          onClearError={() => setErrorMsg("")}
+          onSubmit={handleSubmitTime}
+          onClose={onClose}
+        />
+      )}
 
-          {questionType === "code" && (
-            <FollowupCodeForm
-              caseId={caseId}
-              checkpoint={activeCheckpoint}
-              codeInput={codeInput}
-              onCodeInputChange={setCodeInput}
-              errorMsg={errorMsg}
-              onClearError={() => setErrorMsg("")}
-              onSubmit={handleSubmitCode}
-              onClose={onClose}
-            />
-          )}
+      {questionType === "choice" && (
+        <FollowupChoiceForm
+          caseId={caseId}
+          checkpoint={activeCheckpoint}
+          questionText={choiceQuestionText}
+          options={choiceOptions}
+          selectedOption={selectedChoice}
+          onSelectOption={(id) => {
+            setSelectedChoice(id);
+            setErrorMsg("");
+          }}
+          errorMsg={errorMsg}
+          onClearError={() => setErrorMsg("")}
+          onSubmit={handleSubmitChoice}
+          onClose={onClose}
+        />
+      )}
 
-          {questionType === "text" && (
-            <FollowupTextForm
-              caseId={caseId}
-              checkpoint={activeCheckpoint}
-              textInput={textInput}
-              onTextInputChange={setTextInput}
-              options={activeCheckpoint?.options}
-              selectedOption={selectedChoice}
-              onSelectOption={setSelectedChoice}
-              errorMsg={errorMsg}
-              onClearError={() => setErrorMsg("")}
-              onSubmit={handleSubmitText}
-              onClose={onClose}
-            />
-          )}
+      {questionType === "code" && (
+        <FollowupCodeForm
+          caseId={caseId}
+          checkpoint={activeCheckpoint}
+          codeInput={codeInput}
+          onCodeInputChange={setCodeInput}
+          errorMsg={errorMsg}
+          onClearError={() => setErrorMsg("")}
+          onSubmit={handleSubmitCode}
+          onClose={onClose}
+        />
+      )}
+
+      {questionType === "text" && (
+        <FollowupTextForm
+          caseId={caseId}
+          checkpoint={activeCheckpoint}
+          textInput={textInput}
+          onTextInputChange={setTextInput}
+          options={activeCheckpoint?.options}
+          selectedOption={selectedChoice}
+          onSelectOption={setSelectedChoice}
+          errorMsg={errorMsg}
+          onClearError={() => setErrorMsg("")}
+          onSubmit={handleSubmitText}
+          onClose={onClose}
+        />
+      )}
     </div>
   );
 

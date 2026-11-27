@@ -2,11 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  X,
-  Trash2,
-  Check,
-} from "lucide-react";
+import { X, Trash2, Check } from "lucide-react";
 import { detectiveAudio } from "@/lib/investigation/investigation-audio";
 import { cn } from "@/lib/utils";
 import { type PendingClueInputs } from "./clue-code-picker";
@@ -39,6 +35,8 @@ interface AddSuspectModalProps {
   onSubmitConclusion?: (culprit: string) => void;
   isPhoneSolved?: boolean;
   embedded?: boolean;
+  /** Flow câu hỏi: checkpoint thẩm tra của ghim vừa bấm. */
+  checkpointId?: string | null;
 }
 
 import {
@@ -72,6 +70,7 @@ export function AddSuspectModal({
   onSubmitConclusion,
   isPhoneSolved = false,
   embedded = false,
+  checkpointId,
 }: AddSuspectModalProps) {
   const [name, setName] = useState(() => editingSuspect?.name || "");
   const [subTileView, setSubTileView] = useState<
@@ -126,6 +125,15 @@ export function AddSuspectModal({
   }, [name, sheetCharacters]);
 
   const suspectCpId = useMemo(() => {
+    // Flow câu hỏi: ghim vừa bấm đã chỉ rõ câu thẩm tra.
+    if (
+      checkpointId &&
+      checkpoints.some(
+        (cp) => cp.id === checkpointId && cp.kind === "suspect_interrogation",
+      )
+    ) {
+      return checkpointId;
+    }
     const rawName = (
       name ||
       editingSuspect?.name ||
@@ -143,10 +151,7 @@ export function AddSuspectModal({
       const sKey = (cp.subjectKey || "").trim();
       if (!sKey) return false;
       const cleanSKey = normalizeForMatch(sKey);
-      return (
-        cleanSKey === cleanNorm ||
-        (charId && cleanSKey === charId)
-      );
+      return cleanSKey === cleanNorm || (charId && cleanSKey === charId);
     });
     if (kindMatch) return kindMatch.id;
 
@@ -188,7 +193,7 @@ export function AddSuspectModal({
     if (bySubjectKey) return bySubjectKey.id;
 
     return "";
-  }, [name, editingSuspect, matchedChar, checkpoints]);
+  }, [name, editingSuspect, matchedChar, checkpoints, checkpointId]);
 
   const matchedCheckpoint = useMemo(() => {
     return checkpoints.find((cp) => cp.id === suspectCpId);

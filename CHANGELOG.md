@@ -2,6 +2,17 @@
 
 All notable changes to the Detective Case System (dect_project) will be documented in this file.
 
+## [2026-11-27]
+
+### Flow game theo câu hỏi
+
+- Bảng điều tra chỉ hiện câu hỏi đã đủ tiền đề `depends_on` (cổng AND). Giải một câu mở mọi câu con, kèm thông báo "Mở thêm N câu hỏi mới". Luật ở `lib/progress/question-flow.ts`, có unit test.
+- Tiến trình lưu một mảng `solved_checkpoints` (phòng nhóm: `completedCheckpoints`). Nghi phạm đã thẩm tra, câu phụ đã giải, SĐT và cáo trạng suy ra từ mảng này. Tiến độ kiểu cũ theo nghi phạm được gộp tự động khi tải.
+- Giữ mọi kiểu câu hỏi. Thẩm tra từng người là một kiểu câu (`suspect_interrogation`), không còn engine riêng. Code flow cũ: git tag `legacy-suspect-flow`.
+- Bấm ghim mở modal theo `kind` của checkpoint; modal thẩm tra và câu phụ nhận `checkpointId` trực tiếp, không dò theo tên.
+- Studio: linter cảnh báo cáo trạng/hậu án không có tiền đề (`opens_at_start`); Chơi thử ghi sẵn mọi tiền đề vào `solved_checkpoints`.
+- Case #000: migration `55_case_000_question_flow.sql` dựng đồ thị theo kịch bản (Hà là câu hội tụ sau câu phụ của Vũ và Tùng), chuyển mở Bộ B/Bộ C lên câu thẩm tra, đưa cáo trạng lên bảng. Áp dụng sau khi deploy code.
+
 ## [2026-11-08]
 
 ### Route chơi game thống nhất dưới `/play/<case_id>`
@@ -56,7 +67,7 @@ All notable changes to the Detective Case System (dect_project) will be document
 ### Checkpoint Studio & Investigation Board Unified Architecture
 
 - **Unified Character Management into Checkpoint Studio**:
-  - Tích hợp toàn diện quản lý nhân vật vào Checkpoint Studio (`/studio/checkpoints`): bổ sung tab Segmented *Mục tiêu* & *Nhân vật*, component `CharacterEditor` với preview avatar, vai trò (`suspect` vs `witness` / `related`), biệt danh và liên kết câu hỏi thẩm tra.
+  - Tích hợp toàn diện quản lý nhân vật vào Checkpoint Studio (`/studio/checkpoints`): bổ sung tab Segmented _Mục tiêu_ & _Nhân vật_, component `CharacterEditor` với preview avatar, vai trò (`suspect` vs `witness` / `related`), biệt danh và liên kết câu hỏi thẩm tra.
   - Ngừng sử dụng Standalone Characters Studio (`/studio/characters`), gỡ bỏ khỏi Admin Sidebar và tự động redirect sang `/studio/checkpoints`.
   - Khay ngoài bảng (`OffBoardTray`): hiển thị và quản lý trực quan các nhân vật ngoài bảng (nhân chứng / liên quan), hỗ trợ nút "Lên bảng" để đưa nhanh nhân vật thành nghi phạm trên bảng điều tra.
 - **Live Reactive In-Memory Synchronization**:
@@ -106,7 +117,6 @@ All notable changes to the Detective Case System (dect_project) will be document
 - **B12-8 (Dossier DB)**: Dọn dẹp dossier rác `x` trên Supabase production (file migration `db/schema/40_cleanup_legacy_dossier_x.sql`). Khay hồ sơ `case_000` trở về 5 dossier chuẩn.
 - **B12-9 (API Enforcement)**: Yêu cầu bắt buộc tham số `case` (hoặc `case_id` / `caseId`) tại `/api/board-nodes` và `/api/case-dossiers`, trả HTTP 400 nếu thiếu. Bỏ nuốt lỗi `42P01` trong `board-nodes`.
 - **B12-10 (Docs & Backup Transparency)**: Ghi nhận trung thực: tại bước B8 trước đây, migration 39 được áp dụng trực tiếp lên production mà chưa tạo bảng snapshot `boardgame_pins_backup_20261025`; toàn bộ dữ liệu boardgame pins đã được migrate an toàn vào `case_board_nodes`. Cập nhật `HANDOFF_ROADMAP.md` phản ánh đầy đủ thực tế sau B12.
-
 
 ### Features
 

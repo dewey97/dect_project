@@ -42,22 +42,30 @@
 
 ---
 
-## ⚙️ CÁCH BẢN WEB ĐANG THỰC THI (2026-10-29)
+## ⚙️ CÁCH BẢN WEB ĐANG THỰC THI (2026-11-27)
 
-Sơ đồ trên là thiết kế kịch bản. Bản web hiện chạy như sau; nguồn dữ liệu là Checkpoint Studio, luật chung ở [`studio/authoring_guide.md`](../../../studio/authoring_guide.md).
+Sơ đồ trên là thiết kế kịch bản. Bản web chạy theo **flow câu hỏi**: bảng chỉ hiện câu đã đủ tiền đề `depends_on`, giải xong một câu thì mở các câu con. Nguồn dữ liệu là Checkpoint Studio, luật chung ở [`studio/authoring_guide.md`](../../../studio/authoring_guide.md) mục 4.6. Dữ liệu dưới đây áp dụng bằng migration [`55_case_000_question_flow.sql`](../../../../db/schema/55_case_000_question_flow.sql).
 
-- **Khám xét lại hiện trường mở sẵn từ đầu** (USP). Điều kiện "hoàn thành Tuyến A và B" ở mục dưới **không** được áp dụng trong game web.
-- **Bộ hồ sơ mở theo `unlocksDossier` của checkpoint** (cấu hình Studio lúc viết):
+```text
+cp-000-0 ─► cp-000-1a ─► cp-000-1a-followup ─┐
+         └► cp-000-1b ─► cp-000-1b-followup ─┴► cp-000-1c ─► cp-000-1c-followup ─► cp-000-2b ─► cp-000-epilogue
+```
 
-| Checkpoint | Nội dung | Mở bộ |
-| --- | --- | --- |
-| `cp-000-0` | Tra danh tính SĐT | Bộ A (đã mở sẵn từ đầu) |
-| `cp-000-1a-followup` | Câu hỏi phụ Vũ (mốc giờ Quán Bia 88) | Bộ B |
-| `cp-000-1b-followup` | Câu hỏi phụ Tùng (trắc nghiệm) | Không |
-| `cp-000-1c-followup` | Câu hỏi phụ Hà (mật khẩu hộp thiếc) | Bộ C |
-| `cp-000-2b` | Cáo trạng | Mọi bộ còn lại |
+- **Khám xét lại hiện trường mở sẵn từ đầu** (USP), không phải một câu hỏi trong đồ thị. Điều kiện "hoàn thành Tuyến A và B" ở mục dưới áp dụng cho câu thẩm tra Hà (`cp-000-1c`), không cho khám xét.
+- **Bộ hồ sơ mở theo `unlocksDossier`**, đặt ở câu làm lộ tài liệu, trước câu cần dùng tài liệu đó:
 
-- Đổi thứ tự mở bộ: sửa ô "Mở bộ hồ sơ khi xong" của checkpoint trong Studio, không sửa code.
+| Checkpoint           | Nội dung                             | Tiền đề                                    | Mở bộ                         |
+| -------------------- | ------------------------------------ | ------------------------------------------ | ----------------------------- |
+| `cp-000-0`           | Tra danh tính SĐT                    | (mở từ đầu)                                | Bộ A (đã mở sẵn từ đầu)       |
+| `cp-000-1a`          | Thẩm tra Vũ                          | `cp-000-0`                                 | Bộ B (sổ thu chi Quán Bia 88) |
+| `cp-000-1a-followup` | Câu hỏi phụ Vũ (mốc giờ Quán Bia 88) | `cp-000-1a`                                | Không                         |
+| `cp-000-1b`          | Thẩm tra Tùng                        | `cp-000-0`                                 | Không                         |
+| `cp-000-1b-followup` | Câu hỏi phụ Tùng (trắc nghiệm)       | `cp-000-1b`                                | Không                         |
+| `cp-000-1c`          | Thẩm tra Hà (câu hội tụ)             | `cp-000-1a-followup`, `cp-000-1b-followup` | Bộ C (khám xét nhà Hà)        |
+| `cp-000-1c-followup` | Câu hỏi phụ Hà (mật khẩu hộp thiếc)  | `cp-000-1c`                                | Không                         |
+| `cp-000-2b`          | Cáo trạng                            | `cp-000-1c-followup`                       | Mọi bộ còn lại                |
+
+- Đổi thứ tự câu hoặc mở bộ: sửa "Phụ thuộc" và "Mở bộ hồ sơ khi xong" của checkpoint trong Studio, không sửa code.
 - Dữ liệu production `cp-000-0` và `cp-000-2b` đang lệch kịch bản: [`TECHDEBT.md`](../../../TECHDEBT.md) #20.
 
 ---
@@ -69,8 +77,8 @@ Sơ đồ trên là thiết kế kịch bản. Bản web hiện chạy như sau;
   - `isTuyenACompleted`: Minh oan Vũ (Quán Bia 88 lúc 21:15).
   - `isTuyenBCompleted`: Bóc trần Tùng (Vân tay khung ảnh vỡ p4 + Tự thú xô xát).
 - **Thông báo hệ thống:**
-  - 🛑 *Chưa đủ:* Yêu cầu hoàn thành điều tra Mai, Vũ, Tùng trước.
-  - 🔔 *Đủ điều kiện:* Gợi ý quét QR Thẻ cứng "LỆNH KHÁM XÉT LẠI HIỆN TRƯỜNG".
+  - 🛑 _Chưa đủ:_ Yêu cầu hoàn thành điều tra Mai, Vũ, Tùng trước.
+  - 🔔 _Đủ điều kiện:_ Gợi ý quét QR Thẻ cứng "LỆNH KHÁM XÉT LẠI HIỆN TRƯỜNG".
 
 ---
 
@@ -79,33 +87,35 @@ Sơ đồ trên là thiết kế kịch bản. Bản web hiện chạy như sau;
 ### 📋 GIAI ĐOẠN 0 — KHỞI ĐẦU: TRUY TÌM DANH TÍNH 3 SĐT ẨN DANH
 
 #### 🔍 1. Phân tích thông tin nền & Nhật ký cuộc gọi
+
 - **Bối cảnh:** Người tiếp cận hồ sơ ban đầu thu thập được `Nhật ký cuộc gọi` trên điện thoại của Khang (`dev-00`) gồm 6 cuộc gọi:
   - 📞 **3 SĐT đã lưu tên:** `Chị Lan Quán Nước` (17:30) & `Bình Còi` (18:00) (Nhiễu); `Hà Kế Toán` (20:31 - Cuộc gọi nhỡ ➔ Mở đầu Tuyến C).
   - ❓ **3 SĐT ẩn danh cần tra cứu:** `0967.452.183` / `0988.200.991` (18:15), `0912.331.888` (19:00), và `0984.180.357` (20:09).
 
 #### 📄 Danh mục tài liệu tiếp cận ban đầu:
 
-| Tên tài liệu / Mã | Nội dung | Mục đích | Cách xuất hiện |
-| :--- | :--- | :--- | :--- |
-| **Nhật ký cuộc gọi** (`dev-00`) | Trích xuất các cuộc gọi trên máy nạn nhân | Manh mối tra cứu danh tính các nghi phạm | Điện thoại giả lập của Khang (`dev-00`) |
-| **Sổ ghi nợ** (`10`) | Biệt danh `Lệch Pha` (300M, SĐT `0967.452.183`, chữ ký `Lê Quang Vũ`) khớp SMS thread `0988.20.09.91`; SĐT `0984.180.357` (50M) | Tra cứu danh tính Vũ & Đạt Gà | Thu thập tại hiện trường |
-| **Bảng tin rao vặt** (`11`) | Tin rao VLXD chứa SĐT `0912.331.888` | Tra cứu danh tính Nguyễn Thanh Tùng | Thu thập tại Bảng tin trước cổng |
-| **Lời khai bà Lụa** (`06`) | Nhắc đến 2 con trai nhà bà xóm bên | Manh mối nền về mối quan hệ Tùng & Huy | Hồ sơ điều tra ban đầu |
+| Tên tài liệu / Mã               | Nội dung                                                                                                                        | Mục đích                                 | Cách xuất hiện                          |
+| :------------------------------ | :------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------- | :-------------------------------------- |
+| **Nhật ký cuộc gọi** (`dev-00`) | Trích xuất các cuộc gọi trên máy nạn nhân                                                                                       | Manh mối tra cứu danh tính các nghi phạm | Điện thoại giả lập của Khang (`dev-00`) |
+| **Sổ ghi nợ** (`10`)            | Biệt danh `Lệch Pha` (300M, SĐT `0967.452.183`, chữ ký `Lê Quang Vũ`) khớp SMS thread `0988.20.09.91`; SĐT `0984.180.357` (50M) | Tra cứu danh tính Vũ & Đạt Gà            | Thu thập tại hiện trường                |
+| **Bảng tin rao vặt** (`11`)     | Tin rao VLXD chứa SĐT `0912.331.888`                                                                                            | Tra cứu danh tính Nguyễn Thanh Tùng      | Thu thập tại Bảng tin trước cổng        |
+| **Lời khai bà Lụa** (`06`)      | Nhắc đến 2 con trai nhà bà xóm bên                                                                                              | Manh mối nền về mối quan hệ Tùng & Huy   | Hồ sơ điều tra ban đầu                  |
 
 #### 💡 Suy luận đối chiếu danh tính:
+
 - ➤ `0967.452.183` / `0988.200.991` (18:15) đối chiếu SMS thread "Lệch Pha" + Sổ nợ (`10`) biệt danh + chữ ký ➤ **Lê Quang Vũ** (Chồng Mai).
 - ➔ `0912.331.888` (19:00) đối chiếu Bảng tin (`11`) ➔ **Nguyễn Thanh Tùng** (Thợ nề).
 - ➔ `0984.180.357` (20:09) đối chiếu Sổ nợ (`10`) ➔ **Đạt Gà Chợ Cảng**.
 
 ---
 
-* 🧩 **CÂU HỎI 1 (Khởi Đầu — Truy tìm danh tính 3 SĐT ẩn danh):**
+- 🧩 **CÂU HỎI 1 (Khởi Đầu — Truy tìm danh tính 3 SĐT ẩn danh):**
   - **Mục tiêu:** Nhập đúng danh tính 3 người chủ sở hữu các SĐT ẩn danh.
   - **Hình thức trả lời:** Nhập tên 3 đối tượng: `Lê Quang Vũ`, `Đạt Gà Chợ Cảng` (hoặc `Đạt Gà`), `Nguyễn Thanh Tùng` (hoặc `Tùng`).
 
 ---
 
-* 🔓 **MỞ KHÓA TOÀN BỘ HỒ SƠ LÝ LỊCH & LỜI KHAI BAN ĐẦU:**
+- 🔓 **MỞ KHÓA TOÀN BỘ HỒ SƠ LÝ LỊCH & LỜI KHAI BAN ĐẦU:**
   - Sau khi giải đúng **CÂU HỎI 1**, hệ thống cung cấp toàn bộ Tập hồ sơ lý lịch & Lời khai ban đầu của các đối tượng liên quan:
     - **Hồ sơ & Lời khai Đạt Gà Chợ Cảng (`14a_ly_lich`, `14a`):** Xác minh ngoại phạm khách quan (Đạt Gà bán hàng ở Chợ Cảng từ 18:00 – 22:00 có 3 tiểu thương làm chứng ➔ Loại trừ Đạt Gà khỏi diện nghi vấn - Nhiễu).
     - **Hồ sơ & Lời khai Mai (`08a`, `12`), Vũ (`08b`, `13`), Tùng (`14_ly_lich`, `14`), Hà (`08c`, `15`).**
@@ -121,7 +131,8 @@ Sau khi hoàn thành Giai đoạn 0, người chơi có thể tự do chọn 1 t
 ### 🟢 LỰA CHỌN 1: TUYẾN A — MAI & VŨ (`01_nhanh_mai_vu/`)
 
 #### 👩 Nhánh 1A — Nguyễn Ngọc Mai (Tranh chấp Đất đai)
-* **Xác minh ngoại phạm:**
+
+- **Xác minh ngoại phạm:**
   - **Suy luận đối chiếu:**
     - ➔ Lời khai Mai (`12`): Khai cãi nhau xong nổ máy về nhà ở Phố Đoàn Kết, xem TV đến 20:10 thì mất sóng cáp.
     - ➔ Lời khai bà Lụa (`11`): Thấy Mai dắt xe nổ máy phóng đi đúng lúc Thời sự VTV1 cất lên (19:00).
@@ -129,24 +140,25 @@ Sau khi hoàn thành Giai đoạn 0, người chơi có thể tự do chọn 1 t
     - ➔ **Kết luận:** Mai có ngoại phạm khách quan ➔ Minh oan cho Mai.
 
 #### 👷 Nhánh 1B — Lê Quang Vũ (Khoản nợ Bí mật)
-* **Bắt thóp mâu thuẫn & Bóc trần động cơ nợ nần:**
+
+- **Bắt thóp mâu thuẫn & Bóc trần động cơ nợ nần:**
   - **Suy luận đối chiếu:**
     - ➔ Lời khai bà Lụa (`11`) (Mai đi 19:00) vs Screenshot App đặt xe (`p10`) (Vũ đặt xe 19:30): Bắt thóp Vũ nói dối rời đi ngay, chứng minh Vũ nán lại hiện trường khoảng 30 phút.
-    - ➔ Đối chiếu Ảnh chân dung Vũ (`p6`) (kỹ sư điện + mắt lác) với Sổ nợ (`05`) & SMS đòi nợ (`dev-00`): Bóc trần con nợ 300M biệt danh *"Lệch Pha"* chính là Lê Quang Vũ.
+    - ➔ Đối chiếu Ảnh chân dung Vũ (`p6`) (kỹ sư điện + mắt lác) với Sổ nợ (`05`) & SMS đòi nợ (`dev-00`): Bóc trần con nợ 300M biệt danh _"Lệch Pha"_ chính là Lê Quang Vũ.
 
 ---
 
-* 🧩 **CÂU HỎI 2A (Thẩm tra Lê Quang Vũ):**
+- 🧩 **CÂU HỎI 2A (Thẩm tra Lê Quang Vũ):**
   - **Hình thức trả lời (Giao diện Thẩm vấn 2 lớp — AddSuspectModal):**
-    - **Bước 1 (Nhập tên nghi vấn):** `Lê Quang Vũ` (hoặc `Vũ`).
+    - **Bước 1 (Chọn đối tượng):** bấm ghim ảnh `Lê Quang Vũ` trên bảng. Người chơi không gõ tên.
     - **Bước 2 (Chất vấn 2 lớp bằng chứng):**
-      - 🎯 *Tile 1 — Động cơ phạm tội:* `Sổ tay ghi nợ 300M của Khang` (`05`), `Ảnh chân dung Vũ` (`p6`).
-      - ⚡ *Tile 2 — Mâu thuẫn lời khai:* `SMS đòi nợ Lệch Pha` (`dev-00`).
+      - 🎯 _Tile 1 — Động cơ phạm tội:_ `Sổ tay ghi nợ 300M của Khang` (`05`), `Ảnh chân dung Vũ` (`p6`).
+      - ⚡ _Tile 2 — Mâu thuẫn lời khai:_ `SMS đòi nợ Lệch Pha` (`dev-00`).
     - **Quy tắc nghiệm thu:** Áp dụng `validateEvidenceSelection`, bắt buộc thỏa mãn manh mối cốt lõi và không chọn dư mã sai ngoài pool hợp lệ.
 
 ---
 
-* 🔓 **GIAI ĐOẠN 1 — Mở khóa Lời khai 2 & Xác minh Quán bia:**
+- 🔓 **GIAI ĐOẠN 1 — Mở khóa Lời khai 2 & Xác minh Quán bia:**
   - **Suy luận đối chiếu & Minh oan:**
     - ➔ Lời khai lần 2 (`07`): Vũ thừa nhận nán lại khoảng 30 phút xin hoãn nợ 300M, khai gọi 1 đĩa nem + 5 lon bia, và thấy bóng người trùm áo gió đứng rình dưới gốc cây xoan trước khi đón xe đi Quán Bia 88.
     - ➔ Khớp nối Lời khai (`07`) với Sổ thu chi Quán Bia 88 (`06`): Bàn `B7 (1 khách): 195k (Tiền mặt 21:15)` (suy ra từ 1 nem chua 95k + 5 lon bia 100k) chính là bàn của Vũ.
@@ -157,25 +169,26 @@ Sau khi hoàn thành Giai đoạn 0, người chơi có thể tự do chọn 1 t
 ### 🟡 LỰA CHỌN 2: TUYẾN B — NGUYỄN THANH TÙNG (`02_nhanh_tung/`)
 
 #### 🧱 Nhánh 2 — Nguyễn Thanh Tùng (Ân oán bi kịch 1996)
-* **Bóc trần lời khai nói dối & Động cơ thù hận:**
+
+- **Bóc trần lời khai nói dối & Động cơ thù hận:**
   - **Suy luận đối chiếu:**
     - ➔ Ghép nối Mảnh báo xé vụn (`p5`) (tai nạn bé N.G.H tử vong trong tủ gỗ chiều 24/07/1996) + Ảnh kỷ niệm (`p4`) (Tùng bế Huy, sẹo mày chữ V) + Lý lịch Tùng (`14_ly_lich`): Khóa chặt Tùng là anh trai bé Huy và ngày xảy ra án mạng (24/07/2016) đúng ngày giỗ 20 năm.
-    - ➔ Lời khai Tùng lần 1 (`14`): Khẳng định *"chỉ gọi điện 19:55, không gặp mặt Khang"*.
+    - ➔ Lời khai Tùng lần 1 (`14`): Khẳng định _"chỉ gọi điện 19:55, không gặp mặt Khang"_.
     - ➔ Đối chiếu Dấu vân tay trên khung bức ảnh vỡ (`p4`): Kết quả trùng khớp 100% với Tùng ➔ **Bóc trần Tùng nói dối "chỉ gọi điện không gặp", chứng minh Tùng đã trực tiếp đến hiện trường và cầm khung ảnh**.
 
 ---
 
-* 🧩 **CÂU HỎI 2B (Thẩm tra Nguyễn Thanh Tùng):**
+- 🧩 **CÂU HỎI 2B (Thẩm tra Nguyễn Thanh Tùng):**
   - **Hình thức trả lời (Giao diện Thẩm vấn 2 lớp — AddSuspectModal):**
-    - **Bước 1 (Nhập tên nghi phạm hiện trường):** `Nguyễn Thanh Tùng` (hoặc `Tùng`).
+    - **Bước 1 (Chọn đối tượng):** bấm ghim ảnh `Nguyễn Thanh Tùng` trên bảng. Người chơi không gõ tên.
     - **Bước 2 (Chất vấn 2 lớp bằng chứng):**
-      - 🎯 *Tile 1 — Động cơ phạm tội:* `Mảnh báo cũ xé vụn` (`p5`), `Ảnh kỷ niệm 1996` (`p4`).
-      - ⚡ *Tile 2 — Mâu thuẫn lời khai:* `Lời khai Tùng lần 1` (`14`), `Dấu vân tay trên khung bức ảnh vỡ` (`p4`).
+      - 🎯 _Tile 1 — Động cơ phạm tội:_ `Mảnh báo cũ xé vụn` (`p5`), `Ảnh kỷ niệm 1996` (`p4`).
+      - ⚡ _Tile 2 — Mâu thuẫn lời khai:_ `Lời khai Tùng lần 1` (`14`), `Dấu vân tay trên khung bức ảnh vỡ` (`p4`).
     - **Quy tắc nghiệm thu:** Bắt buộc nhập đủ chứng cứ mâu thuẫn then chốt để mở khóa Thẻ tự thú.
 
 ---
 
-* 🔓 **GIAI ĐOẠN 2 — Mở khóa Thẻ tự thú & Bế tắc:**
+- 🔓 **GIAI ĐOẠN 2 — Mở khóa Thẻ tự thú & Bế tắc:**
   - **Suy luận đối chiếu & Bế tắc:**
     - ➔ Thẻ tự thú của Tùng (`01`): Thừa nhận mang bài báo sang đối chất, xô Khang ngã ngất lúc 20:00 rồi hoảng sợ bỏ chạy lúc 20:15.
     - 🚨 **Bế tắc:** Thương tích chí mạng đâm chết Khang diễn ra lúc ~21:00 bằng mảnh thủy tinh vỡ `p3`. Tùng không phải thủ phạm đâm chết Khang ➔ **Tuyến B bế tắc 1 chiều (`isTuyenBCompleted = true`)**.
@@ -184,9 +197,9 @@ Sau khi hoàn thành Giai đoạn 0, người chơi có thể tự do chọn 1 t
 
 ### 🔑 NÚT HỘI TỤ — CÂU HỎI LOẠI TRỪ NGHI PHẠM & KÍCH HOẠT LỆNH KHÁM XÉT
 
-* **Điều kiện kích hoạt:** Hoàn thành cả Tuyến A (Mai & Vũ) và Tuyến B (Tùng) (`isTuyenACompleted && isTuyenBCompleted`).
+- **Điều kiện kích hoạt:** Hoàn thành cả Tuyến A (Mai & Vũ) và Tuyến B (Tùng) (`isTuyenACompleted && isTuyenBCompleted`).
 
-* 🧩 **CÂU HỎI HỘI TỤ (Thẩm tra loại trừ 3 nghi phạm ban đầu):**
+- 🧩 **CÂU HỎI HỘI TỤ (Thẩm tra loại trừ 3 nghi phạm ban đầu):**
   - **Mục tiêu:** Nhập tên và chọn bằng chứng/lý do loại trừ từng nghi phạm (Mai, Vũ, Tùng) khỏi diện hung thủ trực tiếp gây án lúc ~21:00:
     1. **Nguyễn Ngọc Mai:**
        - **Tên nghi phạm:** `Nguyễn Ngọc Mai` (hoặc `Mai`).
@@ -200,10 +213,10 @@ Sau khi hoàn thành Giai đoạn 0, người chơi có thể tự do chọn 1 t
 
 ---
 
-* 🔓 **KÍCH HOẠT LỆNH KHÁM XÉT LẠI HIỆN TRƯỜNG:**
-  - Trả lời đúng **CÂU HỎI HỘI TỤ** ➔ Hệ thống xác nhận loại trừ cả 3 nghi phạm ban đầu ➔ Gợi ý quét mã QR Thẻ cứng *"LỆNH KHÁM XÉT LẠI HIỆN TRƯỜNG"*.
+- 🔓 **KÍCH HOẠT LỆNH KHÁM XÉT LẠI HIỆN TRƯỜNG:**
+  - Trả lời đúng **CÂU HỎI HỘI TỤ** ➔ Hệ thống xác nhận loại trừ cả 3 nghi phạm ban đầu ➔ Gợi ý quét mã QR Thẻ cứng _"LỆNH KHÁM XÉT LẠI HIỆN TRƯỜNG"_.
   - **Cơ chế khám xét Point-and-Click:**
-    1. Quét mã QR Thẻ cứng *"LỆNH KHÁM XÉT LẠI HIỆN TRƯỜNG"*.
+    1. Quét mã QR Thẻ cứng _"LỆNH KHÁM XÉT LẠI HIỆN TRƯỜNG"_.
     2. Khám xét các điểm tương tác (`•`) tại hiện trường:
        - `•` **Cánh cửa sổ hướng ra gác chắn đường sắt:** Âm thanh còi tàu hỏa & chuông gác chắn rú vang lúc **20:30**.
   - **Kết quả:** Âm thanh còi tàu 20:30 khớp 100% tạp âm nền trong `Voice tin nhắn thoại Hà` (`01`) ➔ Bẻ gãy ngoại phạm VTV3 và mở khóa Tập hồ sơ Tuyến C (Trần Thị Hà).
@@ -213,27 +226,27 @@ Sau khi hoàn thành Giai đoạn 0, người chơi có thể tự do chọn 1 t
 ### 🔴 GIAI ĐOẠN 2: TẬP HỒ SƠ TUYẾN C — THỦ PHẠM TRẦN THỊ HÀ (`03_nhanh_ha/`)
 
 #### 👩‍💼 1. Bóc trần ngoại phạm còi tàu & Lịch VTV3
+
 - **Suy luận đối chiếu:**
   - ➔ Voice nhắn thoại của Hà (`01`): Có tạp âm còi tàu gác chắn lúc 20:32 ➔ Hà đang đứng trước cổng nhà Khang chứ không ở phòng trọ.
   - ➔ Lịch VTV3 (`02`): Thứ Sáu ngày 24/07 chỉ phát Gameshow Trò chơi truyền hình, không chiếu phim bộ ➔ Lời khai xem phim bộ ngụy trang của Hà sụp đổ.
 
 ---
 
-* 🧩 **CÂU HỎI 3A (Bóc trần ngoại phạm Trần Thị Hà):**
+- 🧩 **CÂU HỎI 3A (Bóc trần ngoại phạm Trần Thị Hà):**
   - **Hình thức trả lời (3 bước):**
-    - **Bước 1 (Nhập tên nghi phạm):** `Trần Thị Hà` (hoặc `Hà`).
-    - **Bước 2 (Chọn loại mâu thuẫn):** 📍 **Địa điểm**.
-    - **Bước 3 (Chọn tài liệu bẻ gãy lời khai):** `Voice tin nhắn thoại Hà` (`01`) + `Lịch phát sóng VTV3` (`02`).
+    - **Bản web:** thẩm tra 2 lớp như câu 2A/2B, mở từ ghim ảnh `Trần Thị Hà` (không gõ tên, không chọn loại mâu thuẫn).
+    - **Tài liệu bẻ gãy lời khai:** `Voice tin nhắn thoại Hà` (`01`) + `Lịch phát sóng VTV3` (`02`).
 
 ---
 
-* 🔓 **MỞ KHÓA KHÁM XÉT PHÒNG TRỌ HÀ:**
+- 🔓 **MỞ KHÓA KHÁM XÉT PHÒNG TRỌ HÀ:**
   - Thu giữ `Áo gió dính phấn hoa xoan` (`03`) (Khớp nhân chứng Vũ thấy bóng người rình gốc cây xoan).
   - Thu giữ `Lọn tóc mai dính máu` (`04` / `EV-HAIR-DNA`) giấu trong áo ngực (Kết quả ADN trùng khớp 100% Khang).
 
 ---
 
-* 🧩 **CÂU HỎI 3B (Cáo Trạng Định Tội & Bắt giữ Thủ phạm):**
+- 🧩 **CÂU HỎI 3B (Cáo Trạng Định Tội & Bắt giữ Thủ phạm):**
   - **Hình thức trả lời (3 bước):**
     - **Bước 1 (Chỉ danh thủ phạm):** `Trần Thị Hà` (hoặc `Hà`).
     - **Bước 2 (Xác định động cơ gây án):** Cuồng yêu, ghen tuông bệnh hoạn khi mở điện thoại phát hiện Khang chuẩn bị tiền bỏ trốn với bồ mới.

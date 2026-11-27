@@ -1,4 +1,7 @@
-import { clearInvestigationStorage, removeStorageItem } from "@/lib/investigation/storage";
+import {
+  clearInvestigationStorage,
+  removeStorageItem,
+} from "@/lib/investigation/storage";
 
 /**
  * Mã định danh vụ án (case slug) dùng chung cho Studio, API và gameplay.
@@ -73,6 +76,7 @@ export function clearCaseProgress(caseId?: string | null): void {
           "reinvestigate_opened",
           "phone_inputs",
           "phone_solved",
+          "solved_checkpoints",
           "unlocked_dossiers",
           "pinned_clues",
         ].forEach((k) => removeStorageItem(caseStorageKey(id, k)));

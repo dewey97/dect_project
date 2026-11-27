@@ -112,7 +112,9 @@ Modal ──verifyCheckpointOnServer()──► POST /api/checkpoints/verify ─
 ## 5. Tiến độ ván chơi
 
 - Lưu ở `localStorage` qua `caseStorageKey(caseId, key)`. `case_000` giữ key không tiền tố; vụ khác `<slug>::<key>`. Reset: `clearCaseProgress()`.
-- Key chính: `canvas_suspects`, `investigated_suspects`, `solved_followups`, `followup_<nghi phạm>`, `phone_solved`, `indictment_solved`, `indictment_culprit`, `unlocked_dossiers`.
+- Nguồn tiến trình: `solved_checkpoints` (mảng `checkpoint_id` đã giải). Câu hỏi đang mở suy ra từ mảng này cộng `depends_on` ([`lib/progress/question-flow.ts`](../../lib/progress/question-flow.ts), cổng AND, tiền đề không tồn tại bị bỏ qua). Phòng chơi nhóm dùng `RoomInvestigationState.completedCheckpoints`.
+- Key khác: `canvas_suspects` (bản nháp chứng cứ đã chọn), `followup_<nghi phạm>`, `indictment_culprit`, `unlocked_dossiers`.
+- Key kiểu cũ `phone_solved`, `investigated_suspects`, `solved_followups`, `indictment_solved` (và trường phòng `phoneSolved`, `investigatedSuspects`, `solvedFollowups`, `indictmentSolved`) vẫn được một số modal ghi và đọc. `useInvestigationState` gộp một chiều chúng vào `solved_checkpoints` khi tải (`migrateLegacyProgress`), nên tiến độ của người chơi cũ không mất.
 - Chơi nhóm (hiện trạng): `RoomSyncProvider` (`components/investigation/room/room-sync-context.tsx`) đồng bộ `RoomInvestigationState`. Kênh `room:<mã>`: presence (key = `deviceId`), broadcast `STATE_PATCH` và `DETECTIVE_PING`, cộng `postgres_changes` trên `game_rooms`. Mã phòng sinh ở client (`room-modal.tsx`). Client tự đọc, tạo và ghi `game_rooms`; chưa có Route Handler, phase, Host hay phòng chờ.
 - Chơi nhóm (kế hoạch đã chốt 2026-11-05): QR chung → Tạo/Vào phòng → phòng chờ → intro đồng bộ → điều tra → kết luận. Spec và danh sách chỗ code lệch spec: [`group_play_realtime.md`](group_play_realtime.md) Phần 8.2.
 

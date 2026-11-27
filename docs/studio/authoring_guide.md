@@ -31,7 +31,7 @@ Thêm: thẩm tra nghi phạm rút từ 3 lớp còn **2 lớp** (Động cơ, M
 | 8    | Phone                          | Máy nạn nhân: thiết bị, ứng dụng, danh bạ, tin nhắn, cuộc gọi, ảnh, ghi chú, lịch sử web, giao dịch | `case_phone_apps`, `phone_*`, `case_characters.device`        |
 | 9    | Map                            | Địa điểm (POI) gắn `caseId` trên bản đồ thế giới chung                                              | `map_vectors`                                                 |
 | 10   | Checkpoints → Linter, Chơi thử | Kiểm logic, chơi thử từ một checkpoint                                                              | —                                                             |
-| 11   | Cases                          | Đổi trạng thái `DRAFT` → `PUBLISHED` (server từ chối khi Linter còn lỗi đỏ)                          | `cases.status`                                                |
+| 11   | Cases                          | Đổi trạng thái `DRAFT` → `PUBLISHED` (server từ chối khi Linter còn lỗi đỏ)                         | `cases.status`                                                |
 
 Có thể nhân bản cả vụ (gồm nhân vật, checkpoint, bảng, hotspot, metadata) để làm mẫu: nút "Duplicate" ở danh sách Cases (`ba30c99`, `cd2d979`).
 
@@ -41,13 +41,13 @@ Có thể nhân bản cả vụ (gồm nhân vật, checkpoint, bảng, hotspot,
 
 **Trang chi tiết `/studio/cases/[slug]`:**
 
-| Trường              | Cột DB                   | Ghi chú                                                                                                                |
-| ------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Tiêu đề             | `title`                  |                                                                                                                        |
-| Tóm tắt             | `synopsis`               | Bối cảnh ngắn, hiện ở danh sách vụ                                                                                     |
-| Cốt truyện đầy đủ   | `full_story`             | Dòng thời gian, sự thật vụ án (cho GM)                                                                                 |
-| Trạng thái          | `status`                 | `DRAFT` / `PUBLISHED`                                                                                                  |
-| Ảnh bìa             | `cover_image_url`        | Đường dẫn `/images/...` hoặc URL, có nút tải lên                                                                       |
+| Trường            | Cột DB            | Ghi chú                                          |
+| ----------------- | ----------------- | ------------------------------------------------ |
+| Tiêu đề           | `title`           |                                                  |
+| Tóm tắt           | `synopsis`        | Bối cảnh ngắn, hiện ở danh sách vụ               |
+| Cốt truyện đầy đủ | `full_story`      | Dòng thời gian, sự thật vụ án (cho GM)           |
+| Trạng thái        | `status`          | `DRAFT` / `PUBLISHED`                            |
+| Ảnh bìa           | `cover_image_url` | Đường dẫn `/images/...` hoặc URL, có nút tải lên |
 
 Ảnh 360 và panorama của vụ sửa ở mục Hiện Trường 360 (mục 5b), không còn ở trang này. Cột `reinvestigation_bg_url` (nền khám xét 2D) không được gameplay đọc nên đã bỏ khỏi Studio.
 
@@ -80,42 +80,55 @@ Màn hình chính để dựng logic vụ án. Gồm 3 vùng:
 
 ### 4.2. Checkpoint — phần chung (`checkpoint-identity-form.tsx` và các section)
 
-| Phần      | Trường                                                                  | Cột `case_checkpoints`                             |
-| --------- | ----------------------------------------------------------------------- | -------------------------------------------------- |
-| Định danh | Mã checkpoint                                                           | `checkpoint_id` (duy nhất trong vụ)                |
-|           | Tiêu đề                                                                 | `title`                                            |
-|           | Loại                                                                    | `kind`                                             |
-|           | Dạng ô trả lời                                                          | `question_type`                                    |
-|           | Câu hỏi                                                                 | `question`                                         |
-| | Nhân vật liên quan | `subject_key`: không chọn trong form checkpoint. Checkpoint thẩm tra được tạo/mở từ form nhân vật (chọn nghi phạm ở tab "Nhân vật"), `subject_key` = mã nhân vật |
-|           | Phụ thuộc                                                               | `depends_on[]` (chọn checkpoint phải xong trước)   |
-|           | Mở bộ hồ sơ khi xong                                                    | `answer_config.unlocksDossier`                     |
-|           | Hiện trên bảng / vị trí bảng                                            | `board_config`                                     |
-| Đáp án    | Theo loại, xem 4.3                                                      | `answer_config`                                    |
-| Gợi ý     | Danh sách gợi ý theo nhóm, có tiêu đề nhóm (`[động cơ]`, `[mâu thuẫn]`) | `hints`                                            |
-| Lời dẫn   | Đoạn kể chuyện khi mở khóa                                              | `narrative`                                        |
-| AI check  | Bối cảnh, mẫu ĐẠT, mẫu TRƯỢT để AI chấm câu trả lời tự do               | `ai_context`, `ai_valid_cases`, `ai_invalid_cases` |
+| Phần      | Trường                                                                  | Cột `case_checkpoints`                                                                                                                                           |
+| --------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Định danh | Mã checkpoint                                                           | `checkpoint_id` (duy nhất trong vụ)                                                                                                                              |
+|           | Tiêu đề                                                                 | `title`                                                                                                                                                          |
+|           | Loại                                                                    | `kind`                                                                                                                                                           |
+|           | Dạng ô trả lời                                                          | `question_type`                                                                                                                                                  |
+|           | Câu hỏi                                                                 | `question`                                                                                                                                                       |
+|           | Nhân vật liên quan                                                      | `subject_key`: không chọn trong form checkpoint. Checkpoint thẩm tra được tạo/mở từ form nhân vật (chọn nghi phạm ở tab "Nhân vật"), `subject_key` = mã nhân vật |
+|           | Phụ thuộc                                                               | `depends_on[]` (chọn checkpoint phải xong trước). Quyết định câu hỏi nào hiện trên bảng người chơi, xem 4.6                                                      |
+|           | Mở bộ hồ sơ khi xong                                                    | `answer_config.unlocksDossier`                                                                                                                                   |
+|           | Hiện trên bảng / vị trí bảng                                            | `board_config`                                                                                                                                                   |
+| Đáp án    | Theo loại, xem 4.3                                                      | `answer_config`                                                                                                                                                  |
+| Gợi ý     | Danh sách gợi ý theo nhóm, có tiêu đề nhóm (`[động cơ]`, `[mâu thuẫn]`) | `hints`                                                                                                                                                          |
+| Lời dẫn   | Đoạn kể chuyện khi mở khóa                                              | `narrative`                                                                                                                                                      |
+| AI check  | Bối cảnh, mẫu ĐẠT, mẫu TRƯỢT để AI chấm câu trả lời tự do               | `ai_context`, `ai_valid_cases`, `ai_invalid_cases`                                                                                                               |
 
 ### 4.3. Checkpoint — theo loại (`kind`)
 
-| `kind`                  | Dùng cho                       | Trường trong form                                                                                                 | `answer_config`                                                                                                                           |
-| ----------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `phone_lookup`          | Tra số điện thoại ra tên người | Danh sách ô: nhãn, các đáp án đúng dạng chip (nhập mọi cách gọi). Ô không có đáp án thì không ai qua được        | `textMatchInputs[]`                                                                                                                       |
-| `suspect_interrogation` | Thẩm tra nghi phạm 2 lớp       | **Động cơ:** vật chứng bắt buộc, vật chứng tùy chọn, bối cảnh, mẫu đúng/sai, gợi ý riêng. **Mâu thuẫn:** tương tự | `motiveEvidenceIds`, `optionalMotiveIds`, `motiveContext`, `motiveValidCases`, `motiveInvalidCases`, `contradictionEvidenceIds`, `optionalContradictionIds`, `contradictionContext`, `contradictionValidCases`, `contradictionInvalidCases` |
-| `followup`              | Câu hỏi phụ sau thẩm tra       | Loại câu hỏi phụ (giờ, trắc nghiệm, mã, chữ), phương án, đáp án, ảnh kèm                                          | `questionType`, `options`, `correctAnswer`, `photoCodes`                                                                                  |
-| `indictment`            | Cáo trạng kết án               | Bị can đúng (mọi cách gọi, so khớp nguyên cụm), động cơ (trống = không chấm), chứng cứ bắt buộc, chứng cứ bổ trợ (gợi ý mã của vụ). Thiếu bị can hoặc chứng cứ bắt buộc thì không ai qua được | `validSuspects`, `validMotives`, `requiredEvidenceIds`, `optionalEvidenceIds`                                                             |
-| `epilogue`              | Hậu án                         | Danh sách phần: tiêu đề + độc thoại; thêm/xóa phần                                                                | `epilogueStories[]`                                                                                                                       |
-| `choice`                | Trắc nghiệm                    | Phương án, đáp án đúng                                                                                            | `options`, `correctAnswer`                                                                                                                |
-| `code`                  | Mã / mật khẩu                  | Đáp án đúng                                                                                                       | `correctAnswer`                                                                                                                           |
-| `time`                  | Mốc thời gian                  | Đáp án đúng                                                                                                       | `correctAnswer`                                                                                                                           |
-| `text`                  | Trả lời tự do                  | Đáp án (tùy chọn) + AI check                                                                                      | `correctAnswer`                                                                                                                           |
+| `kind`                  | Dùng cho                       | Trường trong form                                                                                                                                                                             | `answer_config`                                                                                                                                                                                                                             |
+| ----------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `phone_lookup`          | Tra số điện thoại ra tên người | Danh sách ô: nhãn, các đáp án đúng dạng chip (nhập mọi cách gọi). Ô không có đáp án thì không ai qua được                                                                                     | `textMatchInputs[]`                                                                                                                                                                                                                         |
+| `suspect_interrogation` | Thẩm tra nghi phạm 2 lớp       | **Động cơ:** vật chứng bắt buộc, vật chứng tùy chọn, bối cảnh, mẫu đúng/sai, gợi ý riêng. **Mâu thuẫn:** tương tự                                                                             | `motiveEvidenceIds`, `optionalMotiveIds`, `motiveContext`, `motiveValidCases`, `motiveInvalidCases`, `contradictionEvidenceIds`, `optionalContradictionIds`, `contradictionContext`, `contradictionValidCases`, `contradictionInvalidCases` |
+| `followup`              | Câu hỏi phụ sau thẩm tra       | Loại câu hỏi phụ (giờ, trắc nghiệm, mã, chữ), phương án, đáp án, ảnh kèm                                                                                                                      | `questionType`, `options`, `correctAnswer`, `photoCodes`                                                                                                                                                                                    |
+| `indictment`            | Cáo trạng kết án               | Bị can đúng (mọi cách gọi, so khớp nguyên cụm), động cơ (trống = không chấm), chứng cứ bắt buộc, chứng cứ bổ trợ (gợi ý mã của vụ). Thiếu bị can hoặc chứng cứ bắt buộc thì không ai qua được | `validSuspects`, `validMotives`, `requiredEvidenceIds`, `optionalEvidenceIds`                                                                                                                                                               |
+| `epilogue`              | Hậu án                         | Danh sách phần: tiêu đề + độc thoại; thêm/xóa phần                                                                                                                                            | `epilogueStories[]`                                                                                                                                                                                                                         |
+| `choice`                | Trắc nghiệm                    | Phương án, đáp án đúng                                                                                                                                                                        | `options`, `correctAnswer`                                                                                                                                                                                                                  |
+| `code`                  | Mã / mật khẩu                  | Đáp án đúng                                                                                                                                                                                   | `correctAnswer`                                                                                                                                                                                                                             |
+| `time`                  | Mốc thời gian                  | Đáp án đúng                                                                                                                                                                                   | `correctAnswer`                                                                                                                                                                                                                             |
+| `text`                  | Trả lời tự do                  | Đáp án (tùy chọn) + AI check                                                                                                                                                                  | `correctAnswer`                                                                                                                                                                                                                             |
 
 Chặn chọn bừa: khi người chơi chọn vật chứng, mọi mã đã chọn phải thuộc `bắt buộc + tùy chọn`, và phải đủ mã bắt buộc (`validateEvidenceSelection`, AGENTS.md §13).
 
 ### 4.4. Linter và Chơi thử
 
-- **Linter** (`lib/checkpoints/case-linter.ts`, `case-lint-modal.tsx`): báo thiếu nhân vật nạn nhân; nghi phạm chưa có checkpoint thẩm tra; `depends_on` trỏ tới checkpoint không tồn tại; chu trình phụ thuộc vòng; checkpoint không đi tới được từ checkpoint khởi đầu nào; trắc nghiệm dưới 2 phương án; câu hỏi phụ thiếu đáp án; tra cứu SĐT chưa có ô nhập hoặc có ô chưa có đáp án; thẩm tra chưa có mã chứng cứ động cơ/mâu thuẫn; cáo trạng thiếu bị can hoặc chứng cứ bắt buộc; mã chứng cứ (gồm cả mã tùy chọn) không có trong vụ. Nút "Kiểm tra lại". Lỗi đỏ (`error`) chặn chuyển case sang `PUBLISHED` (`updateCase` trong `lib/actions/case-actions.ts`); case đã `PUBLISHED` vẫn lưu được metadata. Server chấm (`server-grader.ts`) cũng chặn: tra SĐT hoặc cáo trạng thiếu đáp án thì trả sai, không cho qua.
-- **Chơi thử** (`lib/checkpoints/case-playtest.ts`): mở gameplay của vụ, có thể bắt đầu từ checkpoint đang chọn.
+- **Linter** (`lib/checkpoints/case-linter.ts`, `case-lint-modal.tsx`): báo thiếu nhân vật nạn nhân; nghi phạm chưa có checkpoint thẩm tra; `depends_on` trỏ tới checkpoint không tồn tại (khi chơi tiền đề này bị bỏ qua nên câu mở sớm); chu trình phụ thuộc vòng; checkpoint không đi tới được từ checkpoint khởi đầu nào; cáo trạng hoặc hậu án không có tiền đề (mở ngay từ đầu, cảnh báo `opens_at_start`); trắc nghiệm dưới 2 phương án; câu hỏi phụ thiếu đáp án; tra cứu SĐT chưa có ô nhập hoặc có ô chưa có đáp án; thẩm tra chưa có mã chứng cứ động cơ/mâu thuẫn; cáo trạng thiếu bị can hoặc chứng cứ bắt buộc; mã chứng cứ (gồm cả mã tùy chọn) không có trong vụ. Nút "Kiểm tra lại". Lỗi đỏ (`error`) chặn chuyển case sang `PUBLISHED` (`updateCase` trong `lib/actions/case-actions.ts`); case đã `PUBLISHED` vẫn lưu được metadata. Server chấm (`server-grader.ts`) cũng chặn: tra SĐT hoặc cáo trạng thiếu đáp án thì trả sai, không cho qua.
+- **Chơi thử** (`lib/checkpoints/case-playtest.ts`): mở gameplay của vụ, có thể bắt đầu từ checkpoint đang chọn. Mọi tiền đề của checkpoint đó được ghi là đã giải (`solved_checkpoints`), nên checkpoint mục tiêu mở sẵn.
+
+### 4.6. Flow câu hỏi khi chơi
+
+Bảng người chơi hiện **câu hỏi**, không hiện theo từng nghi phạm. Mỗi checkpoint là một câu hỏi; người biên tập chọn cách hỏi bằng `kind` (bảng 4.3).
+
+- Câu **mở** khi mọi checkpoint trong `depends_on` đã giải (cổng AND). Câu không có tiền đề mở ngay từ đầu.
+- Giải một câu có thể mở nhiều câu con cùng lúc: mọi câu nhận nó làm tiền đề. Người chơi thấy thông báo "Mở thêm N câu hỏi mới".
+- Giải xong thì mở bộ hồ sơ trong "Mở bộ hồ sơ khi xong" (`unlocksDossier`). Đặt ô này ở câu làm lộ tài liệu, **trước** câu cần dùng tài liệu đó.
+- Thẩm tra từng người là một mẫu dữ liệu: mỗi nghi phạm có một câu `suspect_interrogation` (`subject_key` = mã nhân vật), ghim hiện ảnh nhân vật. Câu phụ của nghi phạm nhận câu thẩm tra làm tiền đề.
+- Câu ẩn bằng `board_config.hidden = true` không lên bảng dù đã mở. Hậu án (`epilogue`) không lên bảng.
+- Không có cổng OR và không rẽ nhánh theo đáp án.
+
+Mã nguồn: `lib/progress/question-flow.ts` (luật mở, chuyển tiến độ cũ), `components/investigation/board/canvas/use-investigation-state.ts` (tiến độ), `pin-builder.ts` (lọc ghim theo câu đang mở).
 
 ### 4.5. Node bảng tự tạo (`board-node-form.tsx`)
 
@@ -146,6 +159,7 @@ Biên tập hồ sơ giấy như tài liệu thật, trên một mặt bàn có 
 Bộ hồ sơ được mở khóa bởi checkpoint qua `answer_config.unlocksDossier`.
 
 Luật mở khóa khi chơi (`lib/progress/case-progress.ts`):
+
 - Bộ ở slot 0 và 1 (hồ sơ ban đầu, bộ đầu tiên) mở từ đầu.
 - Người chơi giải đúng một checkpoint thì server trả `unlocksDossier`; game mở bộ có `dossier_key` hoặc `title` khớp giá trị đó (so khớp không dấu, không phân biệt hoa thường: `Bộ B` = `bo_b`).
 - Nộp cáo trạng đúng thì mở mọi bộ còn lại.

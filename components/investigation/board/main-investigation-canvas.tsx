@@ -2,13 +2,7 @@
 
 import { getActiveVictim } from "@/lib/cases/case-characters";
 import { isAnswerKind } from "@/lib/checkpoints/kinds";
-import {
-  useState,
-  useEffect,
-  useCallback,
-  useMemo,
-  useRef,
-} from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   HeroInteractive,
   type PinPoint,
@@ -172,13 +166,14 @@ export function MainInvestigationCanvas({
       const matched = state.checkpoints?.find(
         (cp) =>
           isAnswerKind(cp.kind) &&
-          (((cp as any).subject_key || cp.subjectKey || "")
-            .toLowerCase() === c.toLowerCase()),
+          ((cp as any).subject_key || cp.subjectKey || "").toLowerCase() ===
+            c.toLowerCase(),
       );
       currentCp = matched ? matched.id : null;
     } else if (state.isPhoneLookupOpen) {
       const matched = state.checkpoints?.find(
-        (cp) => cp.kind === "phone_lookup" || (cp as any).type === "phone_lookup",
+        (cp) =>
+          cp.kind === "phone_lookup" || (cp as any).type === "phone_lookup",
       );
       currentCp = matched ? matched.id : null;
     } else if (state.isIndictmentOpen) {
@@ -195,14 +190,22 @@ export function MainInvestigationCanvas({
           (cp.kind === "suspect_interrogation" ||
             cp.kind === "suspect" ||
             (cp as any).type === "suspect_interrogation") &&
-          (((cp as any).subject_key || cp.subjectKey || "")
-            .toLowerCase() === sId ||
-           ((cp as any).subject_key || cp.subjectKey || "")
-            .toLowerCase() === sName),
+          (((cp as any).subject_key || cp.subjectKey || "").toLowerCase() ===
+            sId ||
+            ((cp as any).subject_key || cp.subjectKey || "").toLowerCase() ===
+              sName),
       );
       currentCp = matched ? matched.id : null;
     } else if (activeCustomPinModal) {
       currentCp = detectCheckpointForPin(activeCustomPinModal);
+    }
+
+    // Flow câu hỏi: câu đang mở trong modal là nguồn chính xác nhất.
+    if (
+      state.activeCheckpointId &&
+      (state.isFollowupQuestionOpen || state.isAddSuspectOpen)
+    ) {
+      currentCp = state.activeCheckpointId;
     }
 
     if (currentCp) {
@@ -226,6 +229,7 @@ export function MainInvestigationCanvas({
     state.isAddSuspectOpen,
     state.editingSuspect,
     state.checkpoints,
+    state.activeCheckpointId,
   ]);
 
   const { rawEvidence: sheetEvidences, loading: isEvidenceLoading } =
@@ -248,7 +252,8 @@ export function MainInvestigationCanvas({
         .toLowerCase()
         .trim();
       return (
-        item.role === "victim" || item.metadata?.role === "victim" ||
+        item.role === "victim" ||
+        item.metadata?.role === "victim" ||
         cat === "VICTIM" ||
         label.includes("nạn nhân")
       );
@@ -303,7 +308,9 @@ export function MainInvestigationCanvas({
           map[rawCode] = normUrl;
         }
         if (
-          rawCode === "avatar_victim" || (isAvatar && (item.role === "victim" || rawLabel.includes("nạn nhân")))
+          rawCode === "avatar_victim" ||
+          (isAvatar &&
+            (item.role === "victim" || rawLabel.includes("nạn nhân")))
         )
           map.victim = normUrl;
         if (
@@ -461,7 +468,12 @@ export function MainInvestigationCanvas({
                 code === "avatar_tung" ||
                 code === "avatar_ha"));
 
-        if (!isSuspect || item.role === "victim" || item.metadata?.role === "victim") return;
+        if (
+          !isSuspect ||
+          item.role === "victim" ||
+          item.metadata?.role === "victim"
+        )
+          return;
 
         const charId = code.replace(/^avatar_/, "");
         if (seen.has(charId)) return;
@@ -502,16 +514,32 @@ export function MainInvestigationCanvas({
 
     // Fallback tạm thời nếu Sheet đang load và local state đã có sẵn
     return state.suspects;
-  }, [state.suspects, sheetEvidences, characters, state.checkpoints, parseSuspectFlag, parsePinOnBoardFlag]);
+  }, [
+    state.suspects,
+    sheetEvidences,
+    characters,
+    state.checkpoints,
+    parseSuspectFlag,
+    parsePinOnBoardFlag,
+  ]);
 
   // Suspects list for connections and pins
 
-  // Tập hợp toàn bộ culprit IDs có câu hỏi mở rộng
-  const followupCulpritIds = useMemo(() => {
-    return state.investigatedSuspects.map((c) => String(c));
-  }, [state.investigatedSuspects]);
-
-
+  // Đối tượng có câu hỏi phụ đang mở: nối chỉ đỏ nghi phạm → câu phụ.
+  const followupCulpritIds = useMemo(
+    () =>
+      state.checkpoints
+        .filter(
+          (cp) => isAnswerKind(cp.kind) && state.openCheckpointIds.has(cp.id),
+        )
+        .map((cp) => (cp.subjectKey || "").trim().toLowerCase())
+        .filter(Boolean),
+    [state.checkpoints, state.openCheckpointIds],
+  );
+  const solvedCheckpointSet = useMemo(
+    () => new Set(state.solvedCheckpointIds),
+    [state.solvedCheckpointIds],
+  );
 
   const isReinvestigateBlinking =
     state.effectiveReinvestigateUnlocked && !state.hasOpenedReinvestigation;
@@ -580,8 +608,12 @@ export function MainInvestigationCanvas({
         victimName,
         caseId,
         positions: layout.customPinPositions,
+        openCheckpointIds: state.openCheckpointIds,
+        solvedCheckpointIds: solvedCheckpointSet,
       }),
     [
+      state.openCheckpointIds,
+      solvedCheckpointSet,
       isMobile,
       layout.boardNodes,
       layout.customPinPositions,
@@ -628,9 +660,12 @@ export function MainInvestigationCanvas({
         (p) =>
           p.id === activePinId ||
           p.subjectKey === activePinId ||
-          (activePinId === "phone" && (p.nodeKind === "victim_phone" || p.id.includes("phone"))) ||
-          (activePinId === "reinvestigate" && (p.nodeKind === "reinvestigate" || p.id.includes("reinvestigate"))) ||
-          (activePinId === "indictment" && p.nodeKind === "indictment")
+          (activePinId === "phone" &&
+            (p.nodeKind === "victim_phone" || p.id.includes("phone"))) ||
+          (activePinId === "reinvestigate" &&
+            (p.nodeKind === "reinvestigate" ||
+              p.id.includes("reinvestigate"))) ||
+          (activePinId === "indictment" && p.nodeKind === "indictment"),
       );
       if (match) return match.id;
     }
@@ -638,7 +673,9 @@ export function MainInvestigationCanvas({
   }, [layout.isEditMode, layout.selectedPinId, activePinId, displayPins]);
 
   const selectedPin =
-    displayPins.find((p) => p.id === (effectiveSelectedPinId ?? layout.selectedPinId)) || null;
+    displayPins.find(
+      (p) => p.id === (effectiveSelectedPinId ?? layout.selectedPinId),
+    ) || null;
 
   const customConnections = useMemo(
     () =>
@@ -729,7 +766,20 @@ export function MainInvestigationCanvas({
         return;
       }
 
-      switch (nodeKind) {
+      // Flow câu hỏi: ghim gắn checkpoint mở modal theo kind của câu hỏi,
+      // không theo kiểu hiển thị (ảnh, ghi chú, huy hiệu).
+      const pinCheckpoint = pin?.checkpointId
+        ? state.checkpoints.find((cp) => cp.id === pin.checkpointId)
+        : undefined;
+      state.setActiveCheckpointId(pinCheckpoint?.id ?? null);
+      const routeKind =
+        pinCheckpoint?.kind === "suspect_interrogation"
+          ? "suspect"
+          : pinCheckpoint && isAnswerKind(pinCheckpoint.kind)
+            ? "followup"
+            : nodeKind;
+
+      switch (routeKind) {
         case "suspects_hub": {
           detectiveAudio.playPaperRustle();
           return;
@@ -805,12 +855,14 @@ export function MainInvestigationCanvas({
             onSelectFollowupInspector(c, id);
             return;
           }
-          const isAlreadySolved =
-            state.solvedFollowupQuestions.includes(c) ||
-            Boolean(getStorageItem(caseStorageKey(caseId, `followup_${c}`)));
+          const isAlreadySolved = pinCheckpoint
+            ? solvedCheckpointSet.has(pinCheckpoint.id)
+            : state.solvedFollowupQuestions.includes(c);
 
           if (isAlreadySolved) {
-            const savedChoice = getStorageItem(caseStorageKey(caseId, `followup_${c}_choice`));
+            const savedChoice = getStorageItem(
+              caseStorageKey(caseId, `followup_${c}_choice`),
+            );
             if (savedChoice) {
               state.setNarrativeChoice(savedChoice);
               state.setNarrativeCulprit(c);
@@ -853,14 +905,15 @@ export function MainInvestigationCanvas({
       onOpenPhoneSimulator,
       onOpenEpilogue,
       sheetPhotoMap,
+      solvedCheckpointSet,
     ],
   );
 
   const isBoardDataReady = Boolean(
     state.isProgressLoaded &&
-      !state.isCheckpointsLoading &&
-      !isEvidenceLoading &&
-      !layout.isLoading,
+    !state.isCheckpointsLoading &&
+    !isEvidenceLoading &&
+    !layout.isLoading,
   );
 
   const isBoardReady = Boolean(isBoardDataReady && displayPins.length > 0);
@@ -908,13 +961,7 @@ export function MainInvestigationCanvas({
     return () => {
       cancelled = true;
     };
-  }, [
-    isBoardDataReady,
-    customBgImage,
-    displayPins,
-    characters,
-    onBoardReady,
-  ]);
+  }, [isBoardDataReady, customBgImage, displayPins, characters, onBoardReady]);
 
   return (
     <div

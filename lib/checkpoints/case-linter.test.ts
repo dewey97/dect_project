@@ -41,6 +41,13 @@ test("ô tra cứu không có đáp án là lỗi", () => {
   assert.match(errors[0].message, /0912/);
 });
 
+test("kết luận không có tiền đề bị cảnh báo mở từ đầu game", () => {
+  const result = lintCase({ checkpoints: [cp("cp-end", "indictment", {})] });
+  const early = result.issues.filter((i) => i.rule === "opens_at_start");
+  assert.equal(early.length, 1);
+  assert.equal(early[0].level, "warning");
+});
+
 test("mã vật chứng tùy chọn không tồn tại bị cảnh báo", () => {
   const result = lintCase({
     checkpoints: [

@@ -265,7 +265,7 @@ CREATE INDEX idx_room_events_room ON room_events(room_id, id);
 
 ### 4.4. `state_json`
 
-Giữ cấu trúc `RoomInvestigationState` hiện tại (`phoneSolved`, `completedCheckpoints`, `unlockedDossiers`, `teamNotes`, ...). Bỏ `lastAction` sau khi `room_events` chạy. Field `indictmentSolved` đổi tên theo [`TECHDEBT.md`](../TECHDEBT.md) #21.
+Giữ cấu trúc `RoomInvestigationState` hiện tại (`phoneSolved`, `completedCheckpoints`, `unlockedDossiers`, `teamNotes`, ...). Từ flow câu hỏi (2026-11-27), `completedCheckpoints` là nguồn tiến trình của bảng điều tra; client mới không ghi `investigatedSuspects`, `solvedFollowups` nữa và chỉ đọc chúng để gộp tiến độ phòng cũ. Bỏ `lastAction` sau khi `room_events` chạy. Field `indictmentSolved` đổi tên theo [`TECHDEBT.md`](../TECHDEBT.md) #21.
 
 ---
 
@@ -376,7 +376,7 @@ Bản v1 (`room-sync-context.tsx` trước commit `73e810d`) lệch spec ở cá
 | Catch-up không so `version`                                     | Client chỉ nạp snapshot khi `version` server lớn hơn, khi tab active lại, có mạng lại và mỗi 30 giây                            |
 | Mã phòng sinh ở client bằng `Math.random`                       | Server sinh mã Crockford, unique index `WHERE status = 'active'`, thử tối đa 5 lần                                              |
 | Presence gửi `email`, `userId`                                  | Presence chỉ gửi `{ pid, nickname, readPhase }`                                                                                 |
-| Đang ở phòng vẫn đọc/ghi savegame Solo                          | `lib/investigation/storage.ts` thêm tiền tố `room:<id>::` cho mọi key khi ở phòng                                                             |
+| Đang ở phòng vẫn đọc/ghi savegame Solo                          | `lib/investigation/storage.ts` thêm tiền tố `room:<id>::` cho mọi key khi ở phòng                                               |
 | Thuật ngữ và identifier `indictment` / "cáo trạng"              | Chưa đổi, theo dõi ở [`TECHDEBT.md`](../TECHDEBT.md) #21                                                                        |
 
 ## 9. Đã chốt và còn chờ quyết định
