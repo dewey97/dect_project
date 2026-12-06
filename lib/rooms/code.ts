@@ -32,3 +32,24 @@ export function normalizeRoomCode(input: unknown): string | null {
   }
   return cleaned;
 }
+
+/**
+ * Đọc mã phòng từ nội dung QR: link mời `/play/<case_id>?room=CODE`
+ * (kèm case_id) hoặc chính mã phòng. Trả null nếu không phải QR phòng.
+ */
+export function parseRoomQr(
+  raw: string,
+): { code: string; caseId: string | null } | null {
+  const text = raw.trim();
+  const direct = normalizeRoomCode(text);
+  if (direct) return { code: direct, caseId: null };
+  try {
+    const url = new URL(text);
+    const code = normalizeRoomCode(url.searchParams.get("room"));
+    if (!code) return null;
+    const m = url.pathname.match(/^\/play\/([^/?#]+)/);
+    return { code, caseId: m ? decodeURIComponent(m[1]) : null };
+  } catch {
+    return null;
+  }
+}

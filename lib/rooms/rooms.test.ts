@@ -6,6 +6,7 @@ import {
   generateRoomCode,
   normalizeRoomCode,
   ROOM_CODE_ALPHABET,
+  parseRoomQr,
 } from "./code.ts";
 import { nextPhase, hostCanAdvance, isRoomPhase } from "./phase.ts";
 import { cleanNickname, nicknameAvatar } from "./nickname.ts";
@@ -300,4 +301,14 @@ test("unranked: not started, or no activity data, never marks", () => {
     }),
     false,
   );
+});
+
+test("parseRoomQr đọc link mời và mã trần", () => {
+  assert.deepEqual(parseRoomQr("https://xplore.vn/play/case_000?room=s45x"), {
+    code: "S45X",
+    caseId: "case_000",
+  });
+  assert.deepEqual(parseRoomQr(" s4-5x "), { code: "S45X", caseId: null });
+  assert.equal(parseRoomQr("https://xplore.vn/play/case_000"), null);
+  assert.equal(parseRoomQr("hello world"), null);
 });

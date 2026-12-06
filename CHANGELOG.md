@@ -2,6 +2,29 @@
 
 All notable changes to the Detective Case System (dect_project) will be documented in this file.
 
+## [2026-12-06]
+
+### Ba kiểu câu hỏi mới: danh sách tên, AI chấm nhiều ô, tên + mã chứng cứ
+
+- Thêm `name_list` (đủ tên bắt buộc, thêm tên tùy chọn vẫn đúng, chặn tên ngoài danh sách; hỗ trợ nhiều biến thể bằng `|`), `ai_text` (mỗi nhân vật/mục một ô riêng, Gemini chấm theo ý chính và trả ý còn thiếu làm gợi ý, giới hạn 10 lần/phút/IP, tự dự phòng chấm từ khóa khi AI lỗi), và `name_evidence` (gộp chấm tên + mã chứng cứ có chặn mã thừa).
+- Mở rộng popup câu hỏi (`QuestionSheet`, `FollowupMultiFieldForm`), Checkpoint Studio (`NameListConfigForm`, `AiTextConfigForm`, `NameEvidenceConfigForm`), linter và thêm unit test cho logic chấm điểm, chống injection và dự phòng từ khóa.
+- Migration `56_checkpoint_new_kinds.sql` cập nhật `case_checkpoints_kind_check` trên Supabase.
+
+## [2026-12-05]
+
+### Màn chơi mobile bản kết hợp vật lý (thử nghiệm)
+
+- Nhóm màn mới theo Figma XPLORE › UIUX New, bật bằng `?ui=new` trên bất kỳ trang `/play/...` (lưu ở localStorage `play_ui`; `?ui=classic` để về giao diện cũ). Màn cũ giữ nguyên để so sánh. Nút "UI Cũ/Mới" ở mép phải giữa màn (`components/play/play-ui-toggle.tsx`) chuyển ngay giữa hai giao diện, không tải lại trang; bản production chỉ hiện nút khi đã từng chọn qua `?ui=`.
+- Màn mới gồm: chọn cách chơi, tạo phòng, tham gia phòng (mã rồi tên), phòng chờ chủ phòng/thành viên, hộp rời phòng (`components/play/physical/`), loading đồng bộ, cuộc gọi báo án (trượt để nghe, lời thoại chạy chữ), lời bàn giao và màn chơi (`components/investigation/physical/`). Chơi một mình và phòng đã bắt đầu đều vào `/play/<case_id>/box`.
+- Mỗi câu hỏi đang mở là một điểm sáng trên cảnh nền. Mọi kiểu câu dùng chung popup "Câu hỏi điều tra"; ô nhập suy ra từ `kind` (`lib/progress/question-fields.ts`, có unit test). Chứng cứ nhập bằng mã in trên giấy. Cáo trạng dùng "Bản kết luận điều tra".
+- Giải câu có `unlocksDossier` hiện màn "Mở túi hồ sơ X" với narrative chạy chữ. Tab dưới: Điện thoại, Hiện trường 360, Nghi phạm.
+- Thêm UI 2.2: cùng layout UI 2.1 (màn theo Figma) nhưng đổi tông theo landing page: nền zinc gần đen, nhấn amber, bo góc 2–6px, popup câu hỏi nền tối. Màu và bo góc của nhóm màn mới chuyển sang biến `--px-*` (`app/globals.css`, mặc định = 2.1, `html[data-play-ui="2.2"]` = 2.2). Nút chuyển ở mép phải đổi vòng Cũ → 2.1 → 2.2; `?ui=classic|2.1|2.2`.
+- Thông báo trong màn chơi nhóm chạy realtime từ `room_events`: thám tử vào phòng, vào cuộc điều tra, rời phòng, giải câu hỏi (kèm tên câu), đổi chủ phòng. Sự kiện của đồng đội hiện toast; mục đã xem lưu theo phòng. Ô số người luôn hiện (chơi một mình 1/1), cao bằng nút bên phải.
+- Màn chơi mới đối chiếu lại Figma: điện thoại và hiện trường 360 mở ngay trong màn (giữ header và thanh tab, tab đang mở tô vàng; hiện trường ẩn header như Figma). Menu cài đặt thêm "Góp ý". Chuông thông báo đọc nhật ký sự kiện phòng (`room_events`), thành viên rời phòng hiện toast. Ô số người ghi dạng `n/tối đa`.
+- Giao diện cũ (/board, /box): bỏ badge "Đang bố trí bàn chứng cứ"; màn chờ phủ kín tới khi hồ sơ và bàn nạp xong mới vào phòng, quá 15 giây hiện nút vào luôn.
+- Màn tham gia phòng quét QR mời ngay trong app (`components/play/physical/qr-scanner.tsx`): camera chỉ bật khi người chơi chạm, tắt ngay khi đọc được mã. Dùng `BarcodeDetector` của trình duyệt, Safari/iOS dùng `jsqr` (tải khi cần). `parseRoomQr` (`lib/rooms/code.ts`) đọc link mời hoặc mã trần; link của vụ án khác chuyển sang đúng vụ.
+- Asset xuất bằng `node --env-file=.env.local scripts/figma-export-mobile-ui.mjs` vào `public/images/ui/physical/`.
+
 ## [2026-11-27]
 
 ### Flow game theo câu hỏi

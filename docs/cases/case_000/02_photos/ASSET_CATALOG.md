@@ -157,6 +157,25 @@ Toàn bộ icon ứng dụng hệ thống trên trình giả lập điện tho�
 
 ---
 
+## 📲 8b. Màn chơi mobile bản vật lý (`/public/images/ui/physical/`)
+
+Xuất từ Figma XPLORE › UIUX New bằng `scripts/figma-export-mobile-ui.mjs`. Dùng trong `components/play/physical/` và `components/investigation/physical/` (bật bằng `?ui=new` trên trang `/play/...`).
+
+| Tên File | Mục Đích Sử Dụng |
+| :------- | :--------------- |
+| `bg-door.webp` | Ảnh nền cánh cửa của màn chơi (1206px, phủ đen 50%) |
+| `bg-wall.webp` | Ảnh nền tường hồ sơ của màn vào game, phòng chờ, loading (540px theo ảnh gốc Figma, phủ đen 65%) |
+| `badge-1.svg`, `badge-2.svg`, `badge-3.svg` | Thẻ số trên 3 lựa chọn cách chơi |
+| `icon-crown.svg`, `icon-share.svg` | Phòng chờ: chủ phòng, chia sẻ link mời |
+| `icon-signal.svg`, `icon-call-answer.svg`, `icon-phone-call.svg` | Intro: loading, nút nghe máy, nhãn người báo án |
+| `suspect-board.webp` | Bảng nghi phạm Case #000 (tab Nghi phạm) |
+| `icon-people.svg`, `icon-bell.svg`, `icon-settings.svg` | Header: số người, thông báo, cài đặt |
+| `icon-phone.svg`, `icon-360.svg`, `icon-suspects.svg` | Tab dưới: Điện thoại, Hiện trường, Nghi phạm |
+| `icon-question.svg` | Dấu hỏi vàng trong popup câu hỏi |
+| `icon-replay.svg`, `icon-sound.svg`, `icon-home.svg`, `icon-leave.svg`, `icon-feedback.svg` | Menu cài đặt (`icon-feedback` chưa dùng) |
+
+---
+
 ## 🗄️ 9. Lưu Trữ Tài Liệu Thiết Kế Nháp (`docs/cases/case_000/02_photos/test_notes_archive/`)
 
 Toàn bộ các file kết xuất thử nghiệm font chữ (`test_Caveat-Bold.png`, `test_Pangolin.png`...) và các bản nháp trung gian đã được **di dời khỏi `public/`** và lưu trữ an toàn tại thư mục tài liệu thiết kế này để tránh gây nặng bộ cài đặt web.

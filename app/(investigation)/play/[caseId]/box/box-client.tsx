@@ -2,6 +2,8 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useRouter } from "next/navigation";
+import { isPhysicalUi, usePlayUi } from "@/lib/play/use-play-ui";
+import { PhysicalPlayScreen } from "@/components/investigation/physical/physical-play-screen";
 import { caseStorageKey } from "@/lib/cases/case-id";
 import { usePlayCaseId } from "@/lib/hooks/use-play-case-id";
 import { useCheckpoints } from "@/components/investigation/contexts/checkpoints-context";
@@ -120,7 +122,7 @@ function BoardGameCompanionContent() {
         onBoardReady={() => setIsBoardReady(true)}
       />
 
-      {/* Dòng trạng thái khi bàn còn đang nạp dữ liệu */}
+      {/* Màn chờ phủ kín tới khi hồ sơ và bàn nạp xong */}
       <BoardLoadingStatus
         isReady={isGameplayReady}
         statusText={
@@ -133,7 +135,7 @@ function BoardGameCompanionContent() {
 
       {/* PHASE UNLOCKED CINEMATIC STORY MODAL */}
       <PhaseUnlockedModal
-        unlockedModalData={unlockedModalData}
+        unlockedModalData={isGameplayReady ? unlockedModalData : null}
         playExperience="boardgame"
         autoStartStory={false}
         onClose={() => setUnlockedModalData(null)}
@@ -194,6 +196,21 @@ function BoardGameCompanionContent() {
   );
 }
 
+/**
+ * Thử 2 giao diện trên cùng engine (`lib/play/use-play-ui.ts`): `new` là màn mobile
+ * theo Figma (XPLORE › UIUX New), mặc định giữ bàn đồng hành hiện tại.
+ */
+function BoxUiSwitch() {
+  const caseId = usePlayCaseId();
+  const { ui, ready } = usePlayUi();
+  if (!ready) return <div className="h-full w-full bg-black" />;
+  return isPhysicalUi(ui) ? (
+    <PhysicalPlayScreen caseId={caseId} />
+  ) : (
+    <BoardGameCompanionContent />
+  );
+}
+
 export function BoardGameClient() {
   return (
     <Suspense
@@ -203,7 +220,7 @@ export function BoardGameClient() {
         </div>
       }
     >
-      <BoardGameCompanionContent />
+      <BoxUiSwitch />
     </Suspense>
   );
 }

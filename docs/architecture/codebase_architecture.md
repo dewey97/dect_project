@@ -10,7 +10,7 @@
 ```
 app/
   (admin)/studio/        Studio: cases, checkpoints, dossier, phone, map, feedbacks, players, settings
-  (investigation)/       Gameplay dưới play/[caseId]: page (vào game), lobby (phòng chờ + intro), board (bàn điều tra), box (bàn hộp), phone (điện thoại). Đường dẫn: lib/play/routes.ts
+  (investigation)/       Gameplay dưới play/[caseId]: page (vào game), lobby (phòng chờ + intro), board (bàn điều tra), box (bàn hộp), phone (điện thoại). Đường dẫn: lib/play/routes.ts. Giao diện thử nghiệm theo Figma UIUX New (UI 2.1, 2.2 cùng layout khác tông qua biến --px-*): ?ui=2.1|2.2 hoặc nút chuyển components/play/play-ui-toggle.tsx (lib/play/use-play-ui.ts, components/play/physical/, components/investigation/physical/)
   api/                   Route Handler (bảng mục 2)
   activate/ brand/ how-to-play/ login/ auth/   Trang công khai
   cases/ buy/ me/        Cửa hàng: danh sách vụ, trang vụ án, kết quả thanh toán, vụ án của tôi

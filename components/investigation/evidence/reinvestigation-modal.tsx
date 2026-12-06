@@ -25,6 +25,8 @@ interface ReinvestigationModalProps {
   inline?: boolean;
   /** Callback khi ấn nút mở toàn màn hình (chỉ hiển thị khi inline=true) */
   onExpand?: () => void;
+  /** Ẩn thanh tiêu đề (màn chơi bản vật lý tự có thanh tab để đóng). */
+  bare?: boolean;
 }
 
 export interface ReinvestigationHotspot2D {
@@ -80,6 +82,7 @@ export function ReinvestigationModal({
   caseId,
   inline = false,
   onExpand,
+  bare = false,
 }: ReinvestigationModalProps) {
   // Hotspots list with server + localStorage persistence
   const [hotspots, setHotspots] = useState<ReinvestigationHotspot2D[]>([]);
@@ -376,7 +379,7 @@ export function ReinvestigationModal({
       <div className="noir-scanlines pointer-events-none absolute inset-0 opacity-15 z-10" />
 
       {/* TOP HEADER / STATUS BAR - CLEAN NO CLUTTER */}
-      <div className="relative z-30 bg-[#160d07] border-b-2 border-[#3d2412] px-3 sm:px-5 py-2.5 flex items-center justify-between shadow-md">
+      <div className={`${bare ? "hidden " : ""}relative z-30 bg-[#160d07] border-b-2 border-[#3d2412] px-3 sm:px-5 py-2.5 flex items-center justify-between shadow-md`}>
         <div className="flex items-center gap-2.5 sm:gap-4">
           <div>
             <div className="flex items-center gap-2">

@@ -790,7 +790,7 @@ function WebEvidencePageContent() {
       </div>
       )}
 
-      {/* Dòng trạng thái khi bàn còn đang nạp dữ liệu */}
+      {/* Màn chờ phủ kín tới khi hồ sơ và bàn nạp xong */}
       <BoardLoadingStatus
         isReady={isGameplayReady}
         statusText={loadingStatus}
@@ -800,7 +800,7 @@ function WebEvidencePageContent() {
       {/* PHASE UNLOCKED CINEMATIC STORY MODAL */}
       <PhaseUnlockedModal
         caseId={caseId}
-        unlockedModalData={unlockedModalData}
+        unlockedModalData={isGameplayReady ? unlockedModalData : null}
         playExperience="web"
         onClose={() => {
           setStorageItem(caseStorageKey(caseId, "intro_seen"), "true");

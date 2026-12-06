@@ -10,7 +10,11 @@ import { PlayShell } from "@/components/play/play-ui";
 import { normalizeCaseId } from "@/lib/cases/case-id";
 import { normalizeRoomCode } from "@/lib/rooms/code";
 import { findSessionByCode } from "@/lib/rooms/client";
-import { boardPath, lobbyPath, playPath } from "@/lib/play/routes";
+import { boardPath, boxPath, lobbyPath, playPath } from "@/lib/play/routes";
+import { isPhysicalUi, usePlayUi } from "@/lib/play/use-play-ui";
+import { PhysicalShell } from "@/components/play/physical/physical-ui";
+import { PhysicalEntry } from "@/components/play/physical/physical-entry";
+import { PhysicalLobby } from "@/components/play/physical/physical-lobby";
 import type { PublicParticipant, PublicRoom } from "@/lib/types/room";
 
 export interface PlayCaseInfo {
@@ -53,6 +57,8 @@ function Status({ children }: { children: string }) {
 export function PlayRoomClient({ info }: { info: PlayCaseInfo }) {
   const router = useRouter();
   const { room, me, isConnecting } = useRoomSync();
+  const { ui, ready } = usePlayUi();
+  const gamePath = isPhysicalUi(ui) ? boxPath : boardPath;
   // F5 / mở lại link phòng mà thiết bị đã có phiên: provider tự nối lại.
   const [autoResuming, setAutoResuming] = useState(false);
   useEffect(() => {
@@ -63,9 +69,9 @@ export function PlayRoomClient({ info }: { info: PlayCaseInfo }) {
   useEffect(() => {
     if (!room || !me) return;
     const caseId = normalizeCaseId(room.caseId);
-    if (isInGame(room, me)) router.replace(boardPath(caseId, room.code));
+    if (isInGame(room, me)) router.replace(gamePath(caseId, room.code));
     else if (room.code) router.replace(lobbyPath(caseId, room.code));
-  }, [room, me, router]);
+  }, [room, me, router, gamePath]);
 
   const body =
     room && me ? (
@@ -80,6 +86,20 @@ export function PlayRoomClient({ info }: { info: PlayCaseInfo }) {
       />
     );
 
+  if (!ready) return <PlayShell wide backdrop>{null}</PlayShell>;
+  if (isPhysicalUi(ui)) {
+    return (
+      <PhysicalShell>
+        {room && me ? (
+          <Status>Đang vào phòng chờ…</Status>
+        ) : autoResuming && isConnecting ? (
+          <Status>Đang kết nối phòng…</Status>
+        ) : (
+          <PhysicalEntry caseId={info.caseId} access={info.access ?? null} />
+        )}
+      </PhysicalShell>
+    );
+  }
   return <PlayShell wide backdrop>{body}</PlayShell>;
 }
 
@@ -92,6 +112,8 @@ export function PlayLobbyClient({ info }: { info: PlayCaseInfo }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { room, me, leftRoom } = useLobbyState();
+  const { ui, ready } = usePlayUi();
+  const gamePath = isPhysicalUi(ui) ? boxPath : boardPath;
 
   // Không có phiên cho mã này (link chuyển tiếp, máy khác) hoặc vừa rời phòng.
   useEffect(() => {
@@ -113,9 +135,24 @@ export function PlayLobbyClient({ info }: { info: PlayCaseInfo }) {
 
   useEffect(() => {
     if (isInGame(room, me) && room) {
-      router.replace(boardPath(normalizeCaseId(room.caseId), room.code));
+      router.replace(gamePath(normalizeCaseId(room.caseId), room.code));
     }
-  }, [room, me, router]);
+  }, [room, me, router, gamePath]);
+
+  if (!ready) return <PlayShell wide backdrop className="max-w-6xl">{null}</PlayShell>;
+  if (isPhysicalUi(ui)) {
+    return (
+      <PhysicalShell>
+        {!room || !me ? (
+          <Status>Đang kết nối phòng…</Status>
+        ) : room.phase === "lobby" || !me.enteredAt ? (
+          <PhysicalLobby caseId={info.caseId} caseTitle={info.title} />
+        ) : (
+          <Status>Đang mở vụ án…</Status>
+        )}
+      </PhysicalShell>
+    );
+  }
 
   let body: React.ReactNode;
   if (!room || !me) {

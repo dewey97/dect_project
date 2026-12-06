@@ -3,6 +3,7 @@ import { ResponsiveLayout } from "@/components/investigation/responsive-layout";
 import { SettingsProvider } from "@/components/investigation/contexts/settings-context";
 import { CheckpointsProvider } from "@/components/investigation/contexts/checkpoints-context";
 import { RoomSyncProvider } from "@/components/investigation/room/room-sync-context";
+import { PlayUiToggle } from "@/components/play/play-ui-toggle";
 import { CaseCharactersProvider } from "@/components/investigation/contexts/case-characters-context";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export default function InvestigationLayout({
           <RoomSyncProvider>
             <CheckpointsProvider>
               <ResponsiveLayout>{children}</ResponsiveLayout>
+              <PlayUiToggle />
             </CheckpointsProvider>
           </RoomSyncProvider>
         </CaseCharactersProvider>

@@ -592,3 +592,77 @@
   --input: rgba(225, 29, 72, 0.22);
   --ring: rgba(225, 29, 72, 0.55);
 }
+
+/*
+ * Màn chơi bản vật lý (Figma XPLORE › UIUX New), dùng qua `bg-(--px-…)`, `rounded-(--px-r…)`.
+ * Mặc định là bản 2.1 (đúng màu Figma). Bản 2.2 theo tông landing page: nền zinc gần đen,
+ * nhấn amber, bo góc nhỏ, popup câu hỏi tối. Bật bằng `html[data-play-ui="2.2"]`
+ * (`components/play/play-ui-toggle.tsx`).
+ */
+:root {
+  --px-accent: #faca04;
+  --px-on-accent: #282828;
+  --px-ink: #282828;
+  --px-cream: #fef4d8;
+  --px-text: #fcf8f0;
+  --px-line: #7a7871;
+  --px-line-2: #57534a;
+  --px-panel: #2b2a26;
+  --px-panel-2: #36342f;
+  --px-deep: #1d1d1d;
+  --px-danger: #db2818;
+  --px-error: #ff5a5f;
+  --px-chip: #fef4d8;
+  --px-chip-ink: #282828;
+  --px-sheet: #fef4d8;
+  --px-sheet-ink: #282828;
+  --px-sheet-line: #7a7871;
+  --px-field: #fcf8f0;
+  --px-field-ink: #282828;
+  --px-field-line: #282828;
+  --px-field-muted: #7a7871;
+  --px-hint-bg: rgb(40 40 40 / 0.9);
+  --px-close-bg: #7a7871;
+  --px-close-line: #fef4d8;
+  --px-r-panel: 25px;
+  --px-r: 12px;
+  --px-r-sm: 10px;
+  --px-r-xs: 5px;
+}
+
+html[data-play-ui="2.2"] {
+  --px-accent: #f59e0b;
+  --px-on-accent: #09090b;
+  --px-ink: #09090b;
+  --px-cream: #e4e4e7;
+  --px-text: #f4f4f5;
+  --px-line: #3f3f46;
+  --px-line-2: #27272a;
+  --px-panel: #111113;
+  --px-panel-2: #18181b;
+  --px-deep: #09090b;
+  --px-danger: #dc2626;
+  --px-error: #f87171;
+  --px-chip: #27272a;
+  --px-chip-ink: #fbbf24;
+  --px-sheet: #111113;
+  --px-sheet-ink: #e4e4e7;
+  --px-sheet-line: #3f3f46;
+  --px-field: #09090b;
+  --px-field-ink: #f4f4f5;
+  --px-field-line: #3f3f46;
+  --px-field-muted: #71717a;
+  --px-hint-bg: #27272a;
+  --px-close-bg: #27272a;
+  --px-close-line: #3f3f46;
+  --px-r-panel: 6px;
+  --px-r: 4px;
+  --px-r-sm: 3px;
+  --px-r-xs: 2px;
+}
+
+/* 2.2: ảnh SVG xuất từ Figma (badge, dấu hỏi) đang vàng chanh, kéo về tông amber. */
+html[data-play-ui="2.2"] img[src*="/images/ui/physical/badge-"],
+html[data-play-ui="2.2"] img[src$="/icon-question.svg"] {
+  filter: hue-rotate(-12deg) saturate(1.05) brightness(0.97);
+}

@@ -154,6 +154,17 @@ curl -o "public/images/cases/case_000/phone/figma_ios9_home_screen.webp" "<URL_D
 
 ---
 
+## 📱 4b. Màn chơi mobile bản vật lý (trang `UIUX New`, 2026-12-05)
+
+- Frame gốc 402x874: `4. Main Gameplay` (`554:21`, `554:139`...), popup câu hỏi (`624:421`, gợi ý `554:553`/`624:444`, sai `621:337`), kết luận (`578:116`), mở hồ sơ (`554:321`), thông báo (`554:247`), cài đặt (`554:186`).
+- Frame vào game: chọn cách chơi `567:381`, tạo phòng `566:112`, phòng chờ chủ phòng `623:931`, rời phòng `623:1021`, quét QR/mã `623:1055`, nhập tên `623:1071`, phòng chờ thành viên `623:1183`, loading `623:1243`, cuộc gọi `554:520`, lời thoại `624:97`/`624:201`, bàn giao `624:322`.
+- Code: `components/play/physical/` (vào game, phòng chờ) và `components/investigation/physical/` (intro, màn chơi). Bật bằng `?ui=new` trên trang `/play/...` hoặc nút "UI Cũ/Mới" ở mép phải (`components/play/play-ui-toggle.tsx`, `lib/play/use-play-ui.ts`), giao diện cũ giữ nguyên.
+- Intro lấy lời thoại từ narrative phase 0: các đoạn đầu là lời người báo án, đoạn cuối là lời bàn giao.
+- Asset: `node --env-file=.env.local scripts/figma-export-mobile-ui.mjs` (cần `FIGMA_ACCESS_TOKEN` quyền đọc file) ghi icon SVG, ảnh nền `bg-door.source`, `bg-wall.source` và `suspect-board.png` vào `public/images/ui/physical/`. Ba ảnh này phải chuyển sang WebP (`bg-door.webp` rộng 1206px, `bg-wall.webp` giữ 540px của ảnh gốc, `suspect-board.webp`) rồi xóa bản gốc. API ảnh của Figma hay trả 429 khi gọi dồn. Gói Starter có thể bị chặn nhiều ngày (`Retry-After` ~374000 giây). Khi đó `files/:key/images` (ảnh nền) và `files/:key/nodes?geometry=paths` vẫn gọi được: icon và badge lấy từ đường vector của node. `icon-phone-call.svg` vẽ tay vì đường viền trả về bị hỏng.
+- Khung quét QR (`623:1055`) là camera thật: `QrScanner` dùng `BarcodeDetector`, dự phòng `jsqr`. Camera cần HTTPS hoặc `localhost`.
+- UI 2.1 = đúng màu Figma; UI 2.2 = cùng layout, tông landing page. Màu/bo góc của `components/play/physical/` và `components/investigation/physical/` dùng biến `--px-*` (định nghĩa ở cuối `app/globals.css`), không viết mã hex trực tiếp. Thêm màu mới thì khai báo cho cả `:root` (2.1) và `html[data-play-ui="2.2"]`.
+- Figma dùng Poppins; code dùng `font-sans` (Inter) theo AGENTS.md §11.
+
 ## 🎨 5. Quy Chuẩn Màu Sắc & Typography Đồng Bộ
 
 Hệ màu và font chữ trích xuất từ Master Figma (`iOS 9 Legacy Design System`):
