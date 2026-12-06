@@ -847,13 +847,17 @@ export function RoomSyncProvider({ children }: { children: React.ReactNode }) {
       const res = await call<{
         version: number;
         state: RoomInvestigationState;
+        events?: PublicRoomEvent[];
       }>("progress", {
         patch,
       });
       if (res.ok && res.data) {
-        if (res.data.version > versionRef.current) {
+        if (res.data.version >= versionRef.current) {
           versionRef.current = res.data.version;
           applyState(normalizeRoomState(res.data.state));
+        }
+        if (res.data.events?.length) {
+          ingestEvents(res.data.events, false);
         }
         return;
       }

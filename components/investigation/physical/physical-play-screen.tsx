@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import nextDynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { BookOpen } from "lucide-react";
 import type { Checkpoint } from "@/lib/types";
 import type { VerifyCheckpointResult } from "@/lib/checkpoints/client-verify";
 import { useInvestigationState } from "@/components/investigation/board/canvas/use-investigation-state";
@@ -15,6 +16,8 @@ import { getStorageItem, setStorageItem } from "@/lib/investigation/storage";
 import { caseStorageKey } from "@/lib/cases/case-id";
 import { QuestionSheet } from "./question-sheet";
 import { CaseCallIntro } from "./case-call-intro";
+import { PhysicalInviteModal } from "./physical-invite-modal";
+import { PhysicalNotebookSheet } from "./physical-notebook-sheet";
 
 // Hiện trường 360 kéo theo three.js: chỉ tải khi mở.
 const ReinvestigationModal = nextDynamic(
@@ -59,13 +62,16 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<Reveal | null>(null);
   const [epilogueOpen, setEpilogueOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [notebookOpen, setNotebookOpen] = useState(false);
   const [muted, setMuted] = useState(false);
   // Thông báo (Figma 554:247 / 554:289): chuông + toast cho sự kiện mới của đồng đội.
   const [toast, setToast] = useState<string | null>(null);
   const [seen, setSeen] = useState<Set<string>>(() => new Set());
   const seenKey = caseStorageKey(caseId, "notif_seen");
-  // id sự kiện phòng lớn nhất đã xét để bật toast.
-  const lastEventId = useRef<number | null>(null);
+  // id sự kiện phòng lớn nhất đã xét để bật toast (theo room.id để room rỗng sự kiện ban đầu vẫn nhận toast đầu tiên).
+  const lastEventId = useRef<number>(0);
+  const seededRoomId = useRef<string | null>(null);
   // null: chưa đọc storage (tránh nháy màn chơi trước intro).
   const [introSeen, setIntroSeen] = useState<boolean | null>(null);
 
@@ -98,7 +104,7 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
   );
   const active = checkpoints.find((cp) => cp.id === activeId) || null;
 
-  // Nội dung thông báo dựng từ sự kiện server: tên người làm + tên câu hỏi đã giải.
+  // Nội dung thông báo dựng từ sự kiện server: tên người làm + tên câu hỏi đã giải / mở hồ sơ / vào-ra phòng.
   // Nhớ tên mọi thành viên từng thấy: người đã rời phòng vẫn hiện đúng tên.
   const names = useRef(new Map<string, string>());
   participants.forEach((p) => names.current.set(p.id, p.nickname));
@@ -107,8 +113,9 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
     const name = e.actorParticipantId
       ? names.current.get(e.actorParticipantId)
       : undefined;
-    // Không rõ tên (sự kiện cũ của người đã rời): dùng câu server đã sinh sẵn.
-    if (!mine && !name) return e.type === "phase_changed" || e.type === "dossier_unlocked" ? null : e.message;
+    if (!mine && !name) {
+      return e.type === "phase_changed" ? null : e.message;
+    }
     const actor = mine ? "Bạn" : `Thám tử ${name}`;
     switch (e.type) {
       case "member_joined":
@@ -117,16 +124,42 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
         return mine ? null : `${actor} vừa vào cuộc điều tra`;
       case "member_left":
         return mine ? null : `${actor} vừa rời phòng`;
+      case "member_kicked":
+        return e.message;
+      case "host_changed":
+        return e.message;
       case "checkpoint_solved": {
         const cp = checkpoints.find((c) => c.id === e.targetRef);
         const title = cp?.boardConfig?.pin_title || cp?.title;
-        return title ? `${actor} đã giải: ${title}` : e.message;
+        return title ? `${actor} đã giải: ${title}` : `${actor} đã giải một câu hỏi`;
       }
+      case "dossier_unlocked": {
+        const ref = e.targetRef ? e.targetRef.replace(/_/g, " ").toUpperCase() : "";
+        return ref
+          ? `${actor} đã mở túi hồ sơ ${ref}`
+          : `${actor} đã mở túi hồ sơ mới`;
+      }
+      case "phone_solved":
+        return `${actor} đã mở khóa điện thoại nạn nhân`;
+      case "conclusion_submitted":
+        return `${actor} đã nộp bản kết luận điều tra`;
       case "phase_changed":
-      case "dossier_unlocked":
-        return null; // đã có màn "Mở túi hồ sơ" và thông báo câu hỏi
+        return null;
       default:
         return e.message;
+    }
+  };
+
+  const formatTime = (iso: string) => {
+    try {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return "";
+      return d.toLocaleTimeString("vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } catch {
+      return "";
     }
   };
 
@@ -135,12 +168,20 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
     () =>
       roomCode
         ? events
-            .map((e) => ({ key: `event:${e.id}`, text: describe(e) }))
-            .filter((n): n is { key: string; text: string } => Boolean(n.text))
+            .map((e) => ({
+              key: `event:${e.id}`,
+              text: describe(e),
+              time: formatTime(e.createdAt),
+            }))
+            .filter(
+              (n): n is { key: string; text: string; time: string } =>
+                Boolean(n.text),
+            )
             .reverse()
         : solvedQuestions.map((cp) => ({
             key: `solved:${cp.id}`,
             text: `${cp.boardConfig?.pin_title || cp.title || "Câu hỏi"} đã được giải quyết`,
+            time: "",
           })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [roomCode, events, solvedQuestions, checkpoints, participants, me?.id],
@@ -158,9 +199,15 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
 
   // Toast cho sự kiện mới tới sau khi vào màn, trừ việc chính mình làm.
   useEffect(() => {
-    // Lần đầu có dữ liệu (lịch sử phòng): chỉ lấy mốc, không bật toast lại.
-    if (lastEventId.current === null) {
-      if (events.length) lastEventId.current = events[events.length - 1].id;
+    const roomId = room?.id ?? null;
+    if (!roomId) {
+      seededRoomId.current = null;
+      lastEventId.current = 0;
+      return;
+    }
+    if (seededRoomId.current !== roomId) {
+      seededRoomId.current = roomId;
+      lastEventId.current = events.length ? events[events.length - 1].id : 0;
       return;
     }
     const since = lastEventId.current;
@@ -171,7 +218,7 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
     const text = fresh.map(describe).filter(Boolean).pop();
     if (text) setToast(`${text}!`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events]);
+  }, [events, room?.id]);
 
   useEffect(() => {
     if (!toast) return;
@@ -263,26 +310,47 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
       <header
         className={`${panel === "scene" ? "hidden " : ""}absolute inset-x-[18px] top-[30px] z-20 flex items-center justify-between`}
       >
-        {/* Figma luôn có ô số người; chơi một mình hiện 1/1. */}
-        <div
-          className="flex h-11 items-center gap-1.5 rounded-(--px-r) bg-(--px-ink)/80 px-2.5"
-          aria-label={
-            roomCode
-              ? `${memberCount}/${room?.maxPlayers ?? memberCount} người trong phòng`
-              : "Chơi một mình"
-          }
-        >
-          <img src={`${ASSET}/icon-people.svg`} alt="" className="h-6 w-6" />
-          <span className="pr-1 text-[11px] font-semibold text-(--px-accent)">
-            {roomCode
-              ? `${Math.max(1, memberCount)}/${room?.maxPlayers ?? memberCount}`
-              : "1/1"}
-          </span>
+        {/* Nhóm số người + Sổ tay chung đồng bộ */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setMenu(null);
+              setInviteOpen(true);
+            }}
+            className="flex h-11 items-center gap-1.5 rounded-(--px-r) bg-(--px-ink)/80 px-2.5"
+            aria-label={
+              roomCode
+                ? `${memberCount}/${room?.maxPlayers ?? memberCount} người trong phòng — bấm để mời đồng đội`
+                : "Chơi một mình — bấm để tạo phòng mời đồng đội"
+            }
+          >
+            <img src={`${ASSET}/icon-people.svg`} alt="" className="h-6 w-6" />
+            <span className="pr-1 text-[11px] font-semibold text-(--px-accent)">
+              {roomCode
+                ? `${Math.max(1, memberCount)}/${room?.maxPlayers ?? memberCount}`
+                : "1/1"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMenu(null);
+              setNotebookOpen(true);
+            }}
+            aria-label="Sổ tay chung"
+            className="flex h-11 w-11 items-center justify-center rounded-(--px-r) bg-(--px-ink)/80 text-(--px-cream)"
+          >
+            <BookOpen className="h-5 w-5" />
+          </button>
         </div>
+
         <div className="flex gap-2">
           <IconButton
             label={hasUnread ? "Thông báo (có mục mới)" : "Thông báo"}
             icon="icon-bell"
+            badge={hasUnread}
             onClick={() => toggleMenu("bell")}
           />
           <IconButton
@@ -294,7 +362,7 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
       </header>
 
       {menu === "bell" && (
-        <div className="absolute right-[47px] top-[78px] z-30 w-[247px] rounded-(--px-r) bg-(--px-ink)/80 p-3">
+        <div className="absolute right-[47px] top-[78px] z-30 max-h-[60dvh] w-[264px] overflow-y-auto rounded-(--px-r) bg-(--px-ink)/90 p-3 backdrop-blur-sm">
           {notifications.length === 0 ? (
             <p className="text-[11px] text-(--px-text)/60">Chưa có thông báo.</p>
           ) : (
@@ -304,15 +372,22 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
                 return (
                   <li
                     key={n.key}
-                    className="flex items-center justify-between gap-2.5 py-2.5 first:pt-0 last:pb-0"
+                    className="flex items-start justify-between gap-2.5 py-2.5 first:pt-0 last:pb-0"
                   >
-                    <span
-                      className={`text-[11px] ${unread ? "font-medium text-(--px-text)" : "text-(--px-text)/60"}`}
-                    >
-                      {n.text}
-                    </span>
+                    <div className="min-w-0 flex-1">
+                      <span
+                        className={`block text-[11px] leading-[15px] ${unread ? "font-medium text-(--px-text)" : "text-(--px-text)/65"}`}
+                      >
+                        {n.text}
+                      </span>
+                      {n.time && (
+                        <span className="mt-0.5 block text-[10px] text-(--px-text)/45">
+                          {n.time}
+                        </span>
+                      )}
+                    </div>
                     {unread && (
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-(--px-accent)" />
+                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-(--px-accent)" />
                     )}
                   </li>
                 );
@@ -323,7 +398,15 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
       )}
 
       {menu === "settings" && (
-        <div className="absolute right-[18px] top-[78px] z-30 flex w-[140px] flex-col gap-1 rounded-(--px-r) bg-(--px-ink)/80 p-2">
+        <div className="absolute right-[18px] top-[78px] z-30 flex w-[156px] flex-col gap-1 rounded-(--px-r) bg-(--px-ink)/90 p-2 backdrop-blur-sm">
+          <MenuItem
+            icon="icon-share"
+            label="Mời vào phòng"
+            onClick={() => {
+              setMenu(null);
+              setInviteOpen(true);
+            }}
+          />
           <MenuItem icon="icon-replay" label="Chơi lại" onClick={restart} />
           <MenuItem
             icon="icon-sound"
@@ -462,6 +545,21 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
           {toast}
         </div>
       )}
+      {inviteOpen && (
+        <PhysicalInviteModal
+          caseId={caseId}
+          solvedCheckpointIds={solvedCheckpointIds}
+          onClose={() => setInviteOpen(false)}
+        />
+      )}
+
+      {notebookOpen && (
+        <PhysicalNotebookSheet
+          caseId={caseId}
+          onClose={() => setNotebookOpen(false)}
+        />
+      )}
+
       <EpilogueModal
         isOpen={epilogueOpen}
         onClose={() => setEpilogueOpen(false)}
@@ -474,10 +572,12 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
 function IconButton({
   label,
   icon,
+  badge,
   onClick,
 }: {
   label: string;
   icon: string;
+  badge?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -485,9 +585,12 @@ function IconButton({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="flex h-11 w-11 items-center justify-center rounded-(--px-r) bg-(--px-ink)/80"
+      className="relative flex h-11 w-11 items-center justify-center rounded-(--px-r) bg-(--px-ink)/80"
     >
       <img src={`${ASSET}/${icon}.svg`} alt="" className="h-6 w-6" />
+      {badge && (
+        <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-(--px-accent) ring-2 ring-(--px-ink)" />
+      )}
     </button>
   );
 }
