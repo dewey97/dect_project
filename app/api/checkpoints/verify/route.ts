@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizeCaseId } from "@/lib/cases/case-id";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limiter";
 import {
-  gradeCheckpoint,
+  gradeCheckpointAsync,
   hasBypassCode,
   type CheckpointSubmission,
 } from "@/lib/checkpoints/server-grader";
@@ -90,9 +90,34 @@ export async function POST(request: Request) {
     const allowBypass =
       hasBypassCode(submission) &&
       (process.env.NODE_ENV !== "production" || (await checkIsAdmin()));
-    const grade = gradeCheckpoint(checkpoint as DbCaseCheckpoint, submission, {
-      allowBypass,
-    });
+
+    // Câu hỏi chấm AI: siết giới hạn 10 lần/phút/IP để tránh spam đoán mò tốn phí.
+    if (checkpoint.kind === "ai_text" && !allowBypass) {
+      const aiRate = checkRateLimit(`verify_ai:${ip}`, {
+        limit: 10,
+        windowMs: 60_000,
+      });
+      if (!aiRate.allowed) {
+        const res = NextResponse.json(
+          {
+            success: false,
+            error:
+              "Bạn gửi câu trả lời quá nhanh. Vui lòng đọc lại hồ sơ rồi thử lại sau giây lát.",
+            retryAfter: aiRate.retryAfterSeconds,
+          },
+          { status: 429 },
+        );
+        res.headers.set("Retry-After", String(aiRate.retryAfterSeconds));
+        res.headers.set("Cache-Control", "no-store");
+        return res;
+      }
+    }
+
+    const grade = await gradeCheckpointAsync(
+      checkpoint as DbCaseCheckpoint,
+      submission,
+      { allowBypass },
+    );
 
     const res = NextResponse.json({
       success: true,
@@ -103,6 +128,7 @@ export async function POST(request: Request) {
       culprit: grade.culprit,
       unlocksDossier: grade.unlocksDossier,
       stageResults: grade.stageResults,
+      fieldResults: grade.fieldResults,
     });
 
     res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate");

@@ -15,6 +15,9 @@ import { SuspectInterrogationConfigForm } from "./sections/suspect-interrogation
 import { PhoneLookupConfigForm } from "./sections/phone-lookup-config-form";
 import { IndictmentConfigForm } from "./sections/indictment-config-form";
 import { SimpleAnswerConfigForm } from "./sections/simple-answer-config-form";
+import { NameListConfigForm } from "./sections/name-list-config-form";
+import { AiTextConfigForm } from "./sections/ai-text-config-form";
+import { NameEvidenceConfigForm } from "./sections/name-evidence-config-form";
 import { CheckpointHintsForm } from "./sections/checkpoint-hints-form";
 import { CheckpointNarrativeForm } from "./sections/checkpoint-narrative-form";
 import { CheckpointAiCheckForm } from "./sections/checkpoint-ai-check-form";
@@ -268,6 +271,55 @@ export function CheckpointEditor({
                   onChange={onChange}
                   title="Gợi ý"
                 />
+              )}
+
+              {effectiveKind === "name_list" && (
+                <>
+                  <NameListConfigForm draft={draft} onChange={onChange} />
+                  <CheckpointHintsForm
+                    draft={draft}
+                    onChange={onChange}
+                    title="Gợi ý"
+                  />
+                </>
+              )}
+
+              {effectiveKind === "ai_text" && (
+                <>
+                  <AiTextConfigForm draft={draft} onChange={onChange} />
+                  <details className="group rounded-md border border-white/5 bg-[#121216] p-2 text-xs">
+                    <summary className="flex cursor-pointer select-none items-center justify-between text-zinc-400 hover:text-zinc-200 font-medium">
+                      <span className="flex items-center gap-1.5">
+                        <Bot className="size-3.5 text-purple-400" />
+                        <span>Bối cảnh & Ví dụ mẫu cho AI</span>
+                      </span>
+                      <ChevronDown className="size-3.5 transition-transform group-open:rotate-180 text-zinc-500" />
+                    </summary>
+                    <div className="mt-2.5 pt-2 border-t border-white/5">
+                      <CheckpointAiCheckForm draft={draft} onChange={onChange} />
+                    </div>
+                  </details>
+                  <CheckpointHintsForm
+                    draft={draft}
+                    onChange={onChange}
+                    title="Gợi ý"
+                  />
+                </>
+              )}
+
+              {effectiveKind === "name_evidence" && (
+                <>
+                  <NameEvidenceConfigForm
+                    draft={draft}
+                    availableDocs={availableDocs}
+                    onChange={onChange}
+                  />
+                  <CheckpointHintsForm
+                    draft={draft}
+                    onChange={onChange}
+                    title="Gợi ý"
+                  />
+                </>
               )}
 
               <Section title="Lời dẫn">

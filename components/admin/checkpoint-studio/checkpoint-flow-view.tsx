@@ -105,6 +105,12 @@ function CheckpointFlowNodeCard({
         return "Trắc nghiệm";
       case "text":
         return "Tự do";
+      case "name_list":
+        return "Danh sách tên";
+      case "ai_text":
+        return "AI chấm";
+      case "name_evidence":
+        return "Tên + Chứng cứ";
       case "phone_lookup":
         return "Tra cứu";
       case "suspect_interrogation":
@@ -130,6 +136,12 @@ function CheckpointFlowNodeCard({
         return "bg-teal-500/10 text-teal-300 border-teal-500/30";
       case "phone_lookup":
         return "bg-cyan-500/10 text-cyan-300 border-cyan-500/30";
+      case "name_list":
+        return "bg-indigo-500/10 text-indigo-300 border-indigo-500/30";
+      case "ai_text":
+        return "bg-violet-500/10 text-violet-300 border-violet-500/30";
+      case "name_evidence":
+        return "bg-sky-500/10 text-sky-300 border-sky-500/30";
       case "suspect_interrogation":
       case "suspect":
         return "bg-blue-500/10 text-blue-300 border-blue-500/30";

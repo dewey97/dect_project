@@ -272,6 +272,75 @@ export function lintCase(params: {
             "Cáo trạng chưa chỉ định danh sách mã chứng cứ bắt buộc (required_evidence_ids).",
         });
       }
+    } else if (kind === "name_list") {
+      const requiredNames = cfg.requiredNames || cfg.required_names || [];
+      if (!Array.isArray(requiredNames) || requiredNames.length === 0) {
+        issues.push({
+          level: "error",
+          checkpointId: cp.checkpoint_id,
+          rule: "missing_answer",
+          message:
+            "Câu danh sách tên (name_list) chưa có tên nhân vật bắt buộc.",
+        });
+      }
+    } else if (kind === "ai_text") {
+      const aiInputs = cfg.aiInputs;
+      if (!Array.isArray(aiInputs) || aiInputs.length === 0) {
+        issues.push({
+          level: "error",
+          checkpointId: cp.checkpoint_id,
+          rule: "missing_answer",
+          message: "Câu AI chấm (ai_text) chưa cấu hình danh sách ô trả lời.",
+        });
+      } else {
+        for (const item of aiInputs as Record<string, unknown>[]) {
+          const label = String(item?.label || item?.id || "").trim();
+          const points = Array.isArray(item?.keyPoints)
+            ? (item.keyPoints as unknown[]).filter(
+                (p) => typeof p === "string" && p.trim().length > 0,
+              )
+            : [];
+          if (!label) {
+            issues.push({
+              level: "error",
+              checkpointId: cp.checkpoint_id,
+              rule: "missing_answer",
+              message: "Có ô trả lời AI chưa đặt tên / nhãn.",
+            });
+          }
+          if (points.length === 0) {
+            issues.push({
+              level: "error",
+              checkpointId: cp.checkpoint_id,
+              rule: "missing_answer",
+              message: `Ô AI "${label || "?"}" chưa có ý chính bắt buộc.`,
+            });
+          }
+        }
+      }
+    } else if (kind === "name_evidence") {
+      const validNames =
+        cfg.validNames || cfg.valid_names || cfg.validSuspects || [];
+      const required =
+        cfg.requiredEvidenceIds || cfg.required_evidence_ids || [];
+      if (!Array.isArray(validNames) || validNames.length === 0) {
+        issues.push({
+          level: "error",
+          checkpointId: cp.checkpoint_id,
+          rule: "missing_answer",
+          message:
+            "Câu Tên + Mã chứng cứ (name_evidence) chưa có tên hợp lệ.",
+        });
+      }
+      if (!Array.isArray(required) || required.length === 0) {
+        issues.push({
+          level: "error",
+          checkpointId: cp.checkpoint_id,
+          rule: "missing_answer",
+          message:
+            "Câu Tên + Mã chứng cứ (name_evidence) chưa có mã chứng cứ bắt buộc.",
+        });
+      }
     }
 
     // 5. Kiểm tra mã chứng cứ có tồn tại trên catalogue (nếu danh mục evidences được cung cấp)

@@ -184,6 +184,16 @@ export async function saveCheckpoint(
         error: `Checkpoint "${draft.title.trim()}" đã tồn tại trong vụ án này.`,
       };
     }
+    if (
+      errObj?.code === "23514" &&
+      errObj?.message?.includes("case_checkpoints_kind_check")
+    ) {
+      return {
+        success: false,
+        error:
+          "Database chưa cập nhật loại checkpoint mới. Vui lòng chạy migration db/schema/56_checkpoint_new_kinds.sql trên Supabase.",
+      };
+    }
     console.error("Error saving checkpoint:", error);
     return {
       success: false,

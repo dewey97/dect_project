@@ -21,6 +21,9 @@ const KIND_OPTIONS = [
   { value: "code", label: "So khớp" },
   { value: "choice", label: "Trắc nghiệm" },
   { value: "text", label: "Tự do" },
+  { value: "name_list", label: "Danh sách tên" },
+  { value: "ai_text", label: "Tự do (AI chấm)" },
+  { value: "name_evidence", label: "Tên + Mã chứng cứ" },
   { value: "evidence_picker", label: "Chọn tài liệu" },
   { value: "phone_lookup", label: "Tra cứu" },
 ];
@@ -53,9 +56,19 @@ export function CheckpointIdentityForm({
 
   const handleKindChange = (nextKind: string) => {
     let legacyType = nextKind;
-    if (nextKind === "phone_lookup") legacyType = "text";
-    else if (nextKind === "indictment" || nextKind === "evidence_picker")
+    if (
+      nextKind === "phone_lookup" ||
+      nextKind === "name_list" ||
+      nextKind === "ai_text"
+    ) {
+      legacyType = "text";
+    } else if (
+      nextKind === "indictment" ||
+      nextKind === "evidence_picker" ||
+      nextKind === "name_evidence"
+    ) {
       legacyType = "evidence_picker";
+    }
 
     onChange({
       kind: nextKind,

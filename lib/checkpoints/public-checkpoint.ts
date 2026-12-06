@@ -22,6 +22,10 @@ export interface PublicAnswerConfig {
   unlocksDossier?: string;
   followupOf?: string;
   textMatchInputs?: { id: string; label: string; placeholder: string }[];
+  aiInputs?: { id: string; label: string; placeholder: string; required: boolean }[];
+  placeholder?: string;
+  nameLabel?: string;
+  evidenceLabel?: string;
   availableEvidences?: unknown[];
   epilogueStories?: unknown[];
   /** Thẩm tra 2 lớp: lớp nào có yêu cầu mã chứng cứ. */
@@ -49,6 +53,15 @@ export function toPublicCheckpointRow(
       }))
     : undefined;
 
+  const aiInputs = Array.isArray(cfg.aiInputs)
+    ? (cfg.aiInputs as Record<string, unknown>[]).map((input, idx) => ({
+        id: asString(input.id) || `ai_${idx}`,
+        label: asString(input.label) || asString(input.id),
+        placeholder: asString(input.placeholder),
+        required: input.required !== false,
+      }))
+    : undefined;
+
   const publicConfig: PublicAnswerConfig = {
     inputType:
       asString(cfg.inputType || cfg.input_type || cfg.questionType) ||
@@ -59,6 +72,10 @@ export function toPublicCheckpointRow(
       asString(cfg.unlocksDossier || cfg.unlocks_dossier) || undefined,
     followupOf: asString(cfg.followupOf || cfg.followup_of) || undefined,
     textMatchInputs,
+    aiInputs,
+    placeholder: asString(cfg.placeholder) || undefined,
+    nameLabel: asString(cfg.nameLabel) || undefined,
+    evidenceLabel: asString(cfg.evidenceLabel) || undefined,
     availableEvidences: Array.isArray(cfg.availableEvidences)
       ? cfg.availableEvidences
       : undefined,

@@ -1,4 +1,4 @@
-import { normalizeForMatch } from "@/lib/utils/text";
+import { normalizeForMatch } from "../utils/text.ts";
 
 /**
  * Removes Vietnamese diacritics / accents and converts string to lowercase for fuzzy matching

@@ -1,5 +1,5 @@
 import "server-only";
-import { asString, normalizeForMatch } from "@/lib/utils/text";
+import { asString, asStringArray, normalizeForMatch } from "@/lib/utils/text";
 import { isAdminBypassCode } from "@/lib/cases/admin-bypass";
 import {
   checkContradictionValid,
@@ -7,6 +7,15 @@ import {
   isEvidenceMatching,
 } from "@/lib/cases/clues";
 import { isVietnameseTextMatch } from "@/lib/checkpoints/name-match";
+import {
+  gradeNameEvidence,
+  gradeNameList,
+} from "@/lib/checkpoints/grading-rules";
+import {
+  gradeAiInputsByKeywords,
+  gradeAiTextCheckpoint,
+  type AiFieldGradeResult,
+} from "@/lib/ai/checkpoint-ai-grader";
 import type { DbCaseCheckpoint } from "@/lib/types/database";
 import {
   parseCheckpointConfig,
@@ -42,6 +51,9 @@ export interface GradeResult {
     motive?: boolean;
     contradiction?: boolean;
   };
+  /** AiText: kết quả chấm chi tiết cho từng ô. */
+  fieldResults?: Record<string, AiFieldGradeResult>;
+  usedFallback?: boolean;
 }
 
 type AnswerInputType = FollowupConfig["questionType"];
@@ -103,11 +115,19 @@ export function matchAnswer(
         correct.replace(/\s+/g, "").toLowerCase()
       );
     case "text":
-    default:
+    default: {
+      if (correct.includes("|")) {
+        const normUser = normalizeForMatch(userAns);
+        return correct
+          .split("|")
+          .map((part) => normalizeForMatch(part))
+          .some((part) => part !== "" && part === normUser);
+      }
       return (
         normalizeForMatch(userAns) === normalizeForMatch(correct) ||
         (correct.includes(":") && sameTime(userAns, correct))
       );
+    }
   }
 }
 
@@ -161,7 +181,11 @@ export function gradeCheckpoint(
 
   // Thiếu đáp án thì chặn, không cho qua (fail-closed). Studio linter báo cùng lỗi.
   if (
-    (config.kind === "phone_lookup" || config.kind === "indictment") &&
+    (config.kind === "phone_lookup" ||
+      config.kind === "indictment" ||
+      config.kind === "name_list" ||
+      config.kind === "name_evidence" ||
+      config.kind === "ai_text") &&
     validateCheckpointConfig(config).length > 0
   ) {
     return {
@@ -272,6 +296,44 @@ export function gradeCheckpoint(
     case "epilogue":
       return { correct: true, ...base };
 
+    case "name_list": {
+      const outcome = gradeNameList(sub.answer || "", config);
+      return outcome.correct
+        ? { ...outcome, ...base }
+        : { correct: false, feedback: outcome.feedback };
+    }
+
+    case "name_evidence": {
+      const outcome = gradeNameEvidence(
+        {
+          name: sub.suspect ?? sub.answer ?? "",
+          selectedCodes: sub.selectedCodes || [],
+          validNames: config.validNames,
+          requiredEvidenceIds: config.requiredEvidenceIds,
+          optionalEvidenceIds: config.optionalEvidenceIds,
+        },
+        isEvidenceMatching,
+      );
+      return outcome.correct
+        ? { ...outcome, ...base }
+        : { correct: false, feedback: outcome.feedback };
+    }
+
+    case "ai_text": {
+      const fallback = gradeAiInputsByKeywords(
+        config.aiInputs,
+        sub.inputs || {},
+      );
+      return fallback.correct
+        ? { ...fallback, ...base }
+        : {
+            correct: false,
+            feedback: fallback.feedback,
+            fieldResults: fallback.fieldResults,
+            usedFallback: fallback.usedFallback,
+          };
+    }
+
     case "followup":
     case "choice":
     case "code":
@@ -295,4 +357,66 @@ export function gradeCheckpoint(
       };
     }
   }
+}
+
+/**
+ * Bản async của `gradeCheckpoint`, hỗ trợ gọi Gemini API cho `ai_text`.
+ */
+export async function gradeCheckpointAsync(
+  checkpoint: DbCaseCheckpoint,
+  sub: CheckpointSubmission,
+  { allowBypass = false }: { allowBypass?: boolean } = {},
+): Promise<GradeResult> {
+  const rawConfig = (checkpoint.answer_config ?? {}) as Record<string, unknown>;
+  const config = parseCheckpointConfig(inferCheckpointKind(checkpoint), rawConfig);
+  if (config.kind !== "ai_text") {
+    return gradeCheckpoint(checkpoint, sub, { allowBypass });
+  }
+
+  const unlocksDossier =
+    asString(rawConfig.unlocksDossier || rawConfig.unlocks_dossier) ||
+    undefined;
+  const base = { unlocksDossier };
+
+  if (allowBypass && hasBypassCode(sub)) {
+    return {
+      correct: true,
+      feedback: "Admin bypass accepted",
+      ...base,
+    };
+  }
+
+  if (validateCheckpointConfig(config).length > 0) {
+    return {
+      correct: false,
+      feedback: "Câu hỏi này chưa được cấu hình đáp án. Vui lòng báo quản trò.",
+    };
+  }
+
+  const aiResult = await gradeAiTextCheckpoint(
+    {
+      title: checkpoint.title || undefined,
+      question: checkpoint.question || undefined,
+      aiContext: checkpoint.ai_context || undefined,
+      aiValidCases: asStringArray(checkpoint.ai_valid_cases),
+      aiInvalidCases: asStringArray(checkpoint.ai_invalid_cases),
+      aiInputs: config.aiInputs,
+    },
+    sub.inputs || {},
+  );
+
+  return aiResult.correct
+    ? {
+        correct: true,
+        feedback: aiResult.feedback,
+        fieldResults: aiResult.fieldResults,
+        usedFallback: aiResult.usedFallback,
+        ...base,
+      }
+    : {
+        correct: false,
+        feedback: aiResult.feedback,
+        fieldResults: aiResult.fieldResults,
+        usedFallback: aiResult.usedFallback,
+      };
 }

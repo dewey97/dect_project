@@ -201,6 +201,14 @@ export interface Checkpoint {
   textMatchConfig?: {
     inputs: { id: string; label: string; placeholder: string }[];
   };
+  aiInputsConfig?: {
+    inputs: { id: string; label: string; placeholder: string; required: boolean }[];
+  };
+  nameEvidenceConfig?: {
+    nameLabel?: string;
+    evidenceLabel?: string;
+  };
+  inputPlaceholder?: string;
   photoCodes?: string[];
   pickerConfig?: {
     availableEvidences?: CheckpointOptionItem[];

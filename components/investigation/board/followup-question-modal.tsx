@@ -14,6 +14,7 @@ import { FollowupTimeForm } from "./followup/followup-time-form";
 import { FollowupChoiceForm } from "./followup/followup-choice-form";
 import { FollowupCodeForm } from "./followup/followup-code-form";
 import { FollowupTextForm } from "./followup/followup-text-form";
+import { FollowupMultiFieldForm } from "./followup/followup-multi-field-form";
 import { caseStorageKey } from "@/lib/cases/case-id";
 import {
   verifyCheckpointOnServer,
@@ -520,64 +521,81 @@ export function FollowupQuestionModal({
       </div>
 
       {/* DYNAMIC FORM ROUTER THEO QUESTION TYPE */}
-      {questionType === "time" && (
-        <FollowupTimeForm
+      {activeCheckpoint &&
+      (activeCheckpoint.kind === "name_list" ||
+        activeCheckpoint.kind === "ai_text" ||
+        activeCheckpoint.kind === "name_evidence") ? (
+        <FollowupMultiFieldForm
           caseId={caseId}
+          normalizedCaseId={normalizedCaseId}
           checkpoint={activeCheckpoint}
-          timeInput={timeInput}
-          onTimeInputChange={setTimeInput}
-          errorMsg={errorMsg}
-          onClearError={() => setErrorMsg("")}
-          onSubmit={handleSubmitTime}
-          onClose={onClose}
-        />
-      )}
-
-      {questionType === "choice" && (
-        <FollowupChoiceForm
-          caseId={caseId}
-          checkpoint={activeCheckpoint}
-          questionText={choiceQuestionText}
-          options={choiceOptions}
-          selectedOption={selectedChoice}
-          onSelectOption={(id) => {
-            setSelectedChoice(id);
-            setErrorMsg("");
+          onSuccess={() => {
+            if (onSuccess) onSuccess(targetCulprit, "solved");
           }}
-          errorMsg={errorMsg}
-          onClearError={() => setErrorMsg("")}
-          onSubmit={handleSubmitChoice}
           onClose={onClose}
         />
-      )}
+      ) : (
+        <>
+          {questionType === "time" && (
+            <FollowupTimeForm
+              caseId={caseId}
+              checkpoint={activeCheckpoint}
+              timeInput={timeInput}
+              onTimeInputChange={setTimeInput}
+              errorMsg={errorMsg}
+              onClearError={() => setErrorMsg("")}
+              onSubmit={handleSubmitTime}
+              onClose={onClose}
+            />
+          )}
 
-      {questionType === "code" && (
-        <FollowupCodeForm
-          caseId={caseId}
-          checkpoint={activeCheckpoint}
-          codeInput={codeInput}
-          onCodeInputChange={setCodeInput}
-          errorMsg={errorMsg}
-          onClearError={() => setErrorMsg("")}
-          onSubmit={handleSubmitCode}
-          onClose={onClose}
-        />
-      )}
+          {questionType === "choice" && (
+            <FollowupChoiceForm
+              caseId={caseId}
+              checkpoint={activeCheckpoint}
+              questionText={choiceQuestionText}
+              options={choiceOptions}
+              selectedOption={selectedChoice}
+              onSelectOption={(id) => {
+                setSelectedChoice(id);
+                setErrorMsg("");
+              }}
+              errorMsg={errorMsg}
+              onClearError={() => setErrorMsg("")}
+              onSubmit={handleSubmitChoice}
+              onClose={onClose}
+            />
+          )}
 
-      {questionType === "text" && (
-        <FollowupTextForm
-          caseId={caseId}
-          checkpoint={activeCheckpoint}
-          textInput={textInput}
-          onTextInputChange={setTextInput}
-          options={activeCheckpoint?.options}
-          selectedOption={selectedChoice}
-          onSelectOption={setSelectedChoice}
-          errorMsg={errorMsg}
-          onClearError={() => setErrorMsg("")}
-          onSubmit={handleSubmitText}
-          onClose={onClose}
-        />
+          {questionType === "code" && (
+            <FollowupCodeForm
+              caseId={caseId}
+              checkpoint={activeCheckpoint}
+              codeInput={codeInput}
+              onCodeInputChange={setCodeInput}
+              errorMsg={errorMsg}
+              onClearError={() => setErrorMsg("")}
+              onSubmit={handleSubmitCode}
+              onClose={onClose}
+            />
+          )}
+
+          {questionType === "text" && (
+            <FollowupTextForm
+              caseId={caseId}
+              checkpoint={activeCheckpoint}
+              textInput={textInput}
+              onTextInputChange={setTextInput}
+              options={activeCheckpoint?.options}
+              selectedOption={selectedChoice}
+              onSelectOption={setSelectedChoice}
+              errorMsg={errorMsg}
+              onClearError={() => setErrorMsg("")}
+              onSubmit={handleSubmitText}
+              onClose={onClose}
+            />
+          )}
+        </>
       )}
     </div>
   );

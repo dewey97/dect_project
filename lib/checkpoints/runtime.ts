@@ -100,6 +100,7 @@ export function toRuntimeCheckpoint(row: PublicCheckpointRow): Checkpoint {
   const availableEvidences = parseAvailableEvidences(cfg.availableEvidences);
   const narrative = asString(row.narrative);
   const textMatchInputs = (cfg.textMatchInputs || []).filter((i) => i.id);
+  const aiInputs = (cfg.aiInputs || []).filter((i) => i.id);
 
   return {
     id: row.checkpoint_id,
@@ -117,6 +118,15 @@ export function toRuntimeCheckpoint(row: PublicCheckpointRow): Checkpoint {
     photoCodes: asStringArray(cfg.photoCodes),
     textMatchConfig:
       textMatchInputs.length > 0 ? { inputs: textMatchInputs } : undefined,
+    aiInputsConfig: aiInputs.length > 0 ? { inputs: aiInputs } : undefined,
+    nameEvidenceConfig:
+      cfg.nameLabel || cfg.evidenceLabel
+        ? {
+            nameLabel: cfg.nameLabel,
+            evidenceLabel: cfg.evidenceLabel,
+          }
+        : undefined,
+    inputPlaceholder: cfg.placeholder,
     pickerConfig:
       availableEvidences.length > 0 || cfg.hasMotive || cfg.hasContradiction
         ? {

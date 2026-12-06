@@ -68,6 +68,20 @@ export interface EvidencePickerConfig {
     validAnswers: string[];
   }[];
   photoCodes?: string[];
+  requiredNames?: string[];
+  optionalNames?: string[];
+  placeholder?: string;
+  aiInputs?: {
+    id: string;
+    label: string;
+    placeholder: string;
+    required: boolean;
+    keyPoints: string[];
+    fallbackKeywords: string[];
+  }[];
+  validNames?: string[];
+  nameLabel?: string;
+  evidenceLabel?: string;
 }
 
 export interface CheckpointStudioDraft {
@@ -220,6 +234,26 @@ function parseConfig(
         )
       : undefined,
     photoCodes: asStringArray(source.photoCodes || source.photo_codes),
+    requiredNames: asStringArray(source.requiredNames || source.required_names),
+    optionalNames: asStringArray(source.optionalNames || source.optional_names),
+    placeholder: asString(source.placeholder) || undefined,
+    aiInputs: Array.isArray(source.aiInputs)
+      ? (source.aiInputs as Array<Record<string, unknown>>).map(
+          (inp, idx) => ({
+            id: asString(inp?.id) || `ai_${idx}`,
+            label: asString(inp?.label),
+            placeholder: asString(inp?.placeholder),
+            required: inp?.required !== false,
+            keyPoints: asStringArray(inp?.keyPoints || inp?.key_points),
+            fallbackKeywords: asStringArray(
+              inp?.fallbackKeywords || inp?.fallback_keywords,
+            ),
+          }),
+        )
+      : undefined,
+    validNames: asStringArray(source.validNames || source.valid_names),
+    nameLabel: asString(source.nameLabel) || undefined,
+    evidenceLabel: asString(source.evidenceLabel) || undefined,
   };
 }
 
@@ -364,6 +398,33 @@ export function toRowPayload(
       ...(draft.answerConfig.photoCodes &&
       draft.answerConfig.photoCodes.length > 0
         ? { photoCodes: cleanList(draft.answerConfig.photoCodes) }
+        : {}),
+      ...nonEmptyLists({
+        requiredNames: draft.answerConfig.requiredNames,
+        optionalNames: draft.answerConfig.optionalNames,
+        validNames: draft.answerConfig.validNames,
+      }),
+      ...(draft.answerConfig.placeholder?.trim()
+        ? { placeholder: draft.answerConfig.placeholder.trim() }
+        : {}),
+      ...(draft.answerConfig.nameLabel?.trim()
+        ? { nameLabel: draft.answerConfig.nameLabel.trim() }
+        : {}),
+      ...(draft.answerConfig.evidenceLabel?.trim()
+        ? { evidenceLabel: draft.answerConfig.evidenceLabel.trim() }
+        : {}),
+      ...(Array.isArray(draft.answerConfig.aiInputs) &&
+      draft.answerConfig.aiInputs.length > 0
+        ? {
+            aiInputs: draft.answerConfig.aiInputs.map((inp) => ({
+              id: inp.id.trim(),
+              label: inp.label.trim(),
+              placeholder: inp.placeholder.trim(),
+              required: inp.required !== false,
+              keyPoints: cleanList(inp.keyPoints),
+              fallbackKeywords: cleanList(inp.fallbackKeywords),
+            })),
+          }
         : {}),
     },
     hints: draft.hints

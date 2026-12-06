@@ -34,6 +34,10 @@ export interface VerifyCheckpointResult {
     motive?: boolean;
     contradiction?: boolean;
   };
+  fieldResults?: Record<
+    string,
+    { correct: boolean; missingPoints?: string[]; feedback?: string }
+  >;
   error?: string;
   offline?: boolean;
 }
@@ -70,6 +74,7 @@ export async function verifyCheckpointOnServer(
       culprit: json.culprit,
       unlocksDossier: json.unlocksDossier,
       stageResults: json.stageResults,
+      fieldResults: json.fieldResults,
     };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);

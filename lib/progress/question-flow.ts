@@ -17,7 +17,16 @@ export interface FlowCheckpoint {
 }
 
 /** Kind câu hỏi một đáp án (đồng bộ với `ANSWER_KINDS` trong lib/checkpoints/kinds.ts). */
-const ANSWER_KINDS = new Set(["followup", "choice", "code", "time", "text"]);
+const ANSWER_KINDS = new Set([
+  "followup",
+  "choice",
+  "code",
+  "time",
+  "text",
+  "name_list",
+  "ai_text",
+  "name_evidence",
+]);
 
 /** Kind không hiển thị thành câu hỏi trên bảng. */
 const NON_QUESTION_KINDS = new Set(["epilogue"]);
