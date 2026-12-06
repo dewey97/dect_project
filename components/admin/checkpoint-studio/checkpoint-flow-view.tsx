@@ -162,6 +162,10 @@ function CheckpointFlowNodeCard({
     (row.answer_config as any).unlocksDossier.trim()
       ? (row.answer_config as any).unlocksDossier.trim()
       : null;
+  const isRootVisible =
+    !isEpilogue &&
+    (row.depends_on || []).length === 0 &&
+    (row.board_config as { hidden?: boolean } | null)?.hidden !== true;
 
   return (
     <div
@@ -245,6 +249,14 @@ function CheckpointFlowNodeCard({
           >
             {kindLabel}
           </span>
+          {isRootVisible && (
+            <span
+              title="Không có phụ thuộc — hiện ngay khi bắt đầu game"
+              className="rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0.5 font-mono text-[9px] font-semibold text-amber-300 shrink-0"
+            >
+              Mở đầu
+            </span>
+          )}
           {unlockedDossier && (
             <span
               title={`Mở khóa bộ hồ sơ: ${unlockedDossier}`}

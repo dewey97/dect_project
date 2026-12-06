@@ -211,6 +211,7 @@ export function CheckpointEditor({
               <IndictmentConfigForm
                 draft={draft}
                 availableDocs={availableDocs}
+                checkpoints={checkpoints}
                 onChange={onChange}
               />
               <Section title="Lời dẫn">

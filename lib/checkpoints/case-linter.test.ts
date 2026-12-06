@@ -102,3 +102,16 @@ test("name_list, ai_text và name_evidence thiếu cấu hình bị báo lỗi",
     1,
   );
 });
+
+test("nhiều câu hiển thị mở cùng lúc từ đầu game bị cảnh báo multiple_starts", () => {
+  const res = lintCase({
+    checkpoints: [
+      cp("cp-1", "text", { correctAnswer: "A" }),
+      cp("cp-2", "text", { correctAnswer: "B" }),
+      cp("cp-3", "text", { correctAnswer: "C" }),
+    ],
+  });
+  const multi = res.issues.filter((i) => i.rule === "multiple_starts");
+  assert.equal(multi.length, 2);
+  assert.equal(multi[0].level, "warning");
+});

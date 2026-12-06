@@ -487,6 +487,18 @@ export function CheckpointStudioClient({
       }
     }
     const nextDraft = createEmptyDraft(caseId);
+    // Mặc định nối tiếp sau checkpoint đang chọn (hoặc checkpoint thường cuối cùng) để đi lần lượt.
+    const selectable = rows.filter(
+      (r) => r.kind !== "epilogue" && r.kind !== "indictment",
+    );
+    const parentId =
+      (draft?.checkpointId &&
+      selectable.some((r) => r.checkpoint_id === draft.checkpointId)
+        ? draft.checkpointId
+        : selectable[selectable.length - 1]?.checkpoint_id) || "";
+    if (parentId) {
+      nextDraft.dependsOn = [parentId];
+    }
     setSelectedId(null);
     setSelectedNodeId(null);
     setDraft(nextDraft);

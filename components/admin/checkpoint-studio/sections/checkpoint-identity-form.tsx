@@ -138,7 +138,8 @@ export function CheckpointIdentityForm({
               value={(draft.dependsOn && draft.dependsOn[0]) || ""}
               onChange={(e) => {
                 const val = e.target.value;
-                onChange({ dependsOn: val ? [val] : [] });
+                const rest = (draft.dependsOn || []).slice(1).filter((d) => d !== val);
+                onChange({ dependsOn: val ? [val, ...rest] : rest });
               }}
               className="h-7 w-auto min-w-[170px] max-w-[210px] rounded border border-white/10 bg-black/50 px-2 text-xs font-medium text-zinc-200 outline-none focus:border-amber-400 cursor-pointer"
             >

@@ -10,6 +10,7 @@ export interface CaseLintIssue {
     | "missing_answer"
     | "unreachable_node"
     | "opens_at_start"
+    | "multiple_starts"
     | "missing_victim"
     | "suspect_without_interrogation"
     | "unknown_evidence_code";
@@ -99,6 +100,24 @@ export function lintCase(params: {
         checkpointId: cp.checkpoint_id,
         rule: "opens_at_start",
         message: `Checkpoint "${cp.title || cp.checkpoint_id}" (${cp.kind}) không có tiền đề nên mở ngay từ đầu game.`,
+      });
+    }
+  }
+
+  // Cảnh báo nếu có > 1 câu hỏi hiển thị mở cùng lúc ngay từ đầu game.
+  const visibleRoots = checkpoints.filter((cp) => {
+    const kind = cp.kind || cp.type;
+    if (kind === "epilogue") return false;
+    const hidden = (cp.board_config as { hidden?: boolean } | null)?.hidden === true;
+    return !hidden && (!cp.depends_on || cp.depends_on.length === 0);
+  });
+  if (visibleRoots.length > 1) {
+    for (const root of visibleRoots.slice(1)) {
+      issues.push({
+        level: "warning",
+        checkpointId: root.checkpoint_id,
+        rule: "multiple_starts",
+        message: `"${root.title || root.checkpoint_id}" chưa có Phụ thuộc nên mở cùng lúc từ đầu (${visibleRoots.length} câu mở đầu). Nối Phụ thuộc nếu muốn hiển thị lần lượt.`,
       });
     }
   }
