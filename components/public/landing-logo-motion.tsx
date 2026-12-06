@@ -94,9 +94,10 @@ export function LandingLogoMotion({
     (g) =>
       `drop-shadow(0 0 ${(6 * g).toFixed(1)}px rgba(251,191,36,${(0.75 * g).toFixed(2)})) drop-shadow(0 0 ${(16 * g).toFixed(1)}px rgba(245,158,11,${(0.35 * g).toFixed(2)}))`,
   );
-  // Viền cắt màu nền chỉ cần ở trạng thái emblem và ở vị trí chữ O; khi kính đang rời X thì thu về 0
-  // để không khoét rãnh tối vào X và để lộ mẩu vàng mảnh ở mép.
-  const cutStroke = useTransform(progress, [0.15, 0.25, 0.5, 0.6], [STROKE, 0, 0, STROKE]);
+  // Viền cắt màu nền chỉ cần ở trạng thái emblem (tách kính khỏi chữ X). Khi kính rời X thì thu về 0
+  // và tắt hẳn: ở chữ O không có gì phải che, còn nền sau logo có ánh đèn nên viền màu nền hiện thành vòng đen.
+  const cutStroke = useTransform(progress, [0.15, 0.25], [STROKE, 0]);
+  const cutOpacity = useTransform(progress, [0.15, 0.25], [1, 0]);
   const ringCutWidth = useTransform(cutStroke, (v) => RING_W + v * 2);
 
   const lettersGlowStrength = useTransform(
@@ -160,8 +161,9 @@ export function LandingLogoMotion({
           className="absolute inset-0 w-full h-full pointer-events-none will-change-transform"
         >
           {/* Cut-out: ring only, wider, in page background colour (emblem mới: cán kính không có viền cắt) */}
-          <svg
+          <motion.svg
             viewBox="0 0 980 250"
+            style={{ opacity: cutOpacity }}
             className="absolute inset-0 w-full h-full overflow-visible"
             aria-hidden="true"
           >
@@ -174,7 +176,7 @@ export function LandingLogoMotion({
                 style={{ strokeWidth: ringCutWidth }}
               />
             </g>
-          </svg>
+          </motion.svg>
           {/* Glass, glow theo đúng hình kính */}
           <motion.svg
             viewBox="0 0 980 250"
