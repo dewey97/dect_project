@@ -1,3 +1,4 @@
+-- ⚠️ LỖI THỜI (2026-12-10): KHÔNG chạy file này. Flow 7 câu hỏi dùng 57_case_000_seven_questions.sql.
 -- 55. CASE_000: QUESTION-DRIVEN FLOW
 -- Đồ thị câu hỏi của case_000 theo docs/cases/case_000/01_design/gameplay_design.md mục I.
 -- Runtime mở một câu khi mọi tiền đề `depends_on` đã giải (lib/progress/question-flow.ts).

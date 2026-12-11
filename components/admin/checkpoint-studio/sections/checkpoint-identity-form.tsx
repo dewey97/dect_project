@@ -8,6 +8,7 @@ import type {
 import type { CheckpointStudioDraft } from "@/lib/types/checkpoint-studio";
 import { Field } from "@/components/ui/field";
 import { AutoGrowTextarea } from "@/components/ui/auto-grow-textarea";
+import { DependsOnPicker } from "./depends-on-picker";
 
 interface CheckpointIdentityFormProps {
   draft: CheckpointStudioDraft;
@@ -51,7 +52,7 @@ export function CheckpointIdentityForm({
       : rawKind === "suspect_interrogation"
         ? "evidence_picker"
         : rawKind === "followup"
-          ? (draft.questionType || draft.type || "code")
+          ? draft.questionType || draft.type || "code"
           : rawKind;
 
   const handleKindChange = (nextKind: string) => {
@@ -84,14 +85,19 @@ export function CheckpointIdentityForm({
         {/* Dropdown Checkpoint */}
         <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
           <span className="text-xs font-medium text-zinc-300 shrink-0">
-            Checkpoint
+            Loại câu hỏi
           </span>
           <select
             value={currentKind}
             onChange={(e) => handleKindChange(e.target.value)}
             className="h-7 w-auto min-w-[170px] max-w-[210px] rounded border border-white/10 bg-black/50 px-2 text-xs font-medium text-amber-300 outline-none focus:border-amber-400 cursor-pointer"
           >
-            {KIND_OPTIONS.map((item) => (
+            {KIND_OPTIONS.filter(
+              // Thẩm tra nghi phạm đã bỏ khỏi flow câu hỏi; chỉ hiện cho câu cũ còn dùng.
+              (item) =>
+                item.value !== "evidence_picker" ||
+                currentKind === "evidence_picker",
+            ).map((item) => (
               <option
                 key={item.value}
                 value={item.value}
@@ -110,7 +116,9 @@ export function CheckpointIdentityForm({
           </span>
           <select
             value={draft.unlocksDossier || ""}
-            onChange={(event) => onChange({ unlocksDossier: event.target.value })}
+            onChange={(event) =>
+              onChange({ unlocksDossier: event.target.value })
+            }
             className="h-7 w-auto min-w-[170px] max-w-[210px] rounded border border-white/10 bg-black/50 px-2 text-xs font-medium text-purple-200 outline-none focus:border-purple-400 cursor-pointer"
           >
             <option value="" className="text-zinc-500 bg-[#101014]">
@@ -128,37 +136,13 @@ export function CheckpointIdentityForm({
           </select>
         </div>
 
-        {/* Phụ thuộc */}
         {checkpoints && checkpoints.length > 0 && (
-          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
-            <span className="text-xs font-medium text-zinc-300 shrink-0">
-              Phụ thuộc
-            </span>
-            <select
-              value={(draft.dependsOn && draft.dependsOn[0]) || ""}
-              onChange={(e) => {
-                const val = e.target.value;
-                const rest = (draft.dependsOn || []).slice(1).filter((d) => d !== val);
-                onChange({ dependsOn: val ? [val, ...rest] : rest });
-              }}
-              className="h-7 w-auto min-w-[170px] max-w-[210px] rounded border border-white/10 bg-black/50 px-2 text-xs font-medium text-zinc-200 outline-none focus:border-amber-400 cursor-pointer"
-            >
-              <option value="" className="text-zinc-500 bg-[#101014]">
-                -- Không phụ thuộc (Mở sẵn) --
-              </option>
-              {checkpoints
-                .filter((c) => c.checkpoint_id !== draft.checkpointId)
-                .map((c) => (
-                  <option
-                    key={c.checkpoint_id}
-                    value={c.checkpoint_id}
-                    className="text-zinc-200 bg-[#121216]"
-                  >
-                    {c.title || "Checkpoint không tên"}
-                  </option>
-                ))}
-            </select>
-          </div>
+          <DependsOnPicker
+            draft={draft}
+            checkpoints={checkpoints}
+            onChange={onChange}
+            className="px-2.5 py-1.5"
+          />
         )}
       </div>
 

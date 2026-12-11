@@ -15,6 +15,7 @@ import { detectiveAudio } from "@/lib/investigation/investigation-audio";
 import { getStorageItem, setStorageItem } from "@/lib/investigation/storage";
 import { caseStorageKey } from "@/lib/cases/case-id";
 import { QuestionSheet } from "./question-sheet";
+import { getQuestionNumbers, questionLabel } from "@/lib/progress/question-flow";
 import { CaseCallIntro } from "./case-call-intro";
 import { PhysicalInviteModal } from "./physical-invite-modal";
 import { PhysicalNotebookSheet } from "./physical-notebook-sheet";
@@ -103,6 +104,17 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
     [checkpoints, solvedCheckpointIds],
   );
   const active = checkpoints.find((cp) => cp.id === activeId) || null;
+  const questionNumbers = useMemo(
+    () =>
+      getQuestionNumbers(
+        checkpoints.map((cp) => ({
+          id: cp.id,
+          kind: cp.kind,
+          dependsOn: cp.dependsOn,
+        })),
+      ),
+    [checkpoints],
+  );
 
   // Nội dung thông báo dựng từ sự kiện server: tên người làm + tên câu hỏi đã giải / mở hồ sơ / vào-ra phòng.
   // Nhớ tên mọi thành viên từng thấy: người đã rời phòng vẫn hiện đúng tên.
@@ -451,7 +463,7 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
               setMenu(null);
               setActiveId(cp.id);
             }}
-            aria-label={`Mở câu hỏi: ${cp.boardConfig?.pin_title || cp.title || cp.question}`}
+            aria-label={`Mở ${questionLabel(questionNumbers, cp.id)}: ${cp.title || cp.question}`}
             className="group absolute z-10 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
             style={{ left: `${x}%`, top: `${y}%` }}
           >
@@ -528,6 +540,7 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
           key={active.id}
           caseId={caseId}
           checkpoint={active}
+          number={questionNumbers.get(active.id)}
           onClose={() => setActiveId(null)}
           onSolved={(result) => handleSolved(active, result)}
         />

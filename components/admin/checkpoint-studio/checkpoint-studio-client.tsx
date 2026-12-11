@@ -30,6 +30,7 @@ import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { CheckpointFlowView } from "./checkpoint-flow-view";
 import { FloatingBoardPanel } from "./floating-board-panel";
+import { QuestionListView } from "./question-list-view";
 import { useBoardEditor } from "./board/use-board-editor";
 import { CheckpointStudioInspector } from "./studio-inspector";
 import { CheckpointStudioHeader } from "./studio-header";
@@ -85,6 +86,7 @@ export function CheckpointStudioClient({
 
   const [isFloatingBoardOpen, setIsFloatingBoardOpen] = useState(true);
   const { sidebarWidth, isResizing, startResizing } = useResizableSidebar();
+  const [flowMode, setFlowMode] = useState<"list" | "graph">("list");
 
   const router = useRouter();
   const [rows, setRows] = useState<DbCaseCheckpoint[]>(initialRows);
@@ -1296,6 +1298,42 @@ export function CheckpointStudioClient({
       <div className="flex flex-1 min-h-0 w-full flex-col md:flex-row overflow-hidden relative">
         {/* VÙNG CHÍNH: Sơ đồ luồng Flow toàn màn hình */}
         <div className="flex-1 min-h-0 min-w-0 relative h-full w-full bg-[#0d0d12] overflow-hidden">
+          <div
+            role="tablist"
+            aria-label="Cách xem câu hỏi"
+            className="absolute right-3 top-3 z-20 flex rounded-md border border-white/10 bg-[#101016] p-0.5 text-xs"
+          >
+            {(
+              [
+                ["list", "Danh sách"],
+                ["graph", "Sơ đồ"],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                role="tab"
+                aria-selected={flowMode === mode}
+                onClick={() => setFlowMode(mode)}
+                className={cn(
+                  "min-h-8 rounded px-3",
+                  flowMode === mode
+                    ? "bg-amber-400/15 text-amber-300"
+                    : "text-zinc-400 hover:text-zinc-200",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {flowMode === "list" ? (
+            <QuestionListView
+              rows={rows}
+              selectedId={selectedId || draft?.id || draft?.checkpointId || null}
+              onSelectCheckpoint={handleSelectFromFlow}
+              onCreateCheckpoint={createRow}
+            />
+          ) : (
           <CheckpointFlowView
             rows={rows}
             selectedId={selectedId || draft?.id || draft?.checkpointId || null}
@@ -1306,6 +1344,7 @@ export function CheckpointStudioClient({
             onNodePositionChange={handleFlowNodePositionChange}
             className="w-full h-full"
           />
+          )}
 
           {/* Cửa sổ nổi Bảng điều tra (Kéo di chuyển, Phóng to/Thu nhỏ & Resize tự do) */}
           <FloatingBoardPanel

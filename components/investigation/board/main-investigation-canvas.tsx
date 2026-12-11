@@ -32,6 +32,7 @@ import { CanvasModals } from "./canvas/canvas-modals";
 import { CanvasPhotoZoom } from "./canvas/canvas-photo-zoom";
 import { caseStorageKey } from "@/lib/cases/case-id";
 import { preloadImages } from "@/lib/utils/image-preloader";
+import { QuestionListPanel } from "./question-list-panel";
 
 interface MainInvestigationCanvasProps {
   caseId: string;
@@ -1008,6 +1009,8 @@ export function MainInvestigationCanvas({
         lightConeConfig={lightConeConfig}
         isBoardReady={isBoardReady}
       />
+
+      <QuestionListPanel caseId={caseId} state={state} />
 
       {/* 3. Modals & Narrative Layers */}
       <CanvasModals

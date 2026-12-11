@@ -21,11 +21,14 @@ import {
 export function QuestionSheet({
   caseId,
   checkpoint,
+  number,
   onClose,
   onSolved,
 }: {
   caseId: string;
   checkpoint: Checkpoint;
+  /** Số câu ("2.1") từ `getQuestionNumbers`; tiêu đề thành "Câu hỏi 2.1". */
+  number?: string;
   onClose: () => void;
   onSolved: (result: VerifyCheckpointResult) => void;
 }) {
@@ -104,7 +107,11 @@ export function QuestionSheet({
             id="question-sheet-title"
             className="text-center text-xl font-bold leading-6"
           >
-            {isConclusion ? "Bản kết luận điều tra" : "Câu hỏi điều tra"}
+            {isConclusion
+              ? "Bản kết luận điều tra"
+              : number
+                ? `Câu hỏi ${number}`
+                : "Câu hỏi điều tra"}
           </h2>
 
           {!isConclusion && (

@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import {
   getNewlyOpenedCheckpoints,
   getOpenCheckpointIds,
+  getQuestionNumbers,
+  questionLabel,
   migrateLegacyProgress,
   solvedSubjectKeys,
   isAnswerFlowKind,
@@ -126,4 +128,43 @@ test("solvedSubjectKeys derives legacy lists from solved ids", () => {
   assert.deepEqual(solvedSubjectKeys(CASE_000, solved, isAnswerFlowKind), [
     "tung",
   ]);
+});
+
+test("getQuestionNumbers: chuỗi thẳng đánh 1, 2, 3; hậu án không có số", () => {
+  const n = getQuestionNumbers([
+    { id: "a", dependsOn: [] },
+    { id: "b", dependsOn: ["a"] },
+    { id: "c", dependsOn: ["b"] },
+    { id: "end", kind: "epilogue", dependsOn: ["c"] },
+  ]);
+  assert.deepEqual(Object.fromEntries(n), { a: "1", b: "2", c: "3" });
+  assert.equal(questionLabel(n, "b"), "Câu hỏi 2");
+  assert.equal(questionLabel(n, "end"), "Câu hỏi");
+});
+
+test("getQuestionNumbers: câu song song đánh N.1, N.2; câu gộp lấy bậc lớn nhất", () => {
+  const n = getQuestionNumbers([
+    { id: "a", dependsOn: [] },
+    { id: "b1", dependsOn: ["a"] },
+    { id: "b2", dependsOn: ["a"] },
+    { id: "c", dependsOn: ["b1", "b2"] },
+    { id: "d", dependsOn: ["a", "c"] },
+  ]);
+  assert.deepEqual(Object.fromEntries(n), {
+    a: "1",
+    b1: "2.1",
+    b2: "2.2",
+    c: "3",
+    d: "4",
+  });
+});
+
+test("getQuestionNumbers: nhiều câu mở đầu thành 1.1, 1.2; vòng lặp không có số", () => {
+  const n = getQuestionNumbers([
+    { id: "x", dependsOn: [] },
+    { id: "y", dependsOn: ["missing"] },
+    { id: "p", dependsOn: ["q"] },
+    { id: "q", dependsOn: ["p"] },
+  ]);
+  assert.deepEqual(Object.fromEntries(n), { x: "1.1", y: "1.2" });
 });

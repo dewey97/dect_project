@@ -117,21 +117,22 @@ Chặn chọn bừa: khi người chơi chọn vật chứng, mọi mã đã ch�
 
 ### 4.4. Linter và Chơi thử
 
-- **Linter** (`lib/checkpoints/case-linter.ts`, `case-lint-modal.tsx`): báo thiếu nhân vật nạn nhân; nghi phạm chưa có checkpoint thẩm tra; `depends_on` trỏ tới checkpoint không tồn tại (khi chơi tiền đề này bị bỏ qua nên câu mở sớm); chu trình phụ thuộc vòng; checkpoint không đi tới được từ checkpoint khởi đầu nào; cáo trạng hoặc hậu án không có tiền đề (mở ngay từ đầu, cảnh báo `opens_at_start`); trắc nghiệm dưới 2 phương án; câu hỏi phụ thiếu đáp án; tra cứu SĐT chưa có ô nhập hoặc có ô chưa có đáp án; thẩm tra chưa có mã chứng cứ động cơ/mâu thuẫn; cáo trạng thiếu bị can hoặc chứng cứ bắt buộc; mã chứng cứ (gồm cả mã tùy chọn) không có trong vụ. Nút "Kiểm tra lại". Lỗi đỏ (`error`) chặn chuyển case sang `PUBLISHED` (`updateCase` trong `lib/actions/case-actions.ts`); case đã `PUBLISHED` vẫn lưu được metadata. Server chấm (`server-grader.ts`) cũng chặn: tra SĐT hoặc cáo trạng thiếu đáp án thì trả sai, không cho qua.
+- **Linter** (`lib/checkpoints/case-linter.ts`, `case-lint-modal.tsx`): báo thiếu nhân vật nạn nhân; `depends_on` trỏ tới checkpoint không tồn tại (khi chơi tiền đề này bị bỏ qua nên câu mở sớm); chu trình phụ thuộc vòng; checkpoint không đi tới được từ checkpoint khởi đầu nào; cáo trạng hoặc hậu án không có tiền đề (mở ngay từ đầu, cảnh báo `opens_at_start`); trắc nghiệm dưới 2 phương án; câu hỏi phụ thiếu đáp án; tra cứu SĐT chưa có ô nhập hoặc có ô chưa có đáp án; thẩm tra chưa có mã chứng cứ động cơ/mâu thuẫn; cáo trạng thiếu bị can hoặc chứng cứ bắt buộc; mã chứng cứ (gồm cả mã tùy chọn) không có trong vụ. Nút "Kiểm tra lại". Lỗi đỏ (`error`) chặn chuyển case sang `PUBLISHED` (`updateCase` trong `lib/actions/case-actions.ts`); case đã `PUBLISHED` vẫn lưu được metadata. Server chấm (`server-grader.ts`) cũng chặn: tra SĐT hoặc cáo trạng thiếu đáp án thì trả sai, không cho qua.
 - **Chơi thử** (`lib/checkpoints/case-playtest.ts`): mở gameplay của vụ, có thể bắt đầu từ checkpoint đang chọn. Mọi tiền đề của checkpoint đó được ghi là đã giải (`solved_checkpoints`), nên checkpoint mục tiêu mở sẵn.
 
 ### 4.6. Flow câu hỏi khi chơi
 
-Bảng người chơi hiện **câu hỏi**, không hiện theo từng nghi phạm. Mỗi checkpoint là một câu hỏi; người biên tập chọn cách hỏi bằng `kind` (bảng 4.3).
+Người chơi mở câu hỏi qua **dot** (UI 2.1/2.2) hoặc nút **"Câu hỏi (n)"** (UI cũ). Bảng điều tra chỉ hiển thị ảnh, tài liệu, nghi phạm; không còn ghim câu hỏi. Mỗi checkpoint là một câu hỏi; người biên tập chọn cách hỏi bằng "Loại câu hỏi" (`kind`, bảng 4.3).
 
-- Câu **mở** khi mọi checkpoint trong `depends_on` đã giải (cổng AND). Câu không có tiền đề mở ngay từ đầu.
-- Giải một câu có thể mở nhiều câu con cùng lúc: mọi câu nhận nó làm tiền đề. Người chơi thấy thông báo "Mở thêm N câu hỏi mới".
-- Giải xong thì mở bộ hồ sơ trong "Mở bộ hồ sơ khi xong" (`unlocksDossier`). Đặt ô này ở câu làm lộ tài liệu, **trước** câu cần dùng tài liệu đó.
-- Thẩm tra từng người là một mẫu dữ liệu: mỗi nghi phạm có một câu `suspect_interrogation` (`subject_key` = mã nhân vật), ghim hiện ảnh nhân vật. Câu phụ của nghi phạm nhận câu thẩm tra làm tiền đề.
-- Câu ẩn bằng `board_config.hidden = true` không lên bảng dù đã mở. Hậu án (`epilogue`) không lên bảng.
+- Câu **mở** khi mọi câu trong "Mở sau câu" (`depends_on`) đã giải (cổng AND). Không chọn câu nào thì mở ngay từ đầu.
+- **Số câu tự đánh** (`getQuestionNumbers`): bậc = 1 + bậc lớn nhất của tiền đề. Bậc có một câu hiện "Câu hỏi N"; nhiều câu cùng bậc hiện "N.1, N.2" (mở song song, phải giải hết mới sang bậc sau). Số không lưu trong DB, nối lại tiền đề thì số đổi theo. Studio hiện số trong tab **Danh sách** (mặc định) và trên **Sơ đồ**.
+- Muốn đi một đường thẳng: chỉ một câu không có tiền đề, mỗi câu sau chọn câu liền trước. Linter cảnh báo `multiple_starts` khi có nhiều câu mở đầu.
+- Giải xong thì mở bộ hồ sơ trong "Mở khóa hồ sơ" (`unlocksDossier`). Đặt ở câu làm lộ tài liệu, **trước** câu cần dùng tài liệu đó.
+- Thẩm tra từng nghi phạm (`suspect_interrogation`) đã bỏ khỏi flow; Studio chỉ còn hiện loại này cho câu cũ chưa đổi.
+- Câu ẩn (nút mắt, `board_config.hidden = true`) không hiện dù đã mở. Hậu án (`epilogue`) không đánh số, không hiện.
 - Không có cổng OR và không rẽ nhánh theo đáp án.
 
-Mã nguồn: `lib/progress/question-flow.ts` (luật mở, chuyển tiến độ cũ), `components/investigation/board/canvas/use-investigation-state.ts` (tiến độ), `pin-builder.ts` (lọc ghim theo câu đang mở).
+Mã nguồn: `lib/progress/question-flow.ts` (luật mở, đánh số), `components/admin/checkpoint-studio/question-list-view.tsx`, `sections/depends-on-picker.tsx` (Studio), `components/investigation/board/question-list-panel.tsx` (UI cũ), `components/investigation/physical/physical-play-screen.tsx` (dot).
 
 ### 4.5. Node bảng tự tạo (`board-node-form.tsx`)
 

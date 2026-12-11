@@ -2,6 +2,15 @@
 
 All notable changes to the Detective Case System (dect_project) will be documented in this file.
 
+## [2026-12-10]
+
+### Flow câu hỏi đánh số, bảng điều tra chỉ còn hiển thị
+
+- Câu hỏi tự đánh số "Câu hỏi 1, 2, 2.1, 2.2" theo `depends_on` (`getQuestionNumbers`); số hiện trên popup, dot và Studio.
+- Checkpoint Studio: tab Danh sách câu hỏi (mặc định) bên cạnh Sơ đồ; ô "Mở sau câu" chọn nhiều câu (cổng AND) cho mọi loại câu; bỏ form ghim trên bảng; ẩn loại thẩm tra cho câu mới; bỏ luật linter "nghi phạm thiếu thẩm tra".
+- Bảng điều tra (UI cũ) không còn ghim câu hỏi (SĐT, thẩm tra, nghi vấn, kết luận); câu hỏi mở qua nút "Câu hỏi (n)" dùng chung popup với UI 2.x.
+- Migration `57_case_000_seven_questions.sql`: sao lưu rồi dựng khung 7 câu cho Case #000, thay migration 55 (lỗi thời).
+
 ## [2026-12-06]
 
 ### Ba kiểu câu hỏi mới: danh sách tên, AI chấm nhiều ô, tên + mã chứng cứ

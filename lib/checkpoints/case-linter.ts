@@ -12,7 +12,6 @@ export interface CaseLintIssue {
     | "opens_at_start"
     | "multiple_starts"
     | "missing_victim"
-    | "suspect_without_interrogation"
     | "unknown_evidence_code";
   message: string;
 }
@@ -53,24 +52,6 @@ export function lintCase(params: {
       });
     }
 
-    // 2. Kiểm tra nghi phạm có checkpoint thẩm tra tương ứng
-    const suspects = characters.filter((c) => c.role === "suspect");
-    for (const suspect of suspects) {
-      const sKey = (suspect.key || "").toLowerCase().trim();
-      const hasInterrogation = checkpoints.some(
-        (cp) =>
-          cp.kind === "suspect_interrogation" &&
-          (cp.subject_key || "").toLowerCase().trim() === sKey,
-      );
-      if (!hasInterrogation) {
-        issues.push({
-          level: "info",
-          characterKey: suspect.key,
-          rule: "suspect_without_interrogation",
-          message: `Nghi phạm "${suspect.name}" (${suspect.key}) chưa có checkpoint thẩm tra (kind: suspect_interrogation).`,
-        });
-      }
-    }
   }
 
   // 3. Kiểm tra đồ thị phụ thuộc (Missing dependencies & Cycle detection)
@@ -117,7 +98,7 @@ export function lintCase(params: {
         level: "warning",
         checkpointId: root.checkpoint_id,
         rule: "multiple_starts",
-        message: `"${root.title || root.checkpoint_id}" chưa có Phụ thuộc nên mở cùng lúc từ đầu (${visibleRoots.length} câu mở đầu). Nối Phụ thuộc nếu muốn hiển thị lần lượt.`,
+        message: `"${root.title || root.checkpoint_id}" chưa chọn "Mở sau câu" nên mở cùng lúc từ đầu (${visibleRoots.length} câu mở đầu, hiện thành 1.1, 1.2...). Chọn câu tiền đề nếu muốn mở lần lượt.`,
       });
     }
   }

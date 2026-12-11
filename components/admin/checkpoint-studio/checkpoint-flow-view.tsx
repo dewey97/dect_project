@@ -25,6 +25,7 @@ import {
   getCheckpointIssues,
   layoutCheckpointGraph,
 } from "@/lib/checkpoints/graph";
+import { getQuestionNumbers } from "@/lib/progress/question-flow";
 import { cn } from "@/lib/utils";
 
 // ── 1. Node Data & Component ──
@@ -33,6 +34,7 @@ interface CheckpointNodeData extends Record<string, unknown> {
   row: DbCaseCheckpoint;
   isSelected: boolean;
   issueLabels: string[];
+  number?: string;
   onSelect?: () => void;
 }
 
@@ -81,6 +83,78 @@ function getOptimalHandles(
   }
 }
 
+/** Nhãn ngắn của kiểu câu hỏi (dùng chung sơ đồ và danh sách câu hỏi). */
+export function checkpointKindLabel(kind?: string | null): string {
+  const k = kind || "picker";
+  switch (k) {
+    case "code":
+    case "time":
+      return "So khớp";
+    case "choice":
+      return "Trắc nghiệm";
+    case "text":
+      return "Tự do";
+    case "name_list":
+      return "Danh sách tên";
+    case "ai_text":
+      return "AI chấm";
+    case "name_evidence":
+      return "Tên + Chứng cứ";
+    case "phone_lookup":
+      return "Tra cứu";
+    case "suspect_interrogation":
+    case "suspect":
+    case "evidence_picker":
+      return "Chọn tài liệu";
+    case "followup":
+      return "So khớp";
+    case "indictment":
+      return "Kết luận";
+    case "epilogue":
+      return "Hậu án";
+    default:
+      return "Chọn tài liệu";
+  }
+}
+
+/** Màu badge của kiểu câu hỏi. */
+export function checkpointKindColor(kind?: string | null): string {
+  const k = kind || "picker";
+  switch (k) {
+    case "code":
+    case "time":
+      return "bg-teal-500/10 text-teal-300 border-teal-500/30";
+    case "phone_lookup":
+      return "bg-cyan-500/10 text-cyan-300 border-cyan-500/30";
+    case "name_list":
+      return "bg-indigo-500/10 text-indigo-300 border-indigo-500/30";
+    case "ai_text":
+      return "bg-violet-500/10 text-violet-300 border-violet-500/30";
+    case "name_evidence":
+      return "bg-sky-500/10 text-sky-300 border-sky-500/30";
+    case "suspect_interrogation":
+    case "suspect":
+      return "bg-blue-500/10 text-blue-300 border-blue-500/30";
+    case "followup":
+      return "bg-amber-500/10 text-amber-300 border-amber-500/30";
+    case "indictment":
+      return "bg-rose-500/10 text-rose-300 border-rose-500/30";
+    case "epilogue":
+      return "bg-emerald-500/10 text-emerald-300 border-emerald-500/30";
+    default:
+      return "bg-purple-500/10 text-purple-300 border-purple-500/30";
+  }
+}
+
+/** Dòng `case_checkpoints` sang dạng engine flow câu hỏi dùng. */
+export function toFlowCheckpoint(row: DbCaseCheckpoint) {
+  return {
+    id: row.checkpoint_id,
+    kind: row.kind || row.type,
+    dependsOn: row.depends_on || [],
+  };
+}
+
 type CheckpointFlowNode = Node<CheckpointNodeData, "checkpoint">;
 
 function CheckpointFlowNodeCard({
@@ -95,66 +169,9 @@ function CheckpointFlowNodeCard({
     row.type === "epilogue" ||
     row.checkpoint_id.includes("epilogue");
 
-  const kindLabel = useMemo(() => {
-    const k = row.kind || row.type || "picker";
-    switch (k) {
-      case "code":
-      case "time":
-        return "So khớp";
-      case "choice":
-        return "Trắc nghiệm";
-      case "text":
-        return "Tự do";
-      case "name_list":
-        return "Danh sách tên";
-      case "ai_text":
-        return "AI chấm";
-      case "name_evidence":
-        return "Tên + Chứng cứ";
-      case "phone_lookup":
-        return "Tra cứu";
-      case "suspect_interrogation":
-      case "suspect":
-      case "evidence_picker":
-        return "Chọn tài liệu";
-      case "followup":
-        return "So khớp";
-      case "indictment":
-        return "Kết luận";
-      case "epilogue":
-        return "Hậu án";
-      default:
-        return "Chọn tài liệu";
-    }
-  }, [row.kind, row.type]);
-
-  const kindColor = useMemo(() => {
-    const k = row.kind || row.type || "picker";
-    switch (k) {
-      case "code":
-      case "time":
-        return "bg-teal-500/10 text-teal-300 border-teal-500/30";
-      case "phone_lookup":
-        return "bg-cyan-500/10 text-cyan-300 border-cyan-500/30";
-      case "name_list":
-        return "bg-indigo-500/10 text-indigo-300 border-indigo-500/30";
-      case "ai_text":
-        return "bg-violet-500/10 text-violet-300 border-violet-500/30";
-      case "name_evidence":
-        return "bg-sky-500/10 text-sky-300 border-sky-500/30";
-      case "suspect_interrogation":
-      case "suspect":
-        return "bg-blue-500/10 text-blue-300 border-blue-500/30";
-      case "followup":
-        return "bg-amber-500/10 text-amber-300 border-amber-500/30";
-      case "indictment":
-        return "bg-rose-500/10 text-rose-300 border-rose-500/30";
-      case "epilogue":
-        return "bg-emerald-500/10 text-emerald-300 border-emerald-500/30";
-      default:
-        return "bg-purple-500/10 text-purple-300 border-purple-500/30";
-    }
-  }, [row.kind, row.type]);
+  const kindLabel = checkpointKindLabel(row.kind || row.type);
+  const kindColor = checkpointKindColor(row.kind || row.type);
+  const number = data.number;
 
   const hintCount = Array.isArray(row.hints) ? row.hints.length : 0;
   const unlockedDossier =
@@ -249,12 +266,12 @@ function CheckpointFlowNodeCard({
           >
             {kindLabel}
           </span>
-          {isRootVisible && (
+          {number && (
             <span
-              title="Không có phụ thuộc — hiện ngay khi bắt đầu game"
+              title={isRootVisible ? "Không có tiền đề: mở ngay khi bắt đầu game" : undefined}
               className="rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0.5 font-mono text-[9px] font-semibold text-amber-300 shrink-0"
             >
-              Mở đầu
+              Câu {number}
             </span>
           )}
           {unlockedDossier && (
@@ -332,7 +349,10 @@ export function CheckpointFlowView({
     return map;
   }, [rows]);
 
-  // Sắp xếp bố cục DAG phân tầng
+  const numbers = useMemo(
+    () => getQuestionNumbers(rows.map(toFlowCheckpoint)),
+    [rows],
+  );
 
   // Đồng bộ nodes từ rows (giữ vị trí đã kéo trên canvas)
   useEffect(() => {
@@ -359,12 +379,13 @@ export function CheckpointFlowView({
             row,
             isSelected: isCurrentSelected,
             issueLabels: issueMap.get(row.checkpoint_id) || [],
+            number: numbers.get(row.checkpoint_id),
             onSelect: () => onSelectCheckpoint(row),
           },
         };
       });
     });
-  }, [rows, selectedId, issueMap, setNodes, onSelectCheckpoint]);
+  }, [rows, selectedId, issueMap, numbers, setNodes, onSelectCheckpoint]);
 
   // Xử lý khi nhả chuột sau khi kéo di chuyển node
   const handleNodeDragStop: OnNodeDrag<CheckpointFlowNode> = useCallback(

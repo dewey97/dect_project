@@ -31,7 +31,6 @@ const RULE_TITLES: Record<string, string> = {
   unreachable_node: "Node không thể tiếp cận",
   missing_answer: "Thiếu cấu hình đáp án",
   missing_victim: "Chưa thiết lập nạn nhân",
-  suspect_without_interrogation: "Nghi phạm thiếu thẩm tra",
   unknown_evidence_code: "Mã chứng cứ không tồn tại",
 };
 

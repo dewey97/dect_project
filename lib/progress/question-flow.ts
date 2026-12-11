@@ -166,6 +166,70 @@ export function solvedSubjectKeys(
   return Array.from(keys);
 }
 
+/**
+ * Số thứ tự hiển thị của từng câu hỏi ("1", "2", "2.1", "2.2"...).
+ *
+ * Bậc của một câu = 1 + bậc lớn nhất trong các tiền đề (câu không tiền đề là bậc 1).
+ * Bậc chỉ có một câu hiện "N"; nhiều câu cùng bậc (mở song song, phải giải hết
+ * mới sang bậc sau) hiện "N.1", "N.2" theo thứ tự trong danh sách.
+ * Hậu án không đánh số. Câu nằm trong vòng lặp tiền đề không có số (linter báo lỗi).
+ * Số không lưu trong DB: nối lại tiền đề trong Studio thì số tự đổi.
+ */
+export function getQuestionNumbers(
+  checkpoints: FlowCheckpoint[],
+): Map<string, string> {
+  const questions = checkpoints.filter(
+    (cp) => !NON_QUESTION_KINDS.has(norm(cp.kind)),
+  );
+  const byId = new Map(questions.map((cp) => [cp.id, cp]));
+  const levels = new Map<string, number | null>();
+  const visiting = new Set<string>();
+
+  const levelOf = (id: string): number | null => {
+    if (levels.has(id)) return levels.get(id)!;
+    if (visiting.has(id)) return null;
+    visiting.add(id);
+    let level = 1;
+    for (const dep of byId.get(id)?.dependsOn || []) {
+      if (!byId.has(dep)) continue;
+      const depLevel = levelOf(dep);
+      if (depLevel === null) {
+        level = 0;
+        break;
+      }
+      level = Math.max(level, depLevel + 1);
+    }
+    visiting.delete(id);
+    const result = level === 0 ? null : level;
+    levels.set(id, result);
+    return result;
+  };
+
+  const groups = new Map<number, string[]>();
+  for (const cp of questions) {
+    const level = levelOf(cp.id);
+    if (level === null) continue;
+    groups.set(level, [...(groups.get(level) || []), cp.id]);
+  }
+
+  const numbers = new Map<string, string>();
+  for (const [level, ids] of groups) {
+    ids.forEach((id, i) =>
+      numbers.set(id, ids.length === 1 ? `${level}` : `${level}.${i + 1}`),
+    );
+  }
+  return numbers;
+}
+
+/** Nhãn "Câu hỏi 2.1" cho một câu; câu không có số trả về "Câu hỏi". */
+export function questionLabel(
+  numbers: ReadonlyMap<string, string>,
+  id: string,
+): string {
+  const n = numbers.get(id);
+  return n ? `Câu hỏi ${n}` : "Câu hỏi";
+}
+
 export function isAnswerFlowKind(kind?: string | null): boolean {
   return ANSWER_KINDS.has(norm(kind));
 }

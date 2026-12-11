@@ -10,6 +10,7 @@ import type {
 import { AutoGrowTextarea } from "@/components/ui/auto-grow-textarea";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { DependsOnPicker } from "./depends-on-picker";
 
 interface CheckpointEpilogueFormProps {
   draft: CheckpointStudioDraft;
@@ -150,30 +151,13 @@ export function CheckpointEpilogueForm({
         />
       </div>
 
-      {/* Phụ thuộc depends_on cho Hậu án */}
       {checkpoints && checkpoints.length > 0 && (
-        <div className="flex items-center gap-2 pt-2 border-t border-white/10">
-          <label className="shrink-0 text-xs font-semibold text-zinc-300">
-            Phụ thuộc
-          </label>
-          <select
-            value={(draft.dependsOn && draft.dependsOn[0]) || ""}
-            onChange={(e) => {
-              const val = e.target.value;
-              onChange({ dependsOn: val ? [val] : [] });
-            }}
-            className="h-8 flex-1 px-2 rounded-md bg-black/40 border border-white/10 text-xs text-zinc-200 outline-none focus:border-amber-400 cursor-pointer"
-          >
-            <option value="">-- Không phụ thuộc (Mở sẵn) --</option>
-            {checkpoints
-              .filter((c) => c.checkpoint_id !== draft.checkpointId)
-              .map((c) => (
-                <option key={c.checkpoint_id} value={c.checkpoint_id}>
-                  {c.title || "Checkpoint không tên"}
-                </option>
-              ))}
-          </select>
-        </div>
+        <DependsOnPicker
+          draft={draft}
+          checkpoints={checkpoints}
+          onChange={onChange}
+          className="border-t border-white/10 pt-2"
+        />
       )}
     </div>
   );
