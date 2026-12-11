@@ -23,7 +23,8 @@ export function AdminShell({
   const isFullBleedStudio =
     pathname.startsWith("/studio/map") ||
     pathname.startsWith("/studio/dossier") ||
-    pathname.startsWith("/studio/checkpoints");
+    pathname.startsWith("/studio/checkpoints") ||
+    pathname.startsWith("/studio/phone");
 
   return (
     <div className="flex h-screen w-screen bg-[#0a0a0d] text-zinc-100 selection:bg-primary/30 font-sans overflow-hidden">
