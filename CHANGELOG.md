@@ -4,6 +4,11 @@ All notable changes to the Detective Case System (dect_project) will be document
 
 ## [2026-12-11]
 
+### Sửa lỗi lưu báo "[object Object]"
+
+- Lỗi Supabase là object thường, không phải `Error`, nên `String(error)` hiện "[object Object]". Thêm `errorMessage()` (`lib/utils/error-message.ts`) đọc `message`/`details`/`hint`/`code`; dùng cho mọi server action và route `app/api`.
+- Dossier Studio: lưu vật chứng mới cùng vật chứng cũ bị gửi `id = null` (supabase-js `defaultToNull`); đổi mã vật chứng đã có bị trùng khóa chính. `upsertMultipleCaseEvidence` giờ cập nhật vật chứng cũ theo `id` và chèn vật chứng mới riêng.
+
 ### Phone Studio: biên tập tin nhắn gọn, xem trước trực tiếp
 
 - Tin nhắn: bỏ cột #, mã thread, ô tên người gửi và cột Đính kèm; vai trò chỉ còn Gửi/Nhận; chọn loại Chữ/Ảnh/Âm thanh bằng icon, ảnh/âm thanh tải lên hoặc dán URL.

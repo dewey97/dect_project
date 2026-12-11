@@ -11,6 +11,7 @@ import type {
 } from "@/lib/types/database";
 import { cleanList } from "@/lib/utils/text";
 
+import { errorMessage } from "@/lib/utils/error-message";
 const STUDIO_PATH = "/studio/characters";
 const KEY_PATTERN = /^[a-z0-9_]{1,40}$/;
 const ROLES: CaseCharacterRole[] = ["victim", "suspect", "witness", "related"];
@@ -51,7 +52,7 @@ export async function getCharactersByCase(
     return {
       success: false,
       data: [],
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }
@@ -80,7 +81,9 @@ export async function saveCharacter(
       case_slug: normalizeCaseId(draft.caseId),
       key,
       name,
-      aliases: cleanList([name, key, ...(draft.aliases || [])], (v) => v.toLowerCase()),
+      aliases: cleanList([name, key, ...(draft.aliases || [])], (v) =>
+        v.toLowerCase(),
+      ),
       role: draft.role,
       description: (draft.description || "").trim() || null,
       avatar_code: (draft.avatarCode || "").trim() || `avatar_${key}`,
@@ -148,7 +151,7 @@ export async function deleteCharacter(
     console.error("Error deleting character:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }

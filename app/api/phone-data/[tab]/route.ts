@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { normalizeCaseId } from "@/lib/cases/case-id";
 
+import { errorMessage } from "@/lib/utils/error-message";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
@@ -203,7 +204,7 @@ export async function GET(
       source: "supabase",
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = errorMessage(err);
     return NextResponse.json({
       success: false,
       caseId: caseSlug,

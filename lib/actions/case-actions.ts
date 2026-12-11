@@ -14,6 +14,7 @@ import { requireAdminAuth } from "@/lib/auth/admin";
 import { duplicatePhoneData } from "./phone-actions";
 import { duplicateEvidenceData } from "./evidence-actions";
 
+import { errorMessage } from "@/lib/utils/error-message";
 /** Lấy thống kê tổng quan cho Dashboard */
 export async function getDashboardStats() {
   try {
@@ -49,7 +50,7 @@ export async function getDashboardStats() {
     console.error("Error fetching dashboard stats:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }
@@ -70,7 +71,7 @@ export async function getCases() {
     console.error("Error fetching cases:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
       data: [],
     };
   }
@@ -93,14 +94,17 @@ export async function getPublicCases() {
     console.error("Error fetching public cases:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
       data: [] as DbCase[],
     };
   }
 }
 
 /** Tạo Vụ án mới (Hợp nhất: Tự sinh slug hoặc nhận custom slug, seed cp-start & cp-epilogue) */
-export async function createNewCase(title: string = "Mật vụ mới (Bản nháp)", customCaseId?: string) {
+export async function createNewCase(
+  title: string = "Mật vụ mới (Bản nháp)",
+  customCaseId?: string,
+) {
   try {
     await requireAdminAuth();
     const supabase = await createClient();
@@ -215,7 +219,7 @@ export async function getCaseBySlug(slugOrId: string) {
     console.error("Error fetching case details:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
       data: null,
     };
   }
@@ -224,7 +228,20 @@ export async function getCaseBySlug(slugOrId: string) {
 /** Cập nhật metadata Vụ án */
 export async function updateCase(
   caseId: string,
-  updates: Partial<Pick<DbCase, "title" | "synopsis" | "full_story" | "difficulty" | "status" | "cover_image_url" | "panorama_url" | "scene_360_url" | "reinvestigation_bg_url">>
+  updates: Partial<
+    Pick<
+      DbCase,
+      | "title"
+      | "synopsis"
+      | "full_story"
+      | "difficulty"
+      | "status"
+      | "cover_image_url"
+      | "panorama_url"
+      | "scene_360_url"
+      | "reinvestigation_bg_url"
+    >
+  >,
 ) {
   try {
     await requireAdminAuth();
@@ -250,7 +267,7 @@ export async function updateCase(
     console.error("Error updating case:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }
@@ -355,7 +372,9 @@ export async function duplicateCase(caseId: string) {
         ({ id, created_at, updated_at, ...rest }) => {
           let remappedCpId = rest.checkpoint_id;
           if (rest.checkpoint_id && checkpoints) {
-            const oldCp = checkpoints.find((cp) => cp.id === rest.checkpoint_id);
+            const oldCp = checkpoints.find(
+              (cp) => cp.id === rest.checkpoint_id,
+            );
             if (oldCp && checkpointIdToNewUuid.has(oldCp.checkpoint_id)) {
               remappedCpId = checkpointIdToNewUuid.get(oldCp.checkpoint_id);
             }
@@ -395,8 +414,14 @@ export async function duplicateCase(caseId: string) {
         ...conn,
         id: conn.id.replace(new RegExp(`^${sourceSlug}:`), `${targetSlug}:`),
         case_id: targetSlug,
-        from_pin_id: conn.from_pin_id.replace(new RegExp(`^${sourceSlug}:`), `${targetSlug}:`),
-        to_pin_id: conn.to_pin_id.replace(new RegExp(`^${sourceSlug}:`), `${targetSlug}:`),
+        from_pin_id: conn.from_pin_id.replace(
+          new RegExp(`^${sourceSlug}:`),
+          `${targetSlug}:`,
+        ),
+        to_pin_id: conn.to_pin_id.replace(
+          new RegExp(`^${sourceSlug}:`),
+          `${targetSlug}:`,
+        ),
       }));
       await supabase.from("boardgame_connections").insert(clonedConnections);
     }
@@ -484,9 +509,7 @@ export async function duplicateCase(caseId: string) {
     console.error("Error duplicating case:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }
-
-

@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { requireAdminAuth } from "@/lib/auth/admin";
 
+import { errorMessage } from "@/lib/utils/error-message";
 export async function getPlayers() {
   try {
     await requireAdminAuth();
@@ -23,7 +24,7 @@ export async function getPlayers() {
     console.error("Error fetching players:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
       data: [],
     };
   }

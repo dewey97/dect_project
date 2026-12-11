@@ -14,6 +14,7 @@ import type {
   BoardNodeKind,
 } from "@/lib/types/database";
 
+import { errorMessage } from "@/lib/utils/error-message";
 const STUDIO_PATH = "/studio/checkpoints";
 
 export interface BoardNodeDraft {
@@ -61,7 +62,7 @@ export async function getBoardNodes(
     console.error("Error loading board nodes:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }
@@ -107,7 +108,7 @@ export async function saveBoardNode(
     console.error("Error saving board node:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }
@@ -135,7 +136,7 @@ export async function deleteBoardNode(
     console.error("Error deleting board node:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }
@@ -168,7 +169,7 @@ export async function saveBoardNodesBatch(
     console.error("Error saving board nodes batch:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }
@@ -200,7 +201,7 @@ export async function updateCheckpointBoardConfig(
     console.error("Error updating checkpoint board config:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }
@@ -228,8 +229,8 @@ export async function saveBoardgamePinPositions(
       case_id: normalizedId,
       position_x: p.x,
       position_y: p.y,
-      mobile_x: typeof p.mobileX === 'number' ? p.mobileX : null,
-      mobile_y: typeof p.mobileY === 'number' ? p.mobileY : null,
+      mobile_x: typeof p.mobileX === "number" ? p.mobileX : null,
+      mobile_y: typeof p.mobileY === "number" ? p.mobileY : null,
       label: p.label,
       detail: p.detail,
       color: p.color || null,
@@ -300,7 +301,7 @@ export async function saveBoardgamePinPositions(
     console.error("Error saving boardgame pin positions:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }
@@ -335,8 +336,8 @@ export async function getBoardgamePinPositions(caseId: string): Promise<{
       id: p.id,
       x: p.position_x,
       y: p.position_y,
-      mobileX: typeof p.mobile_x === 'number' ? p.mobile_x : null,
-      mobileY: typeof p.mobile_y === 'number' ? p.mobile_y : null,
+      mobileX: typeof p.mobile_x === "number" ? p.mobile_x : null,
+      mobileY: typeof p.mobile_y === "number" ? p.mobile_y : null,
       label: p.label,
       detail: p.detail,
       color: p.color || undefined,
@@ -361,7 +362,7 @@ export async function getBoardgamePinPositions(caseId: string): Promise<{
     console.error("Error fetching boardgame pin positions:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
       pins: [],
       connections: [],
     };
@@ -416,7 +417,7 @@ export async function saveReinvestigationHotspots(
     console.error("Error saving reinvestigation hotspots:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }
@@ -443,7 +444,7 @@ export async function getReinvestigationHotspots(caseId: string): Promise<{
     return {
       success: false,
       hotspots: [],
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }

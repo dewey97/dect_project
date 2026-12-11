@@ -16,6 +16,7 @@ import type {
   CaseCharacterDevice,
 } from "@/lib/types/database";
 
+import { errorMessage } from "@/lib/utils/error-message";
 // ── 1. Phone Apps (App Launcher) ──
 
 export async function getPhoneApps(caseId: string) {
@@ -32,7 +33,7 @@ export async function getPhoneApps(caseId: string) {
     if (error) throw error;
     return { success: true, data: (data || []) as DbCasePhoneApp[] };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg, data: [] };
   }
 }
@@ -65,7 +66,7 @@ export async function upsertPhoneApp(
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true, data: data as DbCasePhoneApp };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -82,7 +83,7 @@ export async function deletePhoneApp(id: string) {
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -113,7 +114,7 @@ export async function reorderPhoneApps(
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -133,7 +134,7 @@ export async function getPhoneContacts(caseId: string) {
     if (error) throw error;
     return { success: true, data: (data || []) as DbPhoneContact[] };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg, data: [] };
   }
 }
@@ -162,7 +163,7 @@ export async function upsertPhoneContact(
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true, data: data as DbPhoneContact };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -179,7 +180,7 @@ export async function deletePhoneContact(id: string) {
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -199,7 +200,7 @@ export async function getPhoneCalls(caseId: string) {
     if (error) throw error;
     return { success: true, data: (data || []) as DbPhoneCall[] };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg, data: [] };
   }
 }
@@ -228,7 +229,7 @@ export async function upsertPhoneCall(
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true, data: data as DbPhoneCall };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -242,7 +243,7 @@ export async function deletePhoneCall(id: string) {
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -262,7 +263,7 @@ export async function getPhoneMessages(caseId: string) {
     if (error) throw error;
     return { success: true, data: (data || []) as DbPhoneMessage[] };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg, data: [] };
   }
 }
@@ -396,7 +397,7 @@ export async function savePhoneMessagesBatch(
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true, data: (refreshed || []) as DbPhoneMessage[] };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg, data: [] };
   }
 }
@@ -489,7 +490,7 @@ export async function upsertPhoneMessage(
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true, data: data as DbPhoneMessage };
   } catch (error: unknown) {
-    const msgErr = error instanceof Error ? error.message : String(error);
+    const msgErr = errorMessage(error);
     return { success: false, error: msgErr };
   }
 }
@@ -506,7 +507,7 @@ export async function deletePhoneMessage(id: string) {
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -527,7 +528,7 @@ export async function deletePhoneThread(caseSlug: string, threadKey: string) {
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -547,7 +548,7 @@ export async function getPhonePhotos(caseId: string) {
     if (error) throw error;
     return { success: true, data: (data || []) as DbPhonePhoto[] };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg, data: [] };
   }
 }
@@ -580,7 +581,7 @@ export async function upsertPhonePhoto(
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true, data: data as DbPhonePhoto };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -594,7 +595,7 @@ export async function deletePhonePhoto(id: string) {
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -614,7 +615,7 @@ export async function getPhoneNotes(caseId: string) {
     if (error) throw error;
     return { success: true, data: (data || []) as DbPhoneNote[] };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg, data: [] };
   }
 }
@@ -643,7 +644,7 @@ export async function upsertPhoneNote(
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true, data: data as DbPhoneNote };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -657,7 +658,7 @@ export async function deletePhoneNote(id: string) {
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -677,7 +678,7 @@ export async function getPhoneBankTransactions(caseId: string) {
     if (error) throw error;
     return { success: true, data: (data || []) as DbPhoneBankTx[] };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg, data: [] };
   }
 }
@@ -706,7 +707,7 @@ export async function upsertPhoneBankTransaction(
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true, data: data as DbPhoneBankTx };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -723,7 +724,7 @@ export async function deletePhoneBankTransaction(id: string) {
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -743,7 +744,7 @@ export async function getPhoneBrowserHistory(caseId: string) {
     if (error) throw error;
     return { success: true, data: (data || []) as DbPhoneBrowserHistory[] };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg, data: [] };
   }
 }
@@ -772,7 +773,7 @@ export async function upsertPhoneBrowserHistory(
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true, data: data as DbPhoneBrowserHistory };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -789,7 +790,7 @@ export async function deletePhoneBrowserHistory(id: string) {
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -838,7 +839,7 @@ export async function updateDeviceProfile(
     revalidatePath("/(admin)/studio/phone", "page");
     return { success: true, data: mergedDevice };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -977,7 +978,7 @@ export async function duplicatePhoneData(
 
     return { success: true };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -1028,7 +1029,7 @@ export async function uploadPhoneAsset(formData: FormData) {
       },
     };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }

@@ -10,6 +10,7 @@ import {
   normalizeBoxCode,
 } from "@/lib/payments/box-code";
 
+import { errorMessage } from "@/lib/utils/error-message";
 // Studio "Cửa hàng": offers, orders, manual licenses and box codes.
 // Every action checks admin first, then writes with the service role
 // (these tables have no client write policies).
@@ -19,7 +20,7 @@ type Result<T = undefined> =
   | { success: false; error: string };
 
 function fail(err: unknown): { success: false; error: string } {
-  const message = err instanceof Error ? err.message : String(err);
+  const message = errorMessage(err);
   console.error("[STORE ACTIONS]", message);
   return { success: false, error: message };
 }

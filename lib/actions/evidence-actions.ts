@@ -9,6 +9,7 @@ import type {
   DbCaseWithEvidenceConfig,
 } from "@/lib/types/database";
 
+import { errorMessage } from "@/lib/utils/error-message";
 // ── 1. Đọc danh sách chứng cứ vụ án ──
 
 export async function getCaseEvidence(caseId: string) {
@@ -26,7 +27,7 @@ export async function getCaseEvidence(caseId: string) {
     if (error) throw error;
     return { success: true, data: (data || []) as DbCaseEvidence[] };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg, data: [] as DbCaseEvidence[] };
   }
 }
@@ -44,32 +45,52 @@ export async function upsertMultipleCaseEvidence(
     const slug = normalizeCaseId(caseId);
     const supabase = await createClient();
 
-    const payload = evidenceList.map((item) => {
-      const cleanItem = { ...item };
-      if (!cleanItem.id || cleanItem.id.startsWith("temp-")) {
-        delete cleanItem.id;
-      }
+    const now = new Date().toISOString();
+    const rows = evidenceList.map((item, i) => {
+      const { created_at: _createdAt, ...rest } = item;
       return {
-        ...cleanItem,
+        ...rest,
         case_slug: slug,
-        code: cleanItem.code || ("ev_" + Date.now()),
-        title: cleanItem.title || "Chưa đặt tên",
-        kind: cleanItem.kind || "photo",
-        metadata: cleanItem.metadata || {},
-        updated_at: new Date().toISOString(),
+        code: rest.code || `ev_${Date.now()}_${i}`,
+        title: rest.title || "Chưa đặt tên",
+        kind: rest.kind || "photo",
+        metadata: rest.metadata || {},
+        updated_at: now,
       };
     });
 
-    const { data, error } = await supabase
-      .from("case_evidence")
-      .upsert(payload, { onConflict: "case_slug,code" })
-      .select();
+    // Saved rows are matched by id, so renaming a code updates the row instead
+    // of inserting a duplicate. New rows (temp- ids) are sent without id in a
+    // separate call: in one bulk upsert supabase-js would send id = null for them.
+    const existing = rows.filter((r) => r.id && !r.id.startsWith("temp-"));
+    const created = rows
+      .filter((r) => !r.id || r.id.startsWith("temp-"))
+      .map(({ id: _id, ...r }) => r);
 
-    if (error) throw error;
+    const results: DbCaseEvidence[] = [];
+    if (existing.length) {
+      const { data, error } = await supabase
+        .from("case_evidence")
+        .upsert(existing, { onConflict: "id" })
+        .select();
+      if (error) throw error;
+      results.push(...((data || []) as DbCaseEvidence[]));
+    }
+    if (created.length) {
+      const { data, error } = await supabase
+        .from("case_evidence")
+        .upsert(created, { onConflict: "case_slug,code" })
+        .select();
+      if (error) throw error;
+      results.push(...((data || []) as DbCaseEvidence[]));
+    }
+
     revalidatePath("/studio/dossier");
-    return { success: true, data: (data || []) as DbCaseEvidence[] };
+    // Keep the caller's order (slot_index), new rows now carry their real ids.
+    results.sort((a, b) => (a.slot_index ?? 0) - (b.slot_index ?? 0));
+    return { success: true, data: results };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg, data: [] };
   }
 }
@@ -89,7 +110,7 @@ export async function deleteCaseEvidence(id: string) {
     revalidatePath("/(admin)/studio/evidence", "page");
     return { success: true };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -112,7 +133,7 @@ export async function getCase360Config(caseId: string) {
       data: data as (DbCaseWithEvidenceConfig & { title: string }) | null,
     };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg, data: null };
   }
 }
@@ -140,7 +161,7 @@ export async function updateCase360Config(
     revalidatePath("/(admin)/studio/evidence", "page");
     return { success: true, data };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -187,7 +208,7 @@ export async function uploadEvidenceAsset(formData: FormData) {
       path: filePath,
     };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg };
   }
 }
@@ -248,7 +269,7 @@ export async function duplicateEvidenceData(
 
     return { success: true, count: clonedCount };
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : String(error);
+    const msg = errorMessage(error);
     return { success: false, error: msg, count: 0 };
   }
 }

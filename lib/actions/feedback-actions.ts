@@ -5,6 +5,7 @@ import type { DbFeedback } from "@/lib/types/database";
 import { revalidatePath } from "next/cache";
 import { requireAdminAuth } from "@/lib/auth/admin";
 
+import { errorMessage } from "@/lib/utils/error-message";
 export async function submitFeedback(payload: Partial<DbFeedback>) {
   try {
     const supabase = await createClient();
@@ -21,7 +22,7 @@ export async function submitFeedback(payload: Partial<DbFeedback>) {
     console.error("Error submitting feedback:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }
@@ -47,7 +48,7 @@ export async function getFeedbacks(statusFilter?: string) {
     console.error("Error fetching feedbacks:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
       data: [],
     };
   }
@@ -74,7 +75,7 @@ export async function updateFeedbackStatus(id: string, status: string) {
     console.error("Error updating feedback:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }

@@ -10,6 +10,7 @@ import type {
 } from "@/lib/types/dossier";
 import { requireAdminAuth } from "@/lib/auth/admin";
 
+import { errorMessage } from "@/lib/utils/error-message";
 export interface DbDossierDocument {
   id: string;
   case_id: string;
@@ -23,10 +24,7 @@ export interface DbDossierDocument {
 }
 
 /** Lấy danh sách hồ sơ theo case_id và mode (loi_khai / ly_lich) từ Supabase */
-export async function getDossierDocuments(
-  caseId: string,
-  mode?: DossierMode,
-) {
+export async function getDossierDocuments(caseId: string, mode?: DossierMode) {
   try {
     const supabase = await createClient();
     let query = supabase
@@ -63,7 +61,7 @@ export async function getDossierDocuments(
     console.error("Error fetching dossier documents:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
       data: [],
     };
   }
@@ -108,7 +106,7 @@ export async function saveDossierDocumentsBatch(
     console.error("Error batch saving dossier documents:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
       data: [],
     };
   }
@@ -146,8 +144,7 @@ export async function reorderDossierDocuments(
     console.error("Error reordering dossier documents:", error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMessage(error),
     };
   }
 }
-
