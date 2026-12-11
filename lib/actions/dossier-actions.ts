@@ -137,7 +137,9 @@ export async function reorderDossierDocuments(
         .eq("id", doc.id);
     });
 
-    await Promise.all(updates);
+    const results = await Promise.all(updates);
+    const failed = results.find((r) => r.error);
+    if (failed?.error) throw failed.error;
     revalidatePath("/studio/dossier");
     return { success: true };
   } catch (error: unknown) {

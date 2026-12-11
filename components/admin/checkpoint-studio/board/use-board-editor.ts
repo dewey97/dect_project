@@ -5,7 +5,12 @@ import type {
   PinPoint,
   CaseConnection,
 } from "@/components/investigation/board/renderer/hero-interactive";
-import type { DbCaseBoardNode, DbCaseCheckpoint, DbCaseCharacter, BoardConfig } from "@/lib/types/database";
+import type {
+  DbCaseBoardNode,
+  DbCaseCheckpoint,
+  DbCaseCharacter,
+  BoardConfig,
+} from "@/lib/types/database";
 import {
   saveBoardNode,
   deleteBoardNode,
@@ -23,8 +28,20 @@ export interface BoardEditorSnapshot {
   positions: Record<string, { x: number; y: number }>;
 }
 
-export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; checkpoints?: DbCaseCheckpoint[]; characters?: DbCaseCharacter[] }) {
-  const boardModel = useBoardModel(caseId, { isMobile: options?.isMobile, initialCheckpoints: options?.checkpoints, initialCharacters: options?.characters, isStudioMode: true });
+export function useBoardEditor(
+  caseId: string,
+  options?: {
+    isMobile?: boolean;
+    checkpoints?: DbCaseCheckpoint[];
+    characters?: DbCaseCharacter[];
+  },
+) {
+  const boardModel = useBoardModel(caseId, {
+    isMobile: options?.isMobile,
+    initialCheckpoints: options?.checkpoints,
+    initialCharacters: options?.characters,
+    isStudioMode: true,
+  });
 
   const [isSaving, setIsSaving] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -32,7 +49,9 @@ export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; c
   const [nodes, setNodes] = useState<DbCaseBoardNode[]>([]);
   const [pins, setPins] = useState<PinPoint[]>([]);
   const [connections, setConnections] = useState<CaseConnection[]>([]);
-  const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>({});
+  const [positions, setPositions] = useState<
+    Record<string, { x: number; y: number }>
+  >({});
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
   const historyRef = useRef<{
@@ -60,13 +79,13 @@ export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; c
 
             const isCheckpoint = Boolean(
               existing.checkpointId ||
-                modelPin.checkpointId ||
-                existing.id.includes("checkpoint") ||
-                existing.id.includes("phone_lookup") ||
-                existing.id.includes("indictment") ||
-                existing.id.includes("epilogue") ||
-                existing.id.includes(":suspect:") ||
-                existing.id.includes(":followup:"),
+              modelPin.checkpointId ||
+              existing.id.includes("checkpoint") ||
+              existing.id.includes("phone_lookup") ||
+              existing.id.includes("indictment") ||
+              existing.id.includes("epilogue") ||
+              existing.id.includes(":suspect:") ||
+              existing.id.includes(":followup:"),
             );
 
             if (isCheckpoint) {
@@ -103,12 +122,15 @@ export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; c
     hasUnsavedChanges,
   ]);
 
-  const currentSnapshot = useCallback((): BoardEditorSnapshot => ({
-    nodes: [...nodes],
-    pins: [...pins],
-    connections: [...connections],
-    positions: { ...positions },
-  }), [nodes, pins, connections, positions]);
+  const currentSnapshot = useCallback(
+    (): BoardEditorSnapshot => ({
+      nodes: [...nodes],
+      pins: [...pins],
+      connections: [...connections],
+      positions: { ...positions },
+    }),
+    [nodes, pins, connections, positions],
+  );
 
   const commitSnapshot = useCallback((before: BoardEditorSnapshot) => {
     historyRef.current.past.push(before);
@@ -243,7 +265,8 @@ export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; c
         if (isCustomPin) {
           setPins((prev) => prev.filter((p) => p.id !== nodeId));
         } else {
-          await deleteBoardNode(nodeId);
+          const res = await deleteBoardNode(nodeId);
+          if (!res.success) throw new Error(res.error);
           setNodes((prev) => prev.filter((n) => n.id !== nodeId));
         }
 
@@ -254,7 +277,10 @@ export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; c
         toast.info("Đã xóa node");
         return true;
       } catch (err: unknown) {
-        toast.error("Lỗi khi xóa node");
+        toast.error(
+          "Lỗi khi xóa node: " +
+            (err instanceof Error ? err.message : String(err)),
+        );
         return false;
       }
     },
@@ -279,11 +305,12 @@ export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; c
             config: cfg,
           };
         });
-        await saveBoardNodesBatch(batchNodes);
+        const resNodes = await saveBoardNodesBatch(batchNodes);
+        if (!resNodes.success) throw new Error(resNodes.error);
       }
 
       // 2. Lưu toàn bộ pins & connections qua saveBoardgamePinPositions (single source of truth for coordinates)
-      await saveBoardgamePinPositions(
+      const resPins = await saveBoardgamePinPositions(
         caseId,
         pins.map((p) => {
           const currentPos = positions[p.id];
@@ -302,13 +329,17 @@ export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; c
         }),
         connections,
       );
+      if (!resPins.success) throw new Error(resPins.error);
 
       setHasUnsavedChanges(false);
       historyRef.current = { past: [], future: [] };
       toast.success("Đã lưu toàn bộ bố cục bảng!");
     } catch (err: unknown) {
       console.error("Save all board error:", err);
-      toast.error("Lỗi khi lưu bố cục bảng");
+      toast.error(
+        "Lỗi khi lưu bố cục bảng: " +
+          (err instanceof Error ? err.message : String(err)),
+      );
     } finally {
       setIsSaving(false);
     }
@@ -320,13 +351,13 @@ export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; c
       const modelPin = boardModel.pins.find((mp) => mp.id === p.id);
       const isCheckpoint = Boolean(
         p.checkpointId ||
-          modelPin?.checkpointId ||
-          p.id.includes("checkpoint") ||
-          p.id.includes("phone_lookup") ||
-          p.id.includes("indictment") ||
-          p.id.includes("epilogue") ||
-          p.id.includes(":suspect:") ||
-          p.id.includes(":followup:"),
+        modelPin?.checkpointId ||
+        p.id.includes("checkpoint") ||
+        p.id.includes("phone_lookup") ||
+        p.id.includes("indictment") ||
+        p.id.includes("epilogue") ||
+        p.id.includes(":suspect:") ||
+        p.id.includes(":followup:"),
       );
 
       let merged: PinPoint;
@@ -337,9 +368,16 @@ export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; c
           ...modelPin,
           x: p.x,
           y: p.y,
-          rotation: typeof modelPin.rotation === "number" ? modelPin.rotation : p.rotation,
-          scale: typeof modelPin.scale === "number" && modelPin.scale > 0 ? modelPin.scale : p.scale,
-          zIndex: typeof modelPin.zIndex === "number" ? modelPin.zIndex : p.zIndex,
+          rotation:
+            typeof modelPin.rotation === "number"
+              ? modelPin.rotation
+              : p.rotation,
+          scale:
+            typeof modelPin.scale === "number" && modelPin.scale > 0
+              ? modelPin.scale
+              : p.scale,
+          zIndex:
+            typeof modelPin.zIndex === "number" ? modelPin.zIndex : p.zIndex,
         };
       } else if (modelPin) {
         // Với board node (như suspects_hub, reinvestigate, custom node):
@@ -381,10 +419,17 @@ export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; c
     selectedNode,
     setSelectedNodeId,
     refreshBoardModel: boardModel.refresh,
-    handleAdjustNodeTransform: (pinId: string, deltaRot: number, deltaScale: number) => {
+    handleAdjustNodeTransform: (
+      pinId: string,
+      deltaRot: number,
+      deltaScale: number,
+    ) => {
       // Tìm target trong nodes hoặc pins (khớp id, legacyId, checkpointId)
       const targetNode = nodes.find(
-        (n) => n.id === pinId || n.checkpoint_id === pinId || (pinId && n.id.includes(pinId)),
+        (n) =>
+          n.id === pinId ||
+          n.checkpoint_id === pinId ||
+          (pinId && n.id.includes(pinId)),
       );
       const targetPin = pins.find(
         (p) =>
@@ -409,17 +454,24 @@ export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; c
       const curScale =
         typeof targetPin?.scale === "number" && targetPin.scale > 0
           ? targetPin.scale
-          : typeof (targetNode?.config as any)?.scale === "number" && (targetNode?.config as any).scale > 0
+          : typeof (targetNode?.config as any)?.scale === "number" &&
+              (targetNode?.config as any).scale > 0
             ? (targetNode?.config as any).scale
             : 1.0;
 
       const nextRot = Math.round(curRot + deltaRot);
-      const nextScale = Math.max(0.4, Math.min(2.5, Math.round((curScale + deltaScale) * 10) / 10));
+      const nextScale = Math.max(
+        0.4,
+        Math.min(2.5, Math.round((curScale + deltaScale) * 10) / 10),
+      );
 
       if (targetNode) {
         setNodes((prev) =>
           prev.map((n) => {
-            const isMatch = n.id === pinId || n.checkpoint_id === pinId || n.id === targetNode.id;
+            const isMatch =
+              n.id === pinId ||
+              n.checkpoint_id === pinId ||
+              n.id === targetNode.id;
             if (!isMatch) return n;
             const cfg = (n.config as any) || {};
             return {
@@ -441,7 +493,9 @@ export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; c
             p.legacyId === pinId ||
             p.checkpointId === pinId ||
             (targetPin && p.id === targetPin.id) ||
-            (targetNode && (p.id === targetNode.id || p.checkpointId === targetNode.checkpoint_id));
+            (targetNode &&
+              (p.id === targetNode.id ||
+                p.checkpointId === targetNode.checkpoint_id));
           if (!isMatch) return p;
           return {
             ...p,
@@ -473,7 +527,10 @@ export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; c
       );
       setHasUnsavedChanges(true);
     },
-    handleUpdateNodeLocal: (nodeId: string, patch: { title?: string; config?: Partial<BoardConfig> }) => {
+    handleUpdateNodeLocal: (
+      nodeId: string,
+      patch: { title?: string; config?: Partial<BoardConfig> },
+    ) => {
       setNodes((prev) =>
         prev.map((n) => {
           const isMatch = n.id === nodeId || (nodeId && n.id.includes(nodeId));
@@ -495,12 +552,20 @@ export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; c
             p.id === nodeId ||
             p.checkpointId === nodeId ||
             (nodeId && (p.id.includes(nodeId) || nodeId.includes(p.id))) ||
-            (p.subjectKey && nodeId && (
-              nodeId.toLowerCase().endsWith(`-${p.subjectKey.toLowerCase()}`) ||
-              nodeId.toLowerCase().endsWith(`:${p.subjectKey.toLowerCase()}`) ||
-              nodeId.toLowerCase().includes(`:${p.subjectKey.toLowerCase()}:`) ||
-              nodeId.toLowerCase().includes(`-${p.subjectKey.toLowerCase()}-`)
-            )) ||
+            (p.subjectKey &&
+              nodeId &&
+              (nodeId
+                .toLowerCase()
+                .endsWith(`-${p.subjectKey.toLowerCase()}`) ||
+                nodeId
+                  .toLowerCase()
+                  .endsWith(`:${p.subjectKey.toLowerCase()}`) ||
+                nodeId
+                  .toLowerCase()
+                  .includes(`:${p.subjectKey.toLowerCase()}:`) ||
+                nodeId
+                  .toLowerCase()
+                  .includes(`-${p.subjectKey.toLowerCase()}-`))) ||
             (p.nodeKind === "suspects_hub" && nodeId === "suspects_hub") ||
             (p.nodeKind === "reinvestigate" && nodeId === "reinvestigate");
           if (!isMatch) return p;
@@ -515,9 +580,14 @@ export function useBoardEditor(caseId: string, options?: { isMobile?: boolean; c
             rotation: cfg.rotation !== undefined ? cfg.rotation : p.rotation,
             scale: cfg.scale !== undefined ? cfg.scale : p.scale,
             zIndex: cfg.z_index !== undefined ? cfg.z_index : p.zIndex,
-            photoUrl: cfg.photo_url !== undefined ? (cfg.photo_url || undefined) : p.photoUrl,
-            isPolaroid: cfg.is_polaroid !== undefined ? cfg.is_polaroid : p.isPolaroid,
-            textScale: cfg.text_scale !== undefined ? cfg.text_scale : p.textScale,
+            photoUrl:
+              cfg.photo_url !== undefined
+                ? cfg.photo_url || undefined
+                : p.photoUrl,
+            isPolaroid:
+              cfg.is_polaroid !== undefined ? cfg.is_polaroid : p.isPolaroid,
+            textScale:
+              cfg.text_scale !== undefined ? cfg.text_scale : p.textScale,
           };
         }),
       );

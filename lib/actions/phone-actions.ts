@@ -317,26 +317,7 @@ export async function savePhoneMessagesBatch(
         .map((m) => m.id as string),
     );
 
-    // 2. Xóa các tin nhắn không còn nằm trong batch
-    const deletedIds = (existingRows || [])
-      .map((r) => r.id)
-      .filter((id) => !incomingValidIds.has(id));
-
-    if (deletedIds.length > 0) {
-      const { error: delErr } = await supabase
-        .from("phone_messages")
-        .delete()
-        .in("id", deletedIds);
-      if (delErr) throw delErr;
-    }
-
-    // 3. Nếu danh sách rỗng sau khi xóa
-    if (messages.length === 0) {
-      revalidatePath("/(admin)/studio/phone", "page");
-      return { success: true, data: [] };
-    }
-
-    // 4. Chuẩn bị payload và đánh lại slot_index tuần tự trong thread (0, 1, 2...)
+    // 2. Chuẩn bị payload và đánh lại slot_index tuần tự trong thread (0, 1, 2...)
     const now = new Date().toISOString();
     const payload = messages.map((m, slotIndex) => {
       const roleStr = String(m.role || "")
@@ -378,11 +359,35 @@ export async function savePhoneMessagesBatch(
       return item;
     });
 
-    const { error: upsertErr } = await supabase
-      .from("phone_messages")
-      .upsert(payload);
+    // 3. Lưu trước, xóa sau: lưu lỗi thì không mất tin cũ.
+    // Dòng đã có id cập nhật theo id; dòng mới chèn riêng, vì trong một lệnh
+    // upsert hàng loạt supabase-js gửi id = null cho dòng thiếu id.
+    const withId = payload.filter((p) => p.id);
+    const newRows = payload.filter((p) => !p.id);
 
-    if (upsertErr) throw upsertErr;
+    if (withId.length > 0) {
+      const { error } = await supabase
+        .from("phone_messages")
+        .upsert(withId, { onConflict: "id" });
+      if (error) throw error;
+    }
+    if (newRows.length > 0) {
+      const { error } = await supabase.from("phone_messages").insert(newRows);
+      if (error) throw error;
+    }
+
+    // 4. Xóa các tin nhắn không còn nằm trong batch
+    const deletedIds = (existingRows || [])
+      .map((r) => r.id)
+      .filter((id) => !incomingValidIds.has(id));
+
+    if (deletedIds.length > 0) {
+      const { error: delErr } = await supabase
+        .from("phone_messages")
+        .delete()
+        .in("id", deletedIds);
+      if (delErr) throw delErr;
+    }
 
     // Lấy lại danh sách đầy đủ sau khi upsert
     const { data: refreshed, error: refErr } = await supabase

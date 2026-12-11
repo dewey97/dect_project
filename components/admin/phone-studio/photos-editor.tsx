@@ -170,13 +170,16 @@ export function PhotosEditor({
     onPhotosChange(nextList);
 
     startTransition(async () => {
-      await upsertPhonePhoto({
+      const res = await upsertPhonePhoto({
         id: p.id,
         case_slug: caseId,
         label: p.label,
         image_url: p.image_url,
         is_evidence: !p.is_evidence,
       });
+      if (!res.success) {
+        setStatusMsg({ type: "error", text: res.error || "Lỗi cập nhật ảnh." });
+      }
     });
   };
 

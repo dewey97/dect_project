@@ -130,7 +130,9 @@ export function MiscEditors({
     onNotesChange(filtered);
 
     startTransition(async () => {
-      await deletePhoneNote(id);
+      const res = await deletePhoneNote(id);
+      if (!res.success)
+        setStatusMsg({ type: "error", text: res.error || "Lỗi xóa ghi chú." });
     });
   };
 
@@ -183,7 +185,12 @@ export function MiscEditors({
     onBankChange(filtered);
 
     startTransition(async () => {
-      await deletePhoneBankTransaction(id);
+      const res = await deletePhoneBankTransaction(id);
+      if (!res.success)
+        setStatusMsg({
+          type: "error",
+          text: res.error || "Lỗi xóa giao dịch.",
+        });
     });
   };
 
@@ -234,7 +241,9 @@ export function MiscEditors({
     onHistoryChange(filtered);
 
     startTransition(async () => {
-      await deletePhoneBrowserHistory(id);
+      const res = await deletePhoneBrowserHistory(id);
+      if (!res.success)
+        setStatusMsg({ type: "error", text: res.error || "Lỗi xóa lịch sử." });
     });
   };
 

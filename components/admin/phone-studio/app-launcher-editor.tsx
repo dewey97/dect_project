@@ -166,7 +166,13 @@ export function AppLauncherEditor({
         slot_index: index,
         is_dock: isDock,
       }));
-      await reorderPhoneApps(caseId, reorderPayload);
+      const res = await reorderPhoneApps(caseId, reorderPayload);
+      if (!res.success) {
+        setStatusMsg({
+          type: "error",
+          text: res.error || "Không lưu được thứ tự ứng dụng.",
+        });
+      }
     });
   };
 
@@ -322,7 +328,7 @@ export function AppLauncherEditor({
       for (const item of defaultItems) {
         const existing = apps.find((a) => a.app_type === item.app_type);
         if (!existing) {
-          await upsertPhoneApp({
+          const res = await upsertPhoneApp({
             case_slug: caseId,
             app_type: item.app_type,
             display_name: item.display_name,
@@ -331,6 +337,13 @@ export function AppLauncherEditor({
             is_dock: item.is_dock,
             is_locked: false,
           });
+          if (!res.success) {
+            setStatusMsg({
+              type: "error",
+              text: res.error || "Không tạo được ứng dụng mặc định.",
+            });
+            return;
+          }
           count++;
         }
       }

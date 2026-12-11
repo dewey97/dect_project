@@ -408,10 +408,9 @@ export function DossierStudioClient({
         setLkDocuments(updatedDocs);
       }
 
-      try {
-        await reorderDossierDocuments(reorderedPayload);
-      } catch (err) {
-        console.warn("Could not persist reorder to database:", err);
+      const res = await reorderDossierDocuments(reorderedPayload);
+      if (!res.success) {
+        toast.error("Không lưu được thứ tự hồ sơ: " + (res.error || ""));
       }
     },
     [hsDocuments, lkDocuments],

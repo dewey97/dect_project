@@ -394,6 +394,12 @@ export function MessagesApp({
       t.previewText.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
+  // A blank timestamp shares the time of the message above it; the shared
+  // time is shown once, under the last message of that run.
+  const threadTimes = selectedThread
+    ? effectiveTimestamps(selectedThread.messages.map((m) => m.timestamp))
+    : [];
+
   return (
     <div className="flex flex-col h-full bg-[#FAF9FE] text-[#1A1B1F] select-none overflow-hidden font-sans relative">
       {/* Pinned Clue Toast Notification */}
@@ -459,6 +465,9 @@ export function MessagesApp({
             {selectedThread.messages.map((msg: ParsedMessage, mIdx: number) => {
               const isMe = msg.role === "sent";
               const isPinned = pinnedClueIds.includes(msg.id);
+              const nextMsg = selectedThread.messages[mIdx + 1];
+              const shownTime =
+                !nextMsg || nextMsg.timestamp?.trim() ? threadTimes[mIdx] : "";
               const attachment = msg.attachment;
               return (
                 <StudioEditableItem
@@ -685,9 +694,9 @@ export function MessagesApp({
                         </div>
                       )}
 
-                      {msg.timestamp && (
+                      {shownTime && (
                         <span className="text-[11px] text-[#717786] font-normal mt-0.5 px-1">
-                          {msg.timestamp}
+                          {shownTime}
                         </span>
                       )}
                     </EvidenceAnchorItem>

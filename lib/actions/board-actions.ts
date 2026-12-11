@@ -258,11 +258,12 @@ export async function saveBoardgamePinPositions(
     // 2. Xóa các pins không còn tồn tại (chỉ thực hiện khi có pinIds hợp lệ, tránh xóa sạch toàn bộ)
     if (pinIds.length > 0) {
       const quotedPinIds = pinIds.map((id) => `"${id}"`).join(",");
-      await supabase
+      const { error: delPinError } = await supabase
         .from("boardgame_pins")
         .delete()
         .eq("case_id", normalizedId)
         .not("id", "in", `(${quotedPinIds})`);
+      if (delPinError) throw delPinError;
     }
 
     // 3. Upsert Pins (bao rotation/scale, id TEXT cho phép c0-pin-...)

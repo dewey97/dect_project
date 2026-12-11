@@ -310,7 +310,7 @@ export function MessagesThreadPanel({
                         ? `↳ ${inheritedTimes[idx - 1]}`
                         : "Thiếu giờ"
                     }
-                    title="Để trống = cùng giờ tin phía trên, không hiện dưới tin trên điện thoại"
+                    title="Để trống = cùng giờ tin phía trên; giờ chung hiện dưới tin cuối của cụm"
                     aria-label="Giờ"
                     className={`${fieldClass} w-full text-[11px] font-mono text-zinc-400 ${
                       !msg.timestamp?.trim() &&

@@ -7,6 +7,9 @@ All notable changes to the Detective Case System (dect_project) will be document
 ### Sửa lỗi lưu báo "[object Object]"
 
 - Lỗi Supabase là object thường, không phải `Error`, nên `String(error)` hiện "[object Object]". Thêm `errorMessage()` (`lib/utils/error-message.ts`) đọc `message`/`details`/`hint`/`code`; dùng cho mọi server action và route `app/api`.
+- Phone Studio: lưu tin nhắn mới cùng tin cũ bị gửi `id = null`; `savePhoneMessagesBatch` cập nhật tin cũ theo `id`, chèn tin mới riêng, và chỉ xóa tin bị bỏ sau khi lưu xong (trước đây xóa trước, lưu lỗi là mất tin).
+- Các nút lưu/xóa (bảng điều tra, thứ tự hồ sơ, thứ tự ứng dụng, ghi chú, giao dịch, lịch sử web, ảnh) không còn báo thành công khi DB lỗi.
+- Điện thoại: cụm tin để trống giờ hiện giờ chung dưới tin cuối cụm, thay vì dưới tin đầu.
 - Dossier Studio: lưu vật chứng mới cùng vật chứng cũ bị gửi `id = null` (supabase-js `defaultToNull`); đổi mã vật chứng đã có bị trùng khóa chính. `upsertMultipleCaseEvidence` giờ cập nhật vật chứng cũ theo `id` và chèn vật chứng mới riêng.
 
 ### Phone Studio: biên tập tin nhắn gọn, xem trước trực tiếp
