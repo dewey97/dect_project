@@ -88,8 +88,7 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
         (cp) =>
           cp.kind !== "epilogue" &&
           openCheckpointIds.has(cp.id) &&
-          !solvedCheckpointIds.includes(cp.id) &&
-          cp.boardConfig?.hidden !== true,
+          !solvedCheckpointIds.includes(cp.id),
       ),
     [checkpoints, openCheckpointIds, solvedCheckpointIds],
   );

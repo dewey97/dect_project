@@ -97,6 +97,11 @@ export function EvidenceAnchorItem({
   return (
     <div ref={itemRef} className={className} data-evidence-code={code}>
       {children}
+      {code && (
+        <span className="absolute -top-2 left-2 px-1 py-0.2 bg-zinc-800/90 text-zinc-300 font-mono text-[9px] rounded border border-zinc-700 opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none">
+          {code}
+        </span>
+      )}
     </div>
   );
 }

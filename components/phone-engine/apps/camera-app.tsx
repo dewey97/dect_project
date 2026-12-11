@@ -6,24 +6,21 @@ import { cn } from "@/lib/utils";
 
 interface CameraAppProps {
   onBackToHome?: () => void;
-  selfieUrl?: string;
 }
 
-export function CameraApp({ onBackToHome, selfieUrl }: CameraAppProps) {
+export function CameraApp({ onBackToHome }: CameraAppProps) {
   const [flashMode, setFlashMode] = useState<"auto" | "on" | "off">("auto");
   const [hdrMode, setHdrMode] = useState<"auto" | "on" | "off">("auto");
   const [cameraFacing, setCameraFacing] = useState<"user" | "environment">(
     "user",
   );
   const [shutterFlash, setShutterFlash] = useState<boolean>(false);
-  const [showMonkey, setShowMonkey] = useState<boolean>(false);
   const [cameraPermission, setCameraPermission] = useState<
     "pending" | "granted" | "denied"
   >("pending");
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
-  const monkeyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Âm thanh Shutter tiếng 'tách' chụp ảnh cơ học của iOS
   const playShutterSound = useCallback(() => {
@@ -95,36 +92,18 @@ export function CameraApp({ onBackToHome, selfieUrl }: CameraAppProps) {
         mediaStreamRef.current.getTracks().forEach((track) => track.stop());
         mediaStreamRef.current = null;
       }
-      if (monkeyTimeoutRef.current) {
-        clearTimeout(monkeyTimeoutRef.current);
-      }
     };
   }, [cameraFacing, startCamera]);
 
   const toggleCameraFacing = () => {
-    setShowMonkey(false);
     setCameraFacing((prev) => (prev === "user" ? "environment" : "user"));
   };
 
-  // Bấm chụp: Nháy sáng một cái rồi hiện ra hình con khỉ siêu hài hước
+  // Bấm chụp: tiếng màn trập và nháy sáng 120ms.
   const handleShutter = () => {
     playShutterSound();
     setShutterFlash(true);
-
-    if (monkeyTimeoutRef.current) {
-      clearTimeout(monkeyTimeoutRef.current);
-    }
-
-    // Sau khi nháy sáng 120ms -> Hiện con khỉ
-    setTimeout(() => {
-      setShutterFlash(false);
-      setShowMonkey(true);
-
-      // Tự động biến mất sau 3.5 giây quay lại camera bình thường
-      monkeyTimeoutRef.current = setTimeout(() => {
-        setShowMonkey(false);
-      }, 3500);
-    }, 120);
+    setTimeout(() => setShutterFlash(false), 120);
   };
 
   return (
@@ -227,23 +206,12 @@ export function CameraApp({ onBackToHome, selfieUrl }: CameraAppProps) {
         )}
 
         {/* Focus Box Overlay */}
-        {cameraPermission === "granted" && !showMonkey && (
+        {cameraPermission === "granted" && (
           <div className="size-16 border border-[#FFD60A]/80 rounded-xs pointer-events-none relative flex items-center justify-center z-10">
             <div className="size-1 rounded-full bg-[#FFD60A]" />
             <div className="absolute -right-3 top-1/2 -translate-y-1/2 text-[#FFD60A] text-[10px]">
               ☀
             </div>
-          </div>
-        )}
-
-        {/* HÌNH CON KHỈ EASTER EGG (Sau cú nháy sáng shutter) */}
-        {showMonkey && selfieUrl && (
-          <div className="absolute inset-0 bg-black flex flex-col items-center justify-center z-25 overflow-hidden animate-in zoom-in-95 fade-in duration-150">
-            <img
-              src={selfieUrl}
-              alt="Ảnh chụp bất ngờ"
-              className="w-full h-full object-cover select-none pointer-events-none"
-            />
           </div>
         )}
 

@@ -5,6 +5,7 @@ import { Check, Copy } from "lucide-react";
 import { useRoomSync } from "@/components/investigation/room/room-sync-context";
 import { RoomQr } from "@/components/play/room-qr";
 import { roomInviteUrl } from "@/lib/rooms/client";
+import { usePlayUi } from "@/lib/play/use-play-ui";
 import { getStorageItem } from "@/lib/investigation/storage";
 import { caseStorageKey } from "@/lib/cases/case-id";
 
@@ -34,6 +35,7 @@ export function PhysicalInviteModal({
     syncUpdate,
   } = useRoomSync();
 
+  const { ui } = usePlayUi();
   const [copied, setCopied] = useState<"url" | "code" | null>(null);
   const [nickname, setNickname] = useState("");
   const [maxPlayers, setMaxPlayers] = useState(4);
@@ -41,7 +43,7 @@ export function PhysicalInviteModal({
   const [error, setError] = useState<string | null>(null);
 
   const inviteUrl = room?.code
-    ? roomInviteUrl(room.caseId || caseId, room.code)
+    ? roomInviteUrl(room.caseId || caseId, room.code, ui)
     : "";
 
   const copyText = async (text: string, kind: "url" | "code") => {

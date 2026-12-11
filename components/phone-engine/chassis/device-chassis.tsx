@@ -193,8 +193,7 @@ export function DeviceChassis({
               {children}
             </div>
 
-            {/* Dải thẻ mã chứng cứ nổi bên ngoài viền phải điện thoại */}
-            <EvidenceSideAnchors />
+            {/* Dải thẻ mã chứng cứ nổi đã gỡ bỏ hoàn toàn theo yêu cầu */}
 
             {!frameless && preset.hasPhysicalHomeButton && (
               /* Bottom Bezel: Physical Home Button (Touch ID) */
@@ -297,11 +296,9 @@ export function DeviceChassis({
             )}
           </div>
 
-          {/* Dải thẻ mã chứng cứ nổi bên ngoài viền phải điện thoại */}
-          <EvidenceSideAnchors />
+          {/* Dải thẻ mã chứng cứ nổi đã gỡ bỏ hoàn toàn theo yêu cầu */}
         </div>
       </div>
     </div>
   );
 }
-

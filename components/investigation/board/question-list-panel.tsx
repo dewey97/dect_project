@@ -47,8 +47,7 @@ export function QuestionListPanel({
           (cp) =>
             cp.kind !== "epilogue" &&
             openCheckpointIds.has(cp.id) &&
-            !solvedCheckpointIds.includes(cp.id) &&
-            cp.boardConfig?.hidden !== true,
+            !solvedCheckpointIds.includes(cp.id),
         )
         .sort((a, b) =>
           (numbers.get(a.id) || "~").localeCompare(

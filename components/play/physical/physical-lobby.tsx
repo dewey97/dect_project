@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRoomSync } from "@/components/investigation/room/room-sync-context";
 import { RoomQr } from "@/components/play/room-qr";
 import { roomInviteUrl } from "@/lib/rooms/client";
+import { usePlayUi } from "@/lib/play/use-play-ui";
 import type { PublicParticipant } from "@/lib/types/room";
 import { cn } from "@/lib/utils";
 import {
@@ -37,6 +38,7 @@ export function PhysicalLobby({
     enterRoom,
     hostAction,
   } = useRoomSync();
+  const { ui } = usePlayUi();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -54,7 +56,7 @@ export function PhysicalLobby({
     ? participants.filter((p) => p.enteredAt)
     : participants;
   const inviteUrl = room.code
-    ? roomInviteUrl(room.caseId || caseId, room.code)
+    ? roomInviteUrl(room.caseId || caseId, room.code, ui)
     : "";
 
   const act = async (

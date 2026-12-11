@@ -20,6 +20,7 @@ import {
   getUnlockedPhase,
 } from "@/lib/progress/case-progress";
 import type { Photo } from "@/lib/types";
+import { StudioEditableItem } from "../studio/studio-editable-item";
 
 interface PhotoItem {
   id: string;
@@ -243,26 +244,37 @@ export function PhotosApp({ onBackToHome }: PhotosAppProps) {
             <div className="flex-1 overflow-y-auto p-1 pb-10 flex flex-col justify-between">
               <div className="grid grid-cols-3 gap-1">
                 {photos.map((photo) => (
-                  <div
+                  <StudioEditableItem
                     key={photo.id}
-                    onClick={() => setSelectedPhoto(photo)}
-                    className="aspect-square bg-[#1C1C1E] border border-white/5 overflow-hidden hover:opacity-80 active:scale-95 cursor-pointer flex flex-col items-center justify-center relative group"
+                    type="photo"
+                    id={photo.id}
+                    data={{
+                      label: photo.filename,
+                      image_url: photo.driveUrl,
+                      description: photo.description,
+                      taken_at: photo.timestamp,
+                    }}
                   >
-                    {photo.driveUrl ? (
-                      <img
-                        src={photo.driveUrl}
-                        alt={photo.filename}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <>
-                        <ImageIcon className="size-5 text-[#8E8E93] opacity-40 group-hover:text-[#0A84FF] transition-colors" />
-                        <span className="text-[8px] font-mono text-[#8E8E93] truncate w-full text-center mt-1 px-1">
-                          {photo.filename}
-                        </span>
-                      </>
-                    )}
-                  </div>
+                    <div
+                      onClick={() => setSelectedPhoto(photo)}
+                      className="aspect-square bg-[#1C1C1E] border border-white/5 overflow-hidden hover:opacity-80 active:scale-95 cursor-pointer flex flex-col items-center justify-center relative group"
+                    >
+                      {photo.driveUrl ? (
+                        <img
+                          src={photo.driveUrl}
+                          alt={photo.filename}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <>
+                          <ImageIcon className="size-5 text-[#8E8E93] opacity-40 group-hover:text-[#0A84FF] transition-colors" />
+                          <span className="text-[8px] font-mono text-[#8E8E93] truncate w-full text-center mt-1 px-1">
+                            {photo.filename}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </StudioEditableItem>
                 ))}
               </div>
               <div className="py-4 text-center text-[11px] text-[#8E8E93] font-sans">

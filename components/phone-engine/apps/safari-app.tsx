@@ -17,6 +17,7 @@ import {
 import type { BrowserHistory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { usePhoneData } from "@/lib/hooks/use-phone-data";
+import { StudioEditableItem } from "../studio/studio-editable-item";
 
 interface SafariAppProps {
   history?: BrowserHistory[];
@@ -24,11 +25,13 @@ interface SafariAppProps {
 }
 
 interface SafariItem {
+  id?: string;
   type?: string;
   title_or_domain?: string;
   content_or_url?: string;
   timestamp?: string;
   category?: string;
+  is_clue?: boolean;
   [key: string]: unknown;
 }
 
@@ -37,6 +40,7 @@ export function SafariApp({ onBackToHome }: SafariAppProps) {
 
   const safariItems = (rawData as SafariItem[]).map((item) => ({
     ...item,
+    id: item.id ? String(item.id) : undefined,
     title_or_domain: String(item.title || item.title_or_domain || "Trang web"),
     content_or_url: String(item.url || item.content_or_url || ""),
     timestamp: String(item.visited_at || item.timestamp || ""),
@@ -127,34 +131,45 @@ export function SafariApp({ onBackToHome }: SafariAppProps) {
                 const category = item.category || "Lịch sử";
 
                 return (
-                  <div
-                    key={idx}
-                    onClick={() =>
-                      setSelectedItem(selectedItem === item ? null : item)
-                    }
-                    className={cn(
-                      "p-2.5 rounded-xl border transition-all cursor-pointer text-left space-y-1.5",
-                      selectedItem === item
-                        ? "bg-[#1C1C1E] border-[#0A84FF]/60 ring-1 ring-[#0A84FF]/30 shadow-md"
-                        : "bg-[#161618] border-[#2C2C2E] hover:bg-[#1C1C1E]",
-                    )}
+                  <StudioEditableItem
+                    key={item.id || idx}
+                    type="browser_history"
+                    id={item.id}
+                    data={{
+                      title,
+                      url: content,
+                      visited_at: timestamp,
+                      is_clue: Boolean(item.is_clue),
+                    }}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-1.5 truncate">
-                        <Globe className="size-3.5 text-[#0A84FF] shrink-0" />
-                        <span className="text-[13px] font-semibold text-white truncate">
-                          {title}
+                    <div
+                      onClick={() =>
+                        setSelectedItem(selectedItem === item ? null : item)
+                      }
+                      className={cn(
+                        "p-2.5 rounded-xl border transition-all cursor-pointer text-left space-y-1.5",
+                        selectedItem === item
+                          ? "bg-[#1C1C1E] border-[#0A84FF]/60 ring-1 ring-[#0A84FF]/30 shadow-md"
+                          : "bg-[#161618] border-[#2C2C2E] hover:bg-[#1C1C1E]",
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-1.5 truncate">
+                          <Globe className="size-3.5 text-[#0A84FF] shrink-0" />
+                          <span className="text-[13px] font-semibold text-white truncate">
+                            {title}
+                          </span>
+                        </div>
+                        <span className="text-[10.5px] text-[#8E8E93] font-sans shrink-0">
+                          {timestamp}
                         </span>
                       </div>
-                      <span className="text-[10.5px] text-[#8E8E93] font-sans shrink-0">
-                        {timestamp}
-                      </span>
-                    </div>
 
-                    <p className="text-[12px] text-[#D1D1D6] line-clamp-2 leading-relaxed pl-5 font-mono">
-                      {content}
-                    </p>
-                  </div>
+                      <p className="text-[12px] text-[#D1D1D6] line-clamp-2 leading-relaxed pl-5 font-mono">
+                        {content}
+                      </p>
+                    </div>
+                  </StudioEditableItem>
                 );
               })}
             </div>

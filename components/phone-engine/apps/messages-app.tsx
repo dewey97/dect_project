@@ -21,6 +21,7 @@ import { getActiveCaseId } from "@/lib/cases/case-characters";
 import { caseStorageKey } from "@/lib/cases/case-id";
 import { getStorageJson, setStorageJson } from "@/lib/investigation/storage";
 import { EvidenceAnchorItem } from "../core/evidence-anchor-item";
+import { StudioEditableItem } from "../studio/studio-editable-item";
 
 interface MessagesAppProps {
   onBackToHome?: () => void;
@@ -263,7 +264,12 @@ export function MessagesApp({ onBackToHome }: MessagesAppProps) {
   }, [rawMessagesData]);
 
   useEffect(() => {
-    setPinnedClueIds(getStorageJson<string[]>(caseStorageKey(getActiveCaseId(), "phone_pinned_clues"), []));
+    setPinnedClueIds(
+      getStorageJson<string[]>(
+        caseStorageKey(getActiveCaseId(), "phone_pinned_clues"),
+        [],
+      ),
+    );
   }, []);
 
   const togglePinClue = (clueId: string, title?: string) => {
@@ -271,7 +277,10 @@ export function MessagesApp({ onBackToHome }: MessagesAppProps) {
       const next = prev.includes(clueId)
         ? prev.filter((id) => id !== clueId)
         : [...prev, clueId];
-      setStorageJson(caseStorageKey(getActiveCaseId(), "phone_pinned_clues"), next);
+      setStorageJson(
+        caseStorageKey(getActiveCaseId(), "phone_pinned_clues"),
+        next,
+      );
       return next;
     });
     setPinnedNotification(
@@ -429,220 +438,238 @@ export function MessagesApp({ onBackToHome }: MessagesAppProps) {
                   : `MSG-${String(mIdx + 1).padStart(2, "0")}`);
 
               return (
-                <div
+                <StudioEditableItem
                   key={msg.id}
-                  className={cn(
-                    "flex flex-col w-full",
-                    isMe ? "items-end" : "items-start",
-                  )}
+                  type="message"
+                  id={msg.id}
+                  data={{
+                    sender: msg.sender,
+                    body: msg.text,
+                    role: msg.role,
+                    timestamp: msg.timestamp,
+                    is_clue: msg.isClue,
+                    clue_title: msg.clueTitle,
+                    clue_analysis: msg.clueAnalysis,
+                    thread_key: selectedThread.id,
+                    thread_name: selectedThread.name,
+                  }}
                 >
-                  <EvidenceAnchorItem
-                    code={msgCode}
+                  <div
                     className={cn(
-                      "flex flex-col max-w-[85%]",
-                      isMe ? "self-end items-end" : "self-start items-start",
+                      "flex flex-col w-full",
+                      isMe ? "items-end" : "items-start",
                     )}
                   >
-                    {/* ATTACHMENT: AUDIO / VOICE MESSAGE */}
-                    {attachment?.type === "audio" && (
-                      <div
-                        className={cn(
-                          "rounded-[20px] p-2.5 px-3.5 mb-1 shadow-xs relative transition-all flex items-center gap-3 min-w-[210px]",
-                          isMe
-                            ? "bg-[#0058BC] text-white rounded-br-[4px]"
-                            : "bg-[#E9E7ED] text-[#1A1B1F] rounded-bl-[4px]",
-                        )}
-                      >
-                        <button
+                    <EvidenceAnchorItem
+                      code={msgCode}
+                      className={cn(
+                        "flex flex-col max-w-[85%]",
+                        isMe ? "self-end items-end" : "self-start items-start",
+                      )}
+                    >
+                      {/* ATTACHMENT: AUDIO / VOICE MESSAGE */}
+                      {attachment?.type === "audio" && (
+                        <div
+                          className={cn(
+                            "rounded-[20px] p-2.5 px-3.5 mb-1 shadow-xs relative transition-all flex items-center gap-3 min-w-[210px]",
+                            isMe
+                              ? "bg-[#0058BC] text-white rounded-br-[4px]"
+                              : "bg-[#E9E7ED] text-[#1A1B1F] rounded-bl-[4px]",
+                          )}
+                        >
+                          <button
+                            onClick={() =>
+                              togglePlayAudio(msg.id, attachment.url)
+                            }
+                            className={cn(
+                              "size-8 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer shadow-xs",
+                              isMe
+                                ? "bg-white text-[#0058BC] hover:bg-slate-100"
+                                : "bg-[#0058BC] text-white hover:bg-[#004899]",
+                            )}
+                            title="Nghe tin nhắn thoại"
+                          >
+                            {activeAudioId === msg.id && isPlayingAudio ? (
+                              <Pause className="size-4 fill-current" />
+                            ) : (
+                              <Play className="size-4 fill-current ml-0.5" />
+                            )}
+                          </button>
+
+                          <div className="flex-1 min-w-0 flex flex-col justify-center">
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <span
+                                className={cn(
+                                  "text-[11px] font-semibold tracking-wide uppercase flex items-center gap-1",
+                                  isMe ? "text-white/80" : "text-[#717786]",
+                                )}
+                              >
+                                <Volume2 className="size-3" /> Tin nhắn thoại
+                              </span>
+                              <span
+                                className={cn(
+                                  "text-[11px] font-mono",
+                                  isMe ? "text-white/90" : "text-[#414755]",
+                                )}
+                              >
+                                {loadedDurations[msg.id] ||
+                                  attachment.duration ||
+                                  "0:08"}
+                              </span>
+                            </div>
+
+                            {/* Audio Waveform visualization */}
+                            <div className="h-3 flex items-center gap-[3px] w-full">
+                              {[
+                                30, 70, 45, 90, 60, 100, 40, 80, 50, 85, 30, 95,
+                                60, 40, 70,
+                              ].map((heightPercent, barIdx) => {
+                                const barThreshold = (barIdx / 15) * 100;
+                                const isPast =
+                                  activeAudioId === msg.id &&
+                                  audioProgress >= barThreshold;
+                                return (
+                                  <div
+                                    key={barIdx}
+                                    className={cn(
+                                      "flex-1 rounded-full transition-colors",
+                                      isMe
+                                        ? isPast
+                                          ? "bg-white"
+                                          : "bg-white/40"
+                                        : isPast
+                                          ? "bg-[#0058BC]"
+                                          : "bg-[#C1C6D7]",
+                                    )}
+                                    style={{ height: `${heightPercent}%` }}
+                                  />
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {isPinned && (
+                            <span className="absolute -top-1 -right-1 size-4 bg-[#FF3B30] rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-xs">
+                              ★
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* ATTACHMENT: IMAGE */}
+                      {attachment?.type === "image" && (
+                        <div
                           onClick={() =>
-                            togglePlayAudio(msg.id, attachment.url)
+                            setMediaPreview({
+                              type: "image",
+                              url: attachment.url,
+                              title: msg.text || "Ảnh đính kèm",
+                            })
                           }
                           className={cn(
-                            "size-8 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer shadow-xs",
-                            isMe
-                              ? "bg-white text-[#0058BC] hover:bg-slate-100"
-                              : "bg-[#0058BC] text-white hover:bg-[#004899]",
+                            "rounded-[16px] overflow-hidden mb-1 shadow-xs border border-[#E3E2E7] cursor-pointer hover:opacity-95 transition-opacity max-w-[240px] relative group",
+                            isMe ? "rounded-br-[4px]" : "rounded-bl-[4px]",
                           )}
-                          title="Nghe tin nhắn thoại"
                         >
-                          {activeAudioId === msg.id && isPlayingAudio ? (
-                            <Pause className="size-4 fill-current" />
-                          ) : (
-                            <Play className="size-4 fill-current ml-0.5" />
-                          )}
-                        </button>
-
-                        <div className="flex-1 min-w-0 flex flex-col justify-center">
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <span
-                              className={cn(
-                                "text-[11px] font-semibold tracking-wide uppercase flex items-center gap-1",
-                                isMe ? "text-white/80" : "text-[#717786]",
-                              )}
-                            >
-                              <Volume2 className="size-3" /> Tin nhắn thoại
-                            </span>
-                            <span
-                              className={cn(
-                                "text-[11px] font-mono",
-                                isMe ? "text-white/90" : "text-[#414755]",
-                              )}
-                            >
-                              {loadedDurations[msg.id] ||
-                                attachment.duration ||
-                                "0:08"}
-                            </span>
-                          </div>
-
-                          {/* Audio Waveform visualization */}
-                          <div className="h-3 flex items-center gap-[3px] w-full">
-                            {[
-                              30, 70, 45, 90, 60, 100, 40, 80, 50, 85, 30, 95,
-                              60, 40, 70,
-                            ].map((heightPercent, barIdx) => {
-                              const barThreshold = (barIdx / 15) * 100;
-                              const isPast =
-                                activeAudioId === msg.id &&
-                                audioProgress >= barThreshold;
-                              return (
-                                <div
-                                  key={barIdx}
-                                  className={cn(
-                                    "flex-1 rounded-full transition-colors",
-                                    isMe
-                                      ? isPast
-                                        ? "bg-white"
-                                        : "bg-white/40"
-                                      : isPast
-                                        ? "bg-[#0058BC]"
-                                        : "bg-[#C1C6D7]",
-                                  )}
-                                  style={{ height: `${heightPercent}%` }}
-                                />
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        {isPinned && (
-                          <span className="absolute -top-1 -right-1 size-4 bg-[#FF3B30] rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-xs">
-                            ★
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* ATTACHMENT: IMAGE */}
-                    {attachment?.type === "image" && (
-                      <div
-                        onClick={() =>
-                          setMediaPreview({
-                            type: "image",
-                            url: attachment.url,
-                            title: msg.text || "Ảnh đính kèm",
-                          })
-                        }
-                        className={cn(
-                          "rounded-[16px] overflow-hidden mb-1 shadow-xs border border-[#E3E2E7] cursor-pointer hover:opacity-95 transition-opacity max-w-[240px] relative group",
-                          isMe ? "rounded-br-[4px]" : "rounded-bl-[4px]",
-                        )}
-                      >
-                        <img
-                          src={attachment.url}
-                          alt="Đính kèm"
-                          className="w-full max-h-[220px] object-cover bg-black/5"
-                          loading="lazy"
-                        />
-                        <div className="absolute bottom-1.5 right-1.5 bg-black/60 backdrop-blur-xs text-white p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Maximize2 className="size-3.5" />
-                        </div>
-                        {isPinned && (
-                          <span className="absolute top-1.5 right-1.5 size-4 bg-[#FF3B30] rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-xs">
-                            ★
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* ATTACHMENT: VIDEO / ANIMATED GIF */}
-                    {attachment?.type === "video" && (
-                      <div
-                        onClick={() =>
-                          setMediaPreview({
-                            type: "video",
-                            url: attachment.url,
-                            title: msg.text || "Video đính kèm",
-                          })
-                        }
-                        className={cn(
-                          "rounded-[16px] overflow-hidden mb-1 shadow-xs border border-[#E3E2E7] cursor-pointer hover:opacity-95 transition-opacity max-w-[240px] relative bg-black aspect-video flex items-center justify-center group",
-                          isMe ? "rounded-br-[4px]" : "rounded-bl-[4px]",
-                        )}
-                      >
-                        {/* If it's a GIF or image proxy, render the live animated preview */}
-                        {attachment.url.includes("lh3.googleusercontent.com") ||
-                        attachment.url.includes("image-proxy") ||
-                        attachment.url.endsWith(".gif") ? (
                           <img
                             src={attachment.url}
-                            alt="Video Preview"
-                            className="w-full h-full object-cover"
+                            alt="Đính kèm"
+                            className="w-full max-h-[220px] object-cover bg-black/5"
                             loading="lazy"
                           />
-                        ) : (
-                          <video
-                            src={attachment.url}
-                            className="w-full h-full object-cover"
-                            muted
-                            playsInline
-                          />
-                        )}
-
-                        <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors flex items-center justify-center">
-                          <div className="size-10 rounded-full bg-white/80 group-hover:bg-white text-[#1A1B1F] flex items-center justify-center shadow-lg transition-transform group-hover:scale-105">
-                            <Play className="size-5 fill-current ml-0.5" />
+                          <div className="absolute bottom-1.5 right-1.5 bg-black/60 backdrop-blur-xs text-white p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Maximize2 className="size-3.5" />
                           </div>
+                          {isPinned && (
+                            <span className="absolute top-1.5 right-1.5 size-4 bg-[#FF3B30] rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-xs">
+                              ★
+                            </span>
+                          )}
                         </div>
+                      )}
 
-                        <span className="absolute bottom-1.5 left-2 text-[10px] text-white/90 font-medium flex items-center gap-1 bg-black/50 px-1.5 py-0.5 rounded backdrop-blur-xs">
-                          <Film className="size-3" /> Video
+                      {/* ATTACHMENT: VIDEO / ANIMATED GIF */}
+                      {attachment?.type === "video" && (
+                        <div
+                          onClick={() =>
+                            setMediaPreview({
+                              type: "video",
+                              url: attachment.url,
+                              title: msg.text || "Video đính kèm",
+                            })
+                          }
+                          className={cn(
+                            "rounded-[16px] overflow-hidden mb-1 shadow-xs border border-[#E3E2E7] cursor-pointer hover:opacity-95 transition-opacity max-w-[240px] relative bg-black aspect-video flex items-center justify-center group",
+                            isMe ? "rounded-br-[4px]" : "rounded-bl-[4px]",
+                          )}
+                        >
+                          {/* If it's a GIF or image proxy, render the live animated preview */}
+                          {attachment.url.includes(
+                            "lh3.googleusercontent.com",
+                          ) ||
+                          attachment.url.includes("image-proxy") ||
+                          attachment.url.endsWith(".gif") ? (
+                            <img
+                              src={attachment.url}
+                              alt="Video Preview"
+                              className="w-full h-full object-cover"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <video
+                              src={attachment.url}
+                              className="w-full h-full object-cover"
+                              muted
+                              playsInline
+                            />
+                          )}
+
+                          <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors flex items-center justify-center">
+                            <div className="size-10 rounded-full bg-white/80 group-hover:bg-white text-[#1A1B1F] flex items-center justify-center shadow-lg transition-transform group-hover:scale-105">
+                              <Play className="size-5 fill-current ml-0.5" />
+                            </div>
+                          </div>
+
+                          <span className="absolute bottom-1.5 left-2 text-[10px] text-white/90 font-medium flex items-center gap-1 bg-black/50 px-1.5 py-0.5 rounded backdrop-blur-xs">
+                            <Film className="size-3" /> Video
+                          </span>
+                          {isPinned && (
+                            <span className="absolute top-1.5 right-1.5 size-4 bg-[#FF3B30] rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-xs">
+                              ★
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* REGULAR TEXT BUBBLE (If text exists) */}
+                      {Boolean(msg.text) && (
+                        <div
+                          className={cn(
+                            "rounded-[18px] px-3 py-1.5 text-[14.5px] leading-snug shadow-xs relative transition-all font-normal",
+                            isMe
+                              ? "bg-[#0058BC] text-white rounded-br-[4px]"
+                              : "bg-[#E9E7ED] text-[#1A1B1F] rounded-bl-[4px]",
+                          )}
+                        >
+                          <p className="whitespace-pre-wrap break-words">
+                            {msg.text}
+                          </p>
+                          {isPinned && !attachment && (
+                            <span className="absolute -top-1 -right-1 size-4 bg-[#FF3B30] rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-xs">
+                              ★
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {msg.timestamp && (
+                        <span className="text-[11px] text-[#717786] font-normal mt-0.5 px-1">
+                          {msg.timestamp}
                         </span>
-                        {isPinned && (
-                          <span className="absolute top-1.5 right-1.5 size-4 bg-[#FF3B30] rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-xs">
-                            ★
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* REGULAR TEXT BUBBLE (If text exists) */}
-                    {Boolean(msg.text) && (
-                      <div
-                        className={cn(
-                          "rounded-[18px] px-3 py-1.5 text-[14.5px] leading-snug shadow-xs relative transition-all font-normal",
-                          isMe
-                            ? "bg-[#0058BC] text-white rounded-br-[4px]"
-                            : "bg-[#E9E7ED] text-[#1A1B1F] rounded-bl-[4px]",
-                        )}
-                      >
-                        <p className="whitespace-pre-wrap break-words">
-                          {msg.text}
-                        </p>
-                        {isPinned && !attachment && (
-                          <span className="absolute -top-1 -right-1 size-4 bg-[#FF3B30] rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-xs">
-                            ★
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {msg.timestamp && (
-                      <span className="text-[11px] text-[#717786] font-normal mt-0.5 px-1">
-                        {msg.timestamp}
-                      </span>
-                    )}
-                  </EvidenceAnchorItem>
-                </div>
+                      )}
+                    </EvidenceAnchorItem>
+                  </div>
+                </StudioEditableItem>
               );
             })}
             {/* Invisible bottom anchor for auto-scroll */}

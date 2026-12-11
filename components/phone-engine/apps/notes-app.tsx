@@ -15,6 +15,7 @@ import type { Document } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { usePhoneData } from "@/lib/hooks/use-phone-data";
 import { EvidenceAnchorItem } from "../core/evidence-anchor-item";
+import { StudioEditableItem } from "../studio/studio-editable-item";
 
 interface NotesAppProps {
   notes?: Document[];
@@ -23,6 +24,7 @@ interface NotesAppProps {
 
 interface RichNote extends Document {
   isLocked?: boolean;
+  isPinned?: boolean;
   pinCode?: string;
   hint?: string;
   folder?: string;
@@ -227,36 +229,47 @@ export function NotesApp({ notes, onBackToHome }: NotesAppProps) {
                       : `NOTE-${String(idx + 1).padStart(2, "0")}`;
                   return (
                     <EvidenceAnchorItem key={note.id} code={displayCode}>
-                      <div
-                        onClick={() => setSelectedNote(note)}
-                        className="p-3 hover:bg-[#2C2C2E]/60 active:bg-[#3A3A3C] cursor-pointer transition-colors"
+                      <StudioEditableItem
+                        type="note"
+                        id={note.id}
+                        data={{
+                          title: note.title,
+                          body: note.content,
+                          code: note.code,
+                          is_pinned: note.isPinned,
+                        }}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="text-[14px] font-semibold text-white truncate flex items-center gap-1.5">
-                            {note.isLocked && (
-                              <Lock
-                                className={cn(
-                                  "size-3.5 shrink-0",
-                                  isLocked
-                                    ? "text-[#FFD60A]"
-                                    : "text-[#30D158]",
-                                )}
-                              />
-                            )}
-                            <span className="truncate">{note.title}</span>
+                        <div
+                          onClick={() => setSelectedNote(note)}
+                          className="p-3 hover:bg-[#2C2C2E]/60 active:bg-[#3A3A3C] cursor-pointer transition-colors"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="text-[14px] font-semibold text-white truncate flex items-center gap-1.5">
+                              {note.isLocked && (
+                                <Lock
+                                  className={cn(
+                                    "size-3.5 shrink-0",
+                                    isLocked
+                                      ? "text-[#FFD60A]"
+                                      : "text-[#30D158]",
+                                  )}
+                                />
+                              )}
+                              <span className="truncate">{note.title}</span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className="text-[11px] text-[#8E8E93] font-sans shrink-0">
+                              {note.timestamp || note.meta}
+                            </span>
+                            <span className="text-[12px] text-[#A1A1A6] truncate">
+                              {isLocked
+                                ? "•••••••• (Ghi chú bị khóa bằng mật khẩu)"
+                                : note.content.replace(/\n/g, " ")}
+                            </span>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="text-[11px] text-[#8E8E93] font-sans shrink-0">
-                            {note.timestamp || note.meta}
-                          </span>
-                          <span className="text-[12px] text-[#A1A1A6] truncate">
-                            {isLocked
-                              ? "•••••••• (Ghi chú bị khóa bằng mật khẩu)"
-                              : note.content.replace(/\n/g, " ")}
-                          </span>
-                        </div>
-                      </div>
+                      </StudioEditableItem>
                     </EvidenceAnchorItem>
                   );
                 })}

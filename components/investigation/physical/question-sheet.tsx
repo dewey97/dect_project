@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Checkpoint } from "@/lib/types";
+import type { DbCaseCheckpoint } from "@/lib/types/database";
 import {
   verifyCheckpointOnServer,
   VERIFY_UNAVAILABLE_MESSAGE,
@@ -22,6 +23,7 @@ export function QuestionSheet({
   caseId,
   checkpoint,
   number,
+  draftCheckpoint,
   onClose,
   onSolved,
 }: {
@@ -29,6 +31,8 @@ export function QuestionSheet({
   checkpoint: Checkpoint;
   /** Số câu ("2.1") từ `getQuestionNumbers`; tiêu đề thành "Câu hỏi 2.1". */
   number?: string;
+  /** Studio chơi thử: bản nháp chưa Lưu để server chấm thay bản trong DB. */
+  draftCheckpoint?: DbCaseCheckpoint;
   onClose: () => void;
   onSolved: (result: VerifyCheckpointResult) => void;
 }) {
@@ -63,9 +67,10 @@ export function QuestionSheet({
       return;
     }
     setBusy(true);
-    const result = await verifyCheckpointOnServer(
-      buildSubmission(checkpoint, caseId, values),
-    );
+    const result = await verifyCheckpointOnServer({
+      ...buildSubmission(checkpoint, caseId, values),
+      ...(draftCheckpoint ? { draftCheckpoint } : {}),
+    });
     setBusy(false);
     if (!result.success) {
       setError(
@@ -225,13 +230,14 @@ export function QuestionSheet({
                   {fResult && !fResult.correct && (
                     <div className="px-2.5 text-[11px] leading-[15px] text-(--px-danger)">
                       {fResult.feedback && <p>{fResult.feedback}</p>}
-                      {fResult.missingPoints && fResult.missingPoints.length > 0 && (
-                        <ul className="mt-0.5 list-disc pl-4">
-                          {fResult.missingPoints.map((pt, pIdx) => (
-                            <li key={pIdx}>Còn thiếu: {pt}</li>
-                          ))}
-                        </ul>
-                      )}
+                      {fResult.missingPoints &&
+                        fResult.missingPoints.length > 0 && (
+                          <ul className="mt-0.5 list-disc pl-4">
+                            {fResult.missingPoints.map((pt, pIdx) => (
+                              <li key={pIdx}>Còn thiếu: {pt}</li>
+                            ))}
+                          </ul>
+                        )}
                     </div>
                   )}
                 </div>

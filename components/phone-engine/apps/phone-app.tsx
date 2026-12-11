@@ -19,6 +19,7 @@ import {
   getActiveVictim,
 } from "@/lib/cases/case-characters";
 import { EvidenceAnchorItem } from "../core/evidence-anchor-item";
+import { StudioEditableItem } from "../studio/studio-editable-item";
 
 interface PhoneAppProps {
   onBackToHome?: () => void;
@@ -34,6 +35,7 @@ interface PhoneContact {
 }
 
 interface RawPhoneContact {
+  id?: string;
   contact_id?: string;
   name?: string;
   display_name?: string;
@@ -44,6 +46,7 @@ interface RawPhoneContact {
 }
 
 interface PhoneCallRecord {
+  id?: string;
   code: string;
   name: string;
   phone: string;
@@ -57,6 +60,7 @@ interface PhoneCallRecord {
 }
 
 interface RawCallRecord {
+  id?: string;
   code?: string;
   call_id?: string;
   display_name?: string;
@@ -119,8 +123,8 @@ export function PhoneApp({
       // Số điện thoại không có tên hoặc không lưu (is_saved = FALSE) thì không hiện trong danh bạ
       return rawName.length > 0 && isSaved;
     })
-    .map((item: RawPhoneContact, idx: number): PhoneContact => ({
-      id: item.contact_id || `c-${idx + 1}`,
+    .map((item: RawPhoneContact): PhoneContact => ({
+      id: item.id || "",
       name: (item.name || item.display_name || "").trim(),
       phone: item.phone_number || "",
       category: item.category || "Người quen",
@@ -192,6 +196,7 @@ export function PhoneApp({
         item.code || item.call_id || `CALL-${String(idx + 1).padStart(2, "0")}`;
 
       return {
+        id: item.id,
         code: callCode,
         name,
         phone,
@@ -361,77 +366,94 @@ export function PhoneApp({
             ) : (
               <div className="divide-y divide-[#E3E2E7]">
                 {displayedRecents.map((call: PhoneCallRecord, idx: number) => (
-                  <EvidenceAnchorItem key={call.code || idx} code={call.code}>
-                    <div className="h-[60px] pl-4 pr-4 py-[10px] flex items-center justify-between hover:bg-[#FAF9FE] active:bg-[#F2F2F7] cursor-pointer transition-colors">
-                      {/* Left: Contact Name + Call Direction Arrow on the right of name */}
-                      <div className="min-w-0 pr-3 flex flex-col justify-center">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={cn(
-                              "text-[17px] font-normal leading-tight truncate",
-                              call.isMissed
-                                ? "text-[#BA1A1A] font-medium"
-                                : "text-[#000000]",
-                            )}
-                          >
-                            {call.name}
-                          </span>
+                  <StudioEditableItem
+                    key={call.code || idx}
+                    type="call"
+                    id={call.id}
+                    data={{
+                      contact_name: call.name,
+                      phone_number: call.phone,
+                      call_type: call.isMissed
+                        ? "missed"
+                        : call.isOutgoing
+                          ? "outgoing"
+                          : "incoming",
+                      timestamp: call.time,
+                      duration: call.duration,
+                    }}
+                  >
+                    <EvidenceAnchorItem code={call.code}>
+                      <div className="h-[60px] pl-4 pr-4 py-[10px] flex items-center justify-between hover:bg-[#FAF9FE] active:bg-[#F2F2F7] cursor-pointer transition-colors">
+                        {/* Left: Contact Name + Call Direction Arrow on the right of name */}
+                        <div className="min-w-0 pr-3 flex flex-col justify-center">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={cn(
+                                "text-[17px] font-normal leading-tight truncate",
+                                call.isMissed
+                                  ? "text-[#BA1A1A] font-medium"
+                                  : "text-[#000000]",
+                              )}
+                            >
+                              {call.name}
+                            </span>
 
-                          {/* Missed count (red) */}
-                          {call.isMissed && call.missedCount > 1 && (
-                            <span className="text-[15px] font-normal text-[#BA1A1A]">
-                              ({call.missedCount})
+                            {/* Missed count (red) */}
+                            {call.isMissed && call.missedCount > 1 && (
+                              <span className="text-[15px] font-normal text-[#BA1A1A]">
+                                ({call.missedCount})
+                              </span>
+                            )}
+
+                            {/* Dấu gọi đi / gọi đến đẩy sang bên phải của liên hệ */}
+                            {!call.isMissed && call.isOutgoing && (
+                              <svg
+                                className="w-[11px] h-[11px] text-[#34C759] shrink-0"
+                                viewBox="0 0 11 11"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <path d="M1 10L10 1M10 1H3M10 1V8" />
+                              </svg>
+                            )}
+                            {!call.isMissed && call.isIncoming && (
+                              <svg
+                                className="w-[11px] h-[11px] text-[#007AFF] shrink-0"
+                                viewBox="0 0 11 11"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <path d="M10 1L1 10M1 10H8M1 10V3" />
+                              </svg>
+                            )}
+                          </div>
+
+                          {/* Sub-label: di động, nhà riêng, Cuộc gọi FaceTime... */}
+                          <div className="text-[13px] font-normal text-[#8E8E93] mt-0.5 leading-none">
+                            {call.type}
+                          </div>
+                        </div>
+
+                        {/* Right: [Thời lượng]  [Thời điểm] (ĐÃ BỎ ICON THÔNG TIN (i)) */}
+                        <div className="flex items-center gap-2 shrink-0 text-right">
+                          {call.duration && (
+                            <span className="text-[13px] font-mono font-normal text-[#8E8E93]">
+                              ({call.duration})
                             </span>
                           )}
-
-                          {/* Dấu gọi đi / gọi đến đẩy sang bên phải của liên hệ */}
-                          {!call.isMissed && call.isOutgoing && (
-                            <svg
-                              className="w-[11px] h-[11px] text-[#34C759] shrink-0"
-                              viewBox="0 0 11 11"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M1 10L10 1M10 1H3M10 1V8" />
-                            </svg>
-                          )}
-                          {!call.isMissed && call.isIncoming && (
-                            <svg
-                              className="w-[11px] h-[11px] text-[#007AFF] shrink-0"
-                              viewBox="0 0 11 11"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M10 1L1 10M1 10H8M1 10V3" />
-                            </svg>
-                          )}
-                        </div>
-
-                        {/* Sub-label: di động, nhà riêng, Cuộc gọi FaceTime... */}
-                        <div className="text-[13px] font-normal text-[#8E8E93] mt-0.5 leading-none">
-                          {call.type}
-                        </div>
-                      </div>
-
-                      {/* Right: [Thời lượng]  [Thời điểm] (ĐÃ BỎ ICON THÔNG TIN (i)) */}
-                      <div className="flex items-center gap-2 shrink-0 text-right">
-                        {call.duration && (
-                          <span className="text-[13px] font-mono font-normal text-[#8E8E93]">
-                            ({call.duration})
+                          <span className="text-[14px] font-normal text-[#8E8E93]">
+                            {call.time}
                           </span>
-                        )}
-                        <span className="text-[14px] font-normal text-[#8E8E93]">
-                          {call.time}
-                        </span>
+                        </div>
                       </div>
-                    </div>
-                  </EvidenceAnchorItem>
+                    </EvidenceAnchorItem>
+                  </StudioEditableItem>
                 ))}
               </div>
             )}
@@ -648,31 +670,41 @@ export function PhoneApp({
                               "?";
 
                             return (
-                              <div
-                                key={c.id}
-                                onClick={() => setSelectedContact(c)}
-                                className="h-[46px] px-4 flex items-center justify-between hover:bg-[#FAF9FE] active:bg-[#F2F2F7] cursor-pointer transition-colors gap-3"
+                              <StudioEditableItem
+                                key={c.id || `${c.name}-${c.phone}`}
+                                type="contact"
+                                id={c.id}
+                                data={{
+                                  name: c.name,
+                                  phone_number: c.phone,
+                                  category: c.category,
+                                }}
                               >
-                                <div className="flex items-center gap-3 min-w-0">
-                                  {avatarUrl ? (
-                                    <img
-                                      src={avatarUrl}
-                                      alt={c.name}
-                                      className="size-7 rounded-full object-cover shrink-0 border border-[#E3E2E7]"
-                                    />
-                                  ) : (
-                                    <div className="size-7 rounded-full bg-[#E5E5EA] text-[#636366] flex items-center justify-center text-xs font-semibold shrink-0">
-                                      {initial}
-                                    </div>
-                                  )}
-                                  <span className="text-[16px] font-normal text-[#1A1B1F] truncate">
-                                    {c.name}
+                                <div
+                                  onClick={() => setSelectedContact(c)}
+                                  className="h-[46px] px-4 flex items-center justify-between hover:bg-[#FAF9FE] active:bg-[#F2F2F7] cursor-pointer transition-colors gap-3"
+                                >
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    {avatarUrl ? (
+                                      <img
+                                        src={avatarUrl}
+                                        alt={c.name}
+                                        className="size-7 rounded-full object-cover shrink-0 border border-[#E3E2E7]"
+                                      />
+                                    ) : (
+                                      <div className="size-7 rounded-full bg-[#E5E5EA] text-[#636366] flex items-center justify-center text-xs font-semibold shrink-0">
+                                        {initial}
+                                      </div>
+                                    )}
+                                    <span className="text-[16px] font-normal text-[#1A1B1F] truncate">
+                                      {c.name}
+                                    </span>
+                                  </div>
+                                  <span className="text-[12px] text-[#8E8E93] shrink-0 font-mono">
+                                    {c.phone}
                                   </span>
                                 </div>
-                                <span className="text-[12px] text-[#8E8E93] shrink-0 font-mono">
-                                  {c.phone}
-                                </span>
-                              </div>
+                              </StudioEditableItem>
                             );
                           })}
                         </div>

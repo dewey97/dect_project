@@ -80,7 +80,14 @@ interface PresencePayload {
   readPhase?: RoomPhase | null;
 }
 
-type ActionResult = { success: boolean; error?: string; code?: string | null };
+type ActionResult = {
+  success: boolean;
+  error?: string;
+  code?: string | null;
+  phase?: RoomPhase;
+  caseId?: string;
+  roomCode?: string | null;
+};
 
 /** Trạng thái kết thúc phiên do server quyết định (để UI báo cho người chơi). */
 export type RoomExitReason =
@@ -690,7 +697,12 @@ export function RoomSyncProvider({ children }: { children: React.ReactNode }) {
       setIsConnecting(false);
       if (res.ok && res.data) {
         applySnapshot(res.data.snapshot, res.data.token);
-        return { success: true };
+        return {
+          success: true,
+          phase: res.data.snapshot.room.phase,
+          caseId: res.data.snapshot.room.caseId,
+          roomCode: res.data.snapshot.room.code,
+        };
       }
       setLastError(res.error);
       return { success: false, error: res.error ?? undefined, code: res.code };
@@ -724,7 +736,12 @@ export function RoomSyncProvider({ children }: { children: React.ReactNode }) {
       setIsConnecting(false);
       if (res.ok && res.data) {
         applySnapshot(res.data.snapshot, res.data.token);
-        return { success: true };
+        return {
+          success: true,
+          phase: res.data.snapshot.room.phase,
+          caseId: res.data.snapshot.room.caseId,
+          roomCode: res.data.snapshot.room.code,
+        };
       }
       setLastError(res.error);
       return { success: false, error: res.error ?? undefined, code: res.code };

@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { ShieldCheck } from "lucide-react";
 import type {
   Device,
   Conversation,
@@ -87,6 +86,7 @@ export interface PhoneSimulatorProps {
   frameless?: boolean;
   onClose?: () => void;
   onPinClue?: (clueId: string, metadata?: Record<string, unknown>) => void;
+  initialApp?: string;
 }
 
 const BASE_DEVICE: Device = {
@@ -118,7 +118,6 @@ function getCaseVictimDevice(): Partial<Device> {
     chassis: victim.device?.chassis || "iphone_classic",
     wallpaper_url: victim.device?.wallpaper_url,
     lockscreen_url: victim.device?.lockscreen_url,
-    selfie_url: victim.device?.selfie_url,
     status_bar: victim.device?.status_bar,
     lock_screen: victim.device?.lock_screen,
     settings_info: victim.device?.settings_info,
@@ -196,9 +195,7 @@ function PhoneScreenContent({
               <NotesApp notes={notes} onBackToHome={goHome} />
             )}
             {activeApp === "photos" && <PhotosApp onBackToHome={goHome} />}
-            {activeApp === "camera" && (
-              <CameraApp onBackToHome={goHome} selfieUrl={device.selfie_url} />
-            )}
+            {activeApp === "camera" && <CameraApp onBackToHome={goHome} />}
             {activeApp === "maps" && <MapsApp onBackToHome={goHome} />}
             {activeApp === "contacts" && (
               <PhoneApp initialTab="contacts" onBackToHome={goHome} />
@@ -239,18 +236,13 @@ function PhoneScreenContent({
                       <div className="flex justify-between border-b border-white/5 pb-2">
                         <span className="text-[#8E8E93]">Chủ sở hữu:</span>
                         <span className="font-semibold text-white">
-                          {sInfo.owner ||
-                            device.owner ||
-                            getActiveVictim()?.name ||
-                            "Nguyễn Văn Khang"}
+                          {sInfo.owner || getActiveVictim()?.name || "—"}
                         </span>
                       </div>
                       <div className="flex justify-between border-b border-white/5 pb-2">
                         <span className="text-[#8E8E93]">Kiểu máy:</span>
                         <span className="font-semibold">
-                          {sInfo.model ||
-                            device.label ||
-                            "iPhone 6s Plus (64GB, Space Gray)"}
+                          {sInfo.model || "—"}
                         </span>
                       </div>
                       <div className="flex justify-between border-b border-white/5 pb-2">
@@ -303,15 +295,6 @@ function PhoneScreenContent({
                           </span>
                         </div>
                       ))}
-                      <div className="flex justify-between pt-1">
-                        <span className="text-[#8E8E93]">
-                          Trích xuất pháp y:
-                        </span>
-                        <span className="text-[#30D158] font-bold flex items-center gap-1">
-                          <ShieldCheck className="size-3.5" /> Đã trích xuất dữ
-                          liệu
-                        </span>
-                      </div>
                     </div>
                   </div>
                 );
@@ -383,6 +366,7 @@ export function PhoneSimulator({
   frameless = false,
   onClose,
   onPinClue,
+  initialApp,
 }: PhoneSimulatorProps) {
   const activeDevice: Device = {
     ...BASE_DEVICE,
@@ -400,6 +384,9 @@ export function PhoneSimulator({
       files={files}
       onClose={onClose}
       onPinClue={onPinClue}
+      initialApp={
+        (initialApp as import("./core/phone-context").ActivePhoneApp) || null
+      }
     >
       <EvidenceAnchorProvider>
         <PhoneSimulatorShell
