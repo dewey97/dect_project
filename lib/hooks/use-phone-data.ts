@@ -1,7 +1,7 @@
 "use client";
 
 import { getActiveCaseId } from "@/lib/cases/case-characters";
-import { useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
 import { normalizeCaseId } from "@/lib/cases/case-id";
 import { caseIdFromPath } from "@/lib/play/routes";
 
@@ -20,6 +20,12 @@ const inFlightPromises: Record<
   Promise<{ success?: boolean; data?: unknown[]; error?: string }>
 > = {};
 const CACHE_TTL_MS = 3_000; // 3 seconds fresh cache (instant update)
+
+/** Studio đưa bản nháp chưa lưu vào preview điện thoại, theo tên tab. */
+export const PhoneDataOverrideContext = createContext<Record<
+  string,
+  unknown[]
+> | null>(null);
 
 /** Xóa cache sau khi Studio sửa dữ liệu, buộc lần mount lại gọi API. */
 export function invalidatePhoneDataCache(): void {
@@ -116,5 +122,9 @@ export function usePhoneData<T = any>(
     };
   }, [tab, caseId, reloadToken, isCacheFresh, cacheKey]);
 
+  const override = useContext(PhoneDataOverrideContext)?.[tab];
+  if (override) {
+    return { data: override as T[], loading: false, error: null, refetch };
+  }
   return { data, loading, error, refetch };
 }

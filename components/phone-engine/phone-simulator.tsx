@@ -87,6 +87,7 @@ export interface PhoneSimulatorProps {
   onClose?: () => void;
   onPinClue?: (clueId: string, metadata?: Record<string, unknown>) => void;
   initialApp?: string;
+  initialThreadKey?: string;
 }
 
 const BASE_DEVICE: Device = {
@@ -131,10 +132,12 @@ function PhoneScreenContent({
   frameless = false,
   onClose,
   apps: customApps,
+  initialThreadKey,
 }: {
   frameless?: boolean;
   onClose?: () => void;
   apps?: DbCasePhoneApp[];
+  initialThreadKey?: string;
 }) {
   const {
     device,
@@ -184,7 +187,12 @@ function PhoneScreenContent({
           />
         ) : activeApp ? (
           <div className="flex-1 min-h-0 flex flex-col h-full bg-black overflow-hidden">
-            {activeApp === "messages" && <MessagesApp onBackToHome={goHome} />}
+            {activeApp === "messages" && (
+              <MessagesApp
+                onBackToHome={goHome}
+                initialThreadKey={initialThreadKey}
+              />
+            )}
             {activeApp === "phone" && (
               <PhoneApp initialTab="keypad" onBackToHome={goHome} />
             )}
@@ -320,10 +328,12 @@ function PhoneSimulatorShell({
   frameless = false,
   onClose,
   apps,
+  initialThreadKey,
 }: {
   frameless?: boolean;
   onClose?: () => void;
   apps?: DbCasePhoneApp[];
+  initialThreadKey?: string;
 }) {
   const { isLocked, unlock, goHome, device } = usePhone();
 
@@ -347,7 +357,12 @@ function PhoneSimulatorShell({
       onHomePress={handleHomePress}
       wallpaperUrl={wallpaperUrl}
     >
-      <PhoneScreenContent frameless={frameless} onClose={onClose} apps={apps} />
+      <PhoneScreenContent
+        frameless={frameless}
+        onClose={onClose}
+        apps={apps}
+        initialThreadKey={initialThreadKey}
+      />
     </DeviceChassis>
   );
 }
@@ -367,6 +382,7 @@ export function PhoneSimulator({
   onClose,
   onPinClue,
   initialApp,
+  initialThreadKey,
 }: PhoneSimulatorProps) {
   const activeDevice: Device = {
     ...BASE_DEVICE,
@@ -393,6 +409,7 @@ export function PhoneSimulator({
           frameless={frameless}
           onClose={onClose}
           apps={apps}
+          initialThreadKey={initialThreadKey}
         />
       </EvidenceAnchorProvider>
     </PhoneProvider>

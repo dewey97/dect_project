@@ -4,6 +4,16 @@ All notable changes to the Detective Case System (dect_project) will be document
 
 ## [2026-12-11]
 
+### Phone Studio: biên tập tin nhắn gọn, xem trước trực tiếp
+
+- Tin nhắn: bỏ cột #, mã thread, ô tên người gửi và cột Đính kèm; vai trò chỉ còn Gửi/Nhận; chọn loại Chữ/Ảnh/Âm thanh bằng icon, ảnh/âm thanh tải lên hoặc dán URL.
+- Kéo-thả đổi thứ tự, chèn dòng giữa hai tin, Ctrl+Z / Ctrl+Y.
+- Giờ để trống = cùng giờ tin trên; ô trống hiện mờ giờ thừa hưởng, báo "Thiếu giờ" khi không có giờ nào.
+- Danh sách hội thoại (Studio và điện thoại) tự xếp theo tin mới nhất (`lib/phone/message-time.ts`), hiện giờ tin cuối; nút xóa hội thoại chuyển lên cạnh "Thêm dòng".
+- Bấm hội thoại thì điện thoại mở đúng hội thoại; bản nháp chưa lưu hiện ngay trên điện thoại (`PhoneDataOverrideContext`); lưu ở mọi panel làm mới điện thoại.
+- Danh bạ/Cuộc gọi: form thêm lên đầu; bỏ điền nhanh từ hồ sơ, avatar, cờ đã lưu/nghi vấn, trường manh mối.
+- Bỏ nút Edit mode và khung sửa nổi trên điện thoại.
+
 ### Checkpoint Studio: 2 chế độ, Chơi thử tại chỗ, bỏ Linter
 
 - Header có 2 chế độ riêng: **Câu hỏi** (câu hỏi, Kết luận, Hậu án) và **Bảng điều tra** (bảng toàn màn hình, Nhân vật). Bấm ghim nhân vật chỉ mở nhân vật, không nhảy sang câu hỏi.
@@ -11,6 +21,9 @@ All notable changes to the Detective Case System (dect_project) will be document
 - Bỏ hoàn toàn Linter (`case-linter.ts`, `case-lint-modal.tsx`) và chốt chặn xuất bản theo Linter trong `updateCase`.
 - Số câu trong Studio chỉ hiện "1, 2.1", bỏ chữ "Câu".
 - Phone: bỏ Selfie Camera Easter Egg (`selfie_url`); camera chỉ còn tiếng màn trập và nháy sáng.
+- Chơi thử trả lời đúng: hiện lời dẫn trong hộp (`reveal-screen.tsx`, dùng chung màn lời dẫn với game).
+- Bỏ nút ẩn/hiện câu hỏi: câu đã mở luôn hiện trên màn chơi.
+- Trắc nghiệm cho phép nhiều đáp án đúng (`correctAnswers`; `correctAnswer` giữ đáp án đầu cho dữ liệu cũ). Popup tự chuyển sang chọn nhiều khi có từ 2 đáp án đúng; chấm đúng khi chọn đủ và không thừa (`matchChoice`).
 
 ## [2026-12-10]
 

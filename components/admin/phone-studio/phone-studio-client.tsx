@@ -10,8 +10,6 @@ import {
   Image as ImageIcon,
   Edit3,
   Sliders,
-  Pencil,
-  Eye,
   Globe,
 } from "lucide-react";
 import type {
@@ -30,13 +28,16 @@ import type {
 
 import { DeviceForm } from "./device-form";
 import { AppLauncherEditor } from "./app-launcher-editor";
+import { MessagesEditor, type MessageThreadDraft } from "./messages-editor";
+import { CallsEditor } from "./calls-editor";
+import { ContactsEditor } from "./contacts-editor";
+import { PhotosEditor } from "./photos-editor";
+import { MiscEditors } from "./misc-editors";
 import { PhoneSimulator } from "@/components/phone-engine/phone-simulator";
 import {
-  StudioEditProvider,
-  useStudioEdit,
-} from "@/components/phone-engine/studio/studio-edit-context";
-import { StudioEditSheet } from "@/components/phone-engine/studio/studio-edit-sheet";
-import { invalidatePhoneDataCache } from "@/lib/hooks/use-phone-data";
+  invalidatePhoneDataCache,
+  PhoneDataOverrideContext,
+} from "@/lib/hooks/use-phone-data";
 
 type StudioTab =
   | "device"
@@ -95,7 +96,6 @@ export function PhoneStudioClient({
   initialNotes,
   initialBankTxs,
   initialHistory,
-  initialCharacters,
   checkpoints = [],
 }: PhoneStudioClientProps) {
   const caseId = initialCaseId;
@@ -103,13 +103,20 @@ export function PhoneStudioClient({
 
   const [device, setDevice] = useState<CaseCharacterDevice>(initialDevice);
   const [apps, setApps] = useState<DbCasePhoneApp[]>(initialApps);
-  const [messages] = useState<DbPhoneMessage[]>(initialMessages);
-  const [calls] = useState<DbPhoneCall[]>(initialCalls);
-  const [contacts] = useState<DbPhoneContact[]>(initialContacts);
-  const [photos] = useState<DbPhonePhoto[]>(initialPhotos);
+  const [messages, setMessages] = useState<DbPhoneMessage[]>(initialMessages);
+  const [calls, setCalls] = useState<DbPhoneCall[]>(initialCalls);
+  const [contacts, setContacts] = useState<DbPhoneContact[]>(initialContacts);
+  const [photos, setPhotos] = useState<DbPhonePhoto[]>(initialPhotos);
+  const [notes, setNotes] = useState<DbPhoneNote[]>(initialNotes);
+  const [bankTxs, setBankTxs] = useState<DbPhoneBankTx[]>(initialBankTxs);
+  const [history, setHistory] =
+    useState<DbPhoneBrowserHistory[]>(initialHistory);
 
   const [previewKey, setPreviewKey] = useState(0);
   const [initialApp, setInitialApp] = useState<string | undefined>(undefined);
+  const [initialThreadKey, setInitialThreadKey] = useState<string | undefined>(
+    undefined,
+  );
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -131,8 +138,15 @@ export function PhoneStudioClient({
     const appTab = APP_TABS.find((t) => t.id === tab);
     if (appTab) {
       setInitialApp(appTab.phoneApp);
+      setInitialThreadKey(undefined);
       setPreviewKey((k) => k + 1);
     }
+  }, []);
+
+  const handleThreadSelect = useCallback((threadKey: string) => {
+    setInitialApp("messages");
+    setInitialThreadKey(threadKey);
+    setPreviewKey((k) => k + 1);
   }, []);
 
   const previewDevice = useMemo(
@@ -158,66 +172,58 @@ export function PhoneStudioClient({
   );
 
   const [isBusy, setIsBusy] = useState(false);
-  const showDevicePanel = activeTab === "device";
-  const showAppsPanel = activeTab === "apps";
+
+  const [messageDraft, setMessageDraft] = useState<MessageThreadDraft | null>(
+    null,
+  );
+
+  // Saved messages with the open thread swapped for its unsaved draft.
+  const phoneDataOverride = useMemo(() => {
+    if (activeTab !== "messages" || !messageDraft) return null;
+    const { threadKey, threadName, threadPhone } = messageDraft;
+    const draftRows = messageDraft.messages
+      .filter((m) => m.body?.trim() || m.attachment_url)
+      .map((m, i) => ({
+        ...m,
+        id: m.id || m.clientKey,
+        case_slug: caseId,
+        thread_key: threadKey,
+        thread_name: threadName,
+        thread_phone: threadPhone,
+        slot_index: i,
+      }));
+    return {
+      messages: [
+        ...messages.filter((m) => m.thread_key !== threadKey),
+        ...draftRows,
+      ],
+    };
+  }, [activeTab, messageDraft, messages, caseId]);
 
   return (
-    <StudioEditProvider caseId={caseId} onDataChanged={handleDataChanged}>
+    <>
       <div
         data-studio-ready={isBusy ? "false" : "true"}
         className="flex flex-col h-full overflow-hidden bg-zinc-950 text-zinc-100 font-sans"
       >
-        {/* Main Layout: Sidebar + Content */}
         <div className="flex-1 min-h-0 flex overflow-hidden">
           {/* Sidebar */}
-          <div className="w-56 border-r border-zinc-800 bg-zinc-900/60 p-3 shrink-0 hidden md:flex flex-col space-y-4 overflow-y-auto">
-            <EditModeToggle />
+          <div className="w-48 border-r border-zinc-800 bg-zinc-900/60 p-3 shrink-0 hidden md:flex flex-col space-y-3 overflow-y-auto">
 
-            {/* Stats */}
-            <div className="bg-zinc-950/70 p-2.5 rounded-xl border border-zinc-800 space-y-1.5">
-              <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">
-                Overview
-              </span>
-              <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
-                <span className="text-zinc-500">Apps</span>
-                <span className="text-zinc-300 font-mono text-right">
-                  {apps.length}
-                </span>
-                <span className="text-zinc-500">Messages</span>
-                <span className="text-zinc-300 font-mono text-right">
-                  {messages.length}
-                </span>
-                <span className="text-zinc-500">Calls</span>
-                <span className="text-zinc-300 font-mono text-right">
-                  {calls.length}
-                </span>
-                <span className="text-zinc-500">Contacts</span>
-                <span className="text-zinc-300 font-mono text-right">
-                  {contacts.length}
-                </span>
-                <span className="text-zinc-500">Photos</span>
-                <span className="text-zinc-300 font-mono text-right">
-                  {photos.length}
-                </span>
-              </div>
-            </div>
-
-            {/* Nav */}
             <div className="space-y-0.5 flex-1">
               <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider px-2 pb-1 block">
                 Config
               </span>
-
               <SidebarTab
                 active={activeTab === "device"}
                 icon={Sliders}
-                label="Device & Chassis"
+                label="Device"
                 onClick={() => setActiveTab("device")}
               />
               <SidebarTab
                 active={activeTab === "apps"}
                 icon={Grid}
-                label={`App Launcher (${apps.length})`}
+                label="Apps"
                 onClick={() => setActiveTab("apps")}
               />
 
@@ -225,7 +231,6 @@ export function PhoneStudioClient({
               <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider px-2 pb-1 block">
                 Content
               </span>
-
               {APP_TABS.map((tab) => (
                 <SidebarTab
                   key={tab.id}
@@ -238,53 +243,97 @@ export function PhoneStudioClient({
             </div>
           </div>
 
-          {/* Content Area */}
+          {/* Content Area: Editor + Phone Preview */}
           <div className="flex-1 min-w-0 flex overflow-hidden">
-            {/* Device/Apps editor panel (shown when device or apps tab) */}
-            {(showDevicePanel || showAppsPanel) && (
-              <div className="w-full md:w-[480px] shrink-0 border-r border-zinc-800 overflow-y-auto p-4">
-                {showDevicePanel && (
-                  <DeviceForm
-                    caseId={caseId}
-                    initialDevice={device}
-                    onDeviceChange={(d) => setDevice(d)}
-                    onBusyChange={setIsBusy}
-                  />
-                )}
-                {showAppsPanel && (
-                  <AppLauncherEditor
-                    caseId={caseId}
-                    initialApps={apps}
-                    checkpoints={checkpoints}
-                    onAppsChange={(newApps) => setApps(newApps)}
-                    onBusyChange={setIsBusy}
-                  />
-                )}
-              </div>
-            )}
+            {/* Editor Panel */}
+            <div className="flex-1 min-w-0 border-r border-zinc-800 overflow-y-auto p-4 bg-zinc-950/60 flex flex-col">
+              {activeTab === "device" && (
+                <DeviceForm
+                  caseId={caseId}
+                  initialDevice={device}
+                  onDeviceChange={(d) => setDevice(d)}
+                  onBusyChange={setIsBusy}
+                />
+              )}
+              {activeTab === "apps" && (
+                <AppLauncherEditor
+                  caseId={caseId}
+                  initialApps={apps}
+                  checkpoints={checkpoints}
+                  onAppsChange={(a) => setApps(a)}
+                  onBusyChange={setIsBusy}
+                />
+              )}
+              {activeTab === "messages" && (
+                <MessagesEditor
+                  caseId={caseId}
+                  initialMessages={messages}
+                  onMessagesChange={(v) => { setMessages(v); handleDataChanged(); }}
+                  onBusyChange={setIsBusy}
+                  onThreadSelect={handleThreadSelect}
+                  onDraftChange={setMessageDraft}
+                />
+              )}
+              {activeTab === "calls" && (
+                <CallsEditor
+                  caseId={caseId}
+                  initialCalls={calls}
+                  onCallsChange={(v) => { setCalls(v); handleDataChanged(); }}
+                  onBusyChange={setIsBusy}
+                />
+              )}
+              {activeTab === "contacts" && (
+                <ContactsEditor
+                  caseId={caseId}
+                  initialContacts={contacts}
+                  onContactsChange={(v) => { setContacts(v); handleDataChanged(); }}
+                  onBusyChange={setIsBusy}
+                />
+              )}
+              {activeTab === "photos" && (
+                <PhotosEditor
+                  caseId={caseId}
+                  initialPhotos={photos}
+                  onPhotosChange={(v) => { setPhotos(v); handleDataChanged(); }}
+                  onBusyChange={setIsBusy}
+                />
+              )}
+              {(activeTab === "notes" || activeTab === "safari") && (
+                <MiscEditors
+                  caseId={caseId}
+                  initialNotes={notes}
+                  initialBankTxs={bankTxs}
+                  initialHistory={history}
+                  onNotesChange={(v) => { setNotes(v); handleDataChanged(); }}
+                  onBankChange={(v) => { setBankTxs(v); handleDataChanged(); }}
+                  onHistoryChange={(v) => { setHistory(v); handleDataChanged(); }}
+                  onBusyChange={setIsBusy}
+                />
+              )}
+            </div>
 
-            {/* Phone Preview / Side Editor Panel */}
-            <div className="flex-1 min-w-0 flex overflow-hidden bg-zinc-950/80 p-2 gap-2">
+            {/* Phone Preview */}
+            <div className="w-[340px] shrink-0 hidden lg:flex flex-col bg-zinc-950/80 p-2 items-center justify-center overflow-hidden">
               <div
                 key={previewKey}
-                className="flex-1 h-full flex items-center justify-center overflow-hidden"
+                className="w-full h-full flex items-center justify-center overflow-hidden"
               >
-                <PhoneSimulator
-                  device={previewDevice}
-                  apps={apps}
-                  frameless={false}
-                  initialApp={initialApp}
-                />
-              </div>
-              <div className="w-[380px] shrink-0 h-full flex flex-col overflow-hidden bg-zinc-900 border border-zinc-800 rounded-2xl shadow-xl">
-                <StudioEditSheet />
+                <PhoneDataOverrideContext value={phoneDataOverride}>
+                  <PhoneSimulator
+                    device={previewDevice}
+                    apps={apps}
+                    frameless={false}
+                    initialApp={initialApp}
+                    initialThreadKey={initialThreadKey}
+                  />
+                </PhoneDataOverrideContext>
               </div>
             </div>
           </div>
         </div>
       </div>
-      <StudioEditSheet />
-    </StudioEditProvider>
+
+    </>
   );
 }
 
@@ -339,34 +388,6 @@ function MobileTab({
       }`}
     >
       <Icon className="size-4" />
-    </button>
-  );
-}
-
-function EditModeToggle() {
-  const ctx = useStudioEdit();
-  if (!ctx) return null;
-  const { isEditMode, setEditMode } = ctx;
-
-  return (
-    <button
-      type="button"
-      onClick={() => setEditMode(!isEditMode)}
-      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-all ${
-        isEditMode
-          ? "bg-sky-500 text-white shadow-lg shadow-sky-500/25"
-          : "bg-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-700"
-      }`}
-    >
-      {isEditMode ? (
-        <>
-          <Pencil className="size-3" /> Edit Mode
-        </>
-      ) : (
-        <>
-          <Eye className="size-3" /> View Mode
-        </>
-      )}
     </button>
   );
 }

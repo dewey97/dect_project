@@ -141,26 +141,26 @@ function MessageForm({ data, setData }: FormProps) {
   const set = (k: string, v: unknown) => setData({ ...data, [k]: v });
   return (
     <div className="space-y-3">
-      <FieldRow label="Nội dung tin nhắn (Body)">
+      <FieldRow label="Body">
         <TextArea
           value={s("body")}
           onChange={(v) => set("body", v)}
-          placeholder="Nhập nội dung..."
+          placeholder="Message text..."
           rows={3}
         />
       </FieldRow>
       <div className="grid grid-cols-2 gap-3">
-        <FieldRow label="Vai trò (Role)">
+        <FieldRow label="Direction">
           <Select
             value={s("role") || "received"}
             onChange={(v) => set("role", v)}
             options={[
-              { value: "received", label: "Nhận (Trái)" },
-              { value: "sent", label: "Gửi (Phải)" },
+              { value: "received", label: "Received" },
+              { value: "sent", label: "Sent" },
             ]}
           />
         </FieldRow>
-        <FieldRow label="Thời gian (Timestamp)">
+        <FieldRow label="Time">
           <Input
             value={s("timestamp")}
             onChange={(v) => set("timestamp", v)}
@@ -168,13 +168,11 @@ function MessageForm({ data, setData }: FormProps) {
           />
         </FieldRow>
       </div>
-      <FieldRow label="Người gửi (Sender)">
-        <Input
-          value={s("sender")}
-          onChange={(v) => set("sender", v)}
-          placeholder="Tên người gửi"
-        />
-      </FieldRow>
+      <Toggle
+        checked={Boolean(data.is_clue)}
+        onChange={(v) => set("is_clue", v)}
+        label="Clue"
+      />
     </div>
   );
 }
@@ -317,22 +315,11 @@ function NoteForm({ data, setData }: FormProps) {
       <FieldRow label="Body">
         <TextArea value={s("body")} onChange={(v) => set("body", v)} rows={4} />
       </FieldRow>
-      <div className="grid grid-cols-2 gap-3">
-        <FieldRow label="Code">
-          <Input
-            value={s("code")}
-            onChange={(v) => set("code", v)}
-            placeholder="NOTE-001"
-          />
-        </FieldRow>
-        <div className="pt-5">
-          <Toggle
-            checked={Boolean(data.is_pinned)}
-            onChange={(v) => set("is_pinned", v)}
-            label="Pinned"
-          />
-        </div>
-      </div>
+      <Toggle
+        checked={Boolean(data.is_pinned)}
+        onChange={(v) => set("is_pinned", v)}
+        label="Pinned"
+      />
     </div>
   );
 }
@@ -386,17 +373,7 @@ const TYPE_TITLES: Record<string, string> = {
 
 export function StudioEditSheet() {
   const ctx = useStudioEdit();
-  if (!ctx || !ctx.editingItem) {
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-zinc-500 space-y-2">
-        <p className="text-xs">
-          Bật <span className="text-sky-400 font-semibold">Edit Mode</span> ở
-          cột trái và bấm vào bất kỳ tin nhắn, cuộc gọi, liên lạc, ảnh hoặc ghi
-          chú trong điện thoại để chỉnh sửa trực tiếp tại đây.
-        </p>
-      </div>
-    );
-  }
+  if (!ctx || !ctx.editingItem) return null;
   return <SheetInner key={ctx.editingItem.id || "new"} />;
 }
 
@@ -444,15 +421,9 @@ function SheetInner() {
           case "bank_tx":
             result = await upsertPhoneBankTransaction(payload as never);
             break;
-          case "message": {
-            const threadKey = String(data.thread_key || "");
-            if (!threadKey) {
-              setError("Thread key required");
-              return;
-            }
+          case "message":
             result = await upsertPhoneMessage(payload as never);
             break;
-          }
           default:
             setError("Unsupported type");
             return;
@@ -512,67 +483,81 @@ function SheetInner() {
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-zinc-900 overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 shrink-0">
-        <span className="text-xs font-semibold text-white uppercase tracking-wider">
-          {title}
-        </span>
-        <div className="flex items-center gap-1.5">
-          {editingItem.id && (
+    <>
+      {/* Backdrop */}
+      <div
+        className="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs"
+        onClick={closeEdit}
+      />
+
+      {/* Modal */}
+      <div className="fixed z-50 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md max-h-[80vh] flex flex-col bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-3 border-b border-zinc-800 shrink-0">
+          <span className="text-sm font-semibold text-white">{title}</span>
+          <div className="flex items-center gap-1.5">
+            {editingItem.id && (
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={isPending}
+                className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/20 cursor-pointer disabled:opacity-50"
+                title="Delete"
+              >
+                <Trash2 className="size-4" />
+              </button>
+            )}
             <button
               type="button"
-              onClick={handleDelete}
+              onClick={handleSave}
               disabled={isPending}
-              className="p-1.5 rounded-lg text-red-400 hover:bg-red-500/20 cursor-pointer disabled:opacity-50"
-              title="Xóa"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500 text-white text-xs font-semibold hover:bg-sky-400 cursor-pointer disabled:opacity-50"
             >
-              <Trash2 className="size-3.5" />
+              {isPending ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Save className="size-3.5" />
+              )}
+              Save
             </button>
+            <button
+              type="button"
+              onClick={closeEdit}
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        </div>
+
+        {error && (
+          <div className="mx-5 mt-3 px-3 py-2 rounded-lg bg-red-500/20 text-red-300 text-xs">
+            {error}
+          </div>
+        )}
+
+        {/* Form */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+          {editingItem.type === "message" && (
+            <MessageForm data={data} setData={setData} />
           )}
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={isPending}
-            className="flex items-center gap-1 px-3 py-1 rounded-lg bg-sky-500 text-white text-xs font-semibold hover:bg-sky-400 cursor-pointer disabled:opacity-50"
-          >
-            {isPending ? (
-              <Loader2 className="size-3 animate-spin" />
-            ) : (
-              <Save className="size-3" />
-            )}
-            Lưu
-          </button>
+          {editingItem.type === "call" && (
+            <CallForm data={data} setData={setData} />
+          )}
+          {editingItem.type === "contact" && (
+            <ContactForm data={data} setData={setData} />
+          )}
+          {editingItem.type === "photo" && (
+            <PhotoForm data={data} setData={setData} />
+          )}
+          {editingItem.type === "note" && (
+            <NoteForm data={data} setData={setData} />
+          )}
+          {editingItem.type === "browser_history" && (
+            <BrowserHistoryForm data={data} setData={setData} />
+          )}
         </div>
       </div>
-
-      {error && (
-        <div className="mx-4 mt-2 px-3 py-1.5 rounded-lg bg-red-500/20 text-red-300 text-xs">
-          {error}
-        </div>
-      )}
-
-      {/* Form */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-3">
-        {editingItem.type === "message" && (
-          <MessageForm data={data} setData={setData} />
-        )}
-        {editingItem.type === "call" && (
-          <CallForm data={data} setData={setData} />
-        )}
-        {editingItem.type === "contact" && (
-          <ContactForm data={data} setData={setData} />
-        )}
-        {editingItem.type === "photo" && (
-          <PhotoForm data={data} setData={setData} />
-        )}
-        {editingItem.type === "note" && (
-          <NoteForm data={data} setData={setData} />
-        )}
-        {editingItem.type === "browser_history" && (
-          <BrowserHistoryForm data={data} setData={setData} />
-        )}
-      </div>
-    </div>
+    </>
   );
 }

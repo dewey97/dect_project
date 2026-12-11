@@ -104,9 +104,11 @@ Giao diện quản trị 3 cột tại `app/(admin)/studio/phone/`:
 2. **Cột 2 — Editor Tabs chuyên biệt**:
    - **Thiết bị**: Đổi chassis (`iphone_classic`, `iphone_modern`, `android_vintage`), ảnh nền, pin, sóng. Không có mã mở khóa: màn khóa mở bằng chạm, không lưu passcode (migration 50).
    - **Launcher Apps**: Bật/tắt app, đổi tên, icon, toggle Dock, khóa app theo Checkpoint ID.
-   - **Tin nhắn**: Quản lý thread hội thoại, chat bubble `me`/`them`, đính kèm ảnh, gắn thẻ manh mối.
-   - **Cuộc gọi**: Lịch sử gọi, upload file ghi âm thoại `.mp3`/`.wav`.
-   - **Danh bạ**: Điền nhanh từ hồ sơ nhân vật (`DbCaseCharacter`), đánh dấu nghi vấn.
+   - **Tin nhắn**: Danh sách hội thoại tự xếp theo tin mới nhất (giống điện thoại, `lib/phone/message-time.ts`) và hiện giờ tin cuối. Mỗi dòng: giờ, Gửi/Nhận, nội dung, loại Chữ/Ảnh/Âm thanh (ảnh/âm thanh: tải lên hoặc dán URL). Kéo tay nắm để đổi thứ tự, nút + giữa hai dòng để chèn, Ctrl+Z / Ctrl+Y để hoàn tác. Tên người gửi tự lấy theo vai trò và tên hội thoại. Bấm hội thoại thì điện thoại mở đúng hội thoại đó; bản nháp chưa lưu hiện ngay trên điện thoại (`PhoneDataOverrideContext`).
+     - **Giờ để trống** = cùng giờ tin phía trên, không hiện dưới tin trên điện thoại. Ô trống hiện mờ giờ thừa hưởng (`↳ 14:30`); dòng không có giờ nào phía trên báo "Thiếu giờ". Giờ đọc được: `20:15`, `22/07 21:17`, `22/07/2016 20:30` (bỏ qua năm khi sắp xếp).
+     - Xóa hội thoại là xóa hẳn các dòng trong `phone_messages`, không có thùng rác.
+   - **Cuộc gọi**: Form thêm ở trên cùng: tên, số, loại Nhỡ/Đến/Đi, giờ, thời lượng (ẩn khi gọi nhỡ), ghi âm (tùy chọn). Không còn trường manh mối.
+   - **Danh bạ**: Form thêm ở trên cùng: họ tên, tên lưu trên máy, số, nhóm, ghi chú. Liên hệ có tên luôn là đã lưu (`is_saved = true`); không còn avatar, cờ nghi vấn, điền nhanh từ hồ sơ.
    - **Thư viện Ảnh**: Upload hàng loạt ảnh vào bucket `phone-assets`, gắn cờ chứng cứ phá án.
    - **Ghi chú & Khác**: Quản lý Notes, sao kê ngân hàng và lịch sử Safari.
 

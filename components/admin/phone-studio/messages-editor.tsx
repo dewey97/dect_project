@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { DbPhoneMessage } from "@/lib/types/database";
 import { slugifyVietnamese } from "@/lib/utils/text";
+import { threadSortKey } from "@/lib/phone/message-time";
 import {
   savePhoneMessagesBatch,
   deletePhoneThread,
@@ -25,6 +26,15 @@ interface MessagesEditorProps {
   initialMessages: DbPhoneMessage[];
   onMessagesChange: (messages: DbPhoneMessage[]) => void;
   onBusyChange?: (busy: boolean) => void;
+  onThreadSelect?: (threadKey: string) => void;
+  onDraftChange?: (draft: MessageThreadDraft | null) => void;
+}
+
+export interface MessageThreadDraft {
+  threadKey: string;
+  threadName: string;
+  threadPhone: string | null;
+  messages: DraftMessageItem[];
 }
 
 export interface DraftMessageItem extends BatchMessageItemInput {
@@ -85,7 +95,6 @@ function parsePastedBlock(
     .map((l) => l.trim())
     .filter(Boolean);
   const items: DraftMessageItem[] = [];
-  let lastTimestamp = "20:00";
 
   for (let i = 0; i < lines.length; i++) {
     let line = lines[i];
@@ -98,13 +107,13 @@ function parsePastedBlock(
     }
 
     // Bóc tách nhãn thời gian [20:15] hoặc (20:15)
-    let timestamp = lastTimestamp;
+    // No time on the line = same time as the previous message (left blank).
+    let timestamp = "";
     const timeMatch = line.match(
       /[\[\(]([0-9]{1,2}:[0-9]{2}|[0-9]{1,2}\/[0-9]{1,2}[^\]\)]*)[\]\)]/,
     );
     if (timeMatch) {
       timestamp = timeMatch[1].trim();
-      lastTimestamp = timestamp;
       line = line.replace(timeMatch[0], "").trim();
     }
 
@@ -176,6 +185,8 @@ export function MessagesEditor({
   initialMessages,
   onMessagesChange,
   onBusyChange,
+  onThreadSelect,
+  onDraftChange,
 }: MessagesEditorProps) {
   const [messages, setMessages] = useState<DbPhoneMessage[]>(initialMessages);
   const [activeThreadKey, setActiveThreadKey] = useState<string>("");
@@ -219,7 +230,12 @@ export function MessagesEditor({
       thread.messages.sort((a, b) => a.slot_index - b.slot_index);
     }
 
-    return Array.from(map.values());
+    // Same order as the phone: latest conversation first.
+    return Array.from(map.values()).sort(
+      (a, b) =>
+        threadSortKey(b.messages.map((m) => m.timestamp)) -
+        threadSortKey(a.messages.map((m) => m.timestamp)),
+    );
   }, [messages]);
 
   // Set active thread if not set
@@ -257,6 +273,74 @@ export function MessagesEditor({
       setHasUnsavedChanges(false);
     }
   }, [activeThreadKey, activeThread]);
+
+  // Undo / redo for the open thread's draft rows.
+  const undoStack = React.useRef<DraftMessageItem[][]>([]);
+  const redoStack = React.useRef<DraftMessageItem[][]>([]);
+  const lastTextEdit = React.useRef<{ key: string; at: number } | null>(null);
+
+  useEffect(() => {
+    undoStack.current = [];
+    redoStack.current = [];
+    lastTextEdit.current = null;
+  }, [activeThreadKey]);
+
+  // Snapshot the rows before a change. Typing in one field within 1s is one step;
+  // several updates fired by one click share the same snapshot.
+  const record = (textKey?: string) => {
+    const now = Date.now();
+    const last = lastTextEdit.current;
+    if (textKey && last?.key === textKey && now - last.at < 1000) {
+      last.at = now;
+      return;
+    }
+    lastTextEdit.current = textKey ? { key: textKey, at: now } : null;
+    if (undoStack.current.at(-1) === draftMessages) return;
+    undoStack.current.push(draftMessages);
+    if (undoStack.current.length > 100) undoStack.current.shift();
+    redoStack.current = [];
+  };
+
+  const undo = () => {
+    const prev = undoStack.current.pop();
+    if (!prev) return;
+    redoStack.current.push(draftMessages);
+    lastTextEdit.current = null;
+    setDraftMessages(prev);
+    setHasUnsavedChanges(true);
+  };
+
+  const redo = () => {
+    const next = redoStack.current.pop();
+    if (!next) return;
+    undoStack.current.push(draftMessages);
+    lastTextEdit.current = null;
+    setDraftMessages(next);
+    setHasUnsavedChanges(true);
+  };
+
+  const undoRef = React.useRef({ undo, redo });
+  undoRef.current = { undo, redo };
+
+  // Ctrl/Cmd+Z, Ctrl+Shift+Z, Ctrl+Y while focus is in the message rows (or nowhere).
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      const target = e.target as HTMLElement | null;
+      const inScope =
+        !target ||
+        target === document.body ||
+        !!target.closest("[data-undo-scope]");
+      if (!inScope) return;
+      e.preventDefault();
+      if (key === "y" || e.shiftKey) undoRef.current.redo();
+      else undoRef.current.undo();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // New Thread Form state
   const [isCreatingThread, setIsCreatingThread] = useState(false);
@@ -296,24 +380,43 @@ export function MessagesEditor({
     setNewThreadPhone("");
   };
 
-  // Add Message Row
-  const handleAddRow = () => {
-    const lastMsg = draftMessages[draftMessages.length - 1];
+  // Insert a new row at `at` (defaults to the end), alternating role from the row above.
+  const handleInsertRow = (at: number = draftMessages.length) => {
+    const prevMsg = draftMessages[at - 1];
     const newRole: "sent" | "received" =
-      lastMsg?.role === "received" ? "sent" : "received";
-    const newSender =
-      newRole === "sent" ? "Nạn nhân" : threadName || "Đối tượng";
+      prevMsg?.role === "received" ? "sent" : "received";
 
     const newItem: DraftMessageItem = {
       clientKey: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      sender: newSender,
+      sender: newRole === "sent" ? "Nạn nhân" : threadName || "Đối tượng",
       role: newRole,
       body: "",
-      timestamp: lastMsg?.timestamp || "20:00",
+      // Blank = same time as the message above; type a time when it changes.
+      timestamp: at === 0 ? draftMessages[0]?.timestamp || "" : "",
       is_clue: false,
     };
 
-    setDraftMessages((prev) => [...prev, newItem]);
+    record();
+    setDraftMessages((prev) => [
+      ...prev.slice(0, at),
+      newItem,
+      ...prev.slice(at),
+    ]);
+    setHasUnsavedChanges(true);
+  };
+
+  const handleAddRow = () => handleInsertRow();
+
+  // Move row `from` so it ends up at index `to`.
+  const handleReorderRow = (from: number, to: number) => {
+    if (from === to) return;
+    record();
+    setDraftMessages((prev) => {
+      const next = [...prev];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item);
+      return next;
+    });
     setHasUnsavedChanges(true);
   };
 
@@ -323,6 +426,9 @@ export function MessagesEditor({
     field: keyof DraftMessageItem,
     value: unknown,
   ) => {
+    const isText =
+      field === "body" || field === "timestamp" || field === "attachment_url";
+    record(isText ? `${draftMessages[index]?.clientKey}:${field}` : undefined);
     setDraftMessages((prev) => {
       const next = [...prev];
       next[index] = { ...next[index], [field]: value };
@@ -336,6 +442,7 @@ export function MessagesEditor({
     const targetIndex = direction === "up" ? index - 1 : index + 1;
     if (targetIndex < 0 || targetIndex >= draftMessages.length) return;
 
+    record();
     setDraftMessages((prev) => {
       const next = [...prev];
       const temp = next[index];
@@ -348,6 +455,7 @@ export function MessagesEditor({
 
   // Delete Row
   const handleDeleteRow = (index: number) => {
+    record();
     setDraftMessages((prev) => prev.filter((_, i) => i !== index));
     setHasUnsavedChanges(true);
   };
@@ -360,6 +468,7 @@ export function MessagesEditor({
       return;
     }
 
+    record();
     setDraftMessages((prev) => [...prev, ...parsed]);
     setHasUnsavedChanges(true);
     setPasteRawText("");
@@ -370,6 +479,30 @@ export function MessagesEditor({
     });
     setTimeout(() => setStatusMsg({ type: "idle" }), 3000);
   };
+
+  // Sender is no longer edited by hand: derive it from role and thread name.
+  const resolveSender = (m: DraftMessageItem) => {
+    if (m.role === "sent") return m.sender || "Nạn nhân";
+    const name = threadName.trim() || activeThreadKey;
+    if (!m.sender || m.sender === activeThread?.thread_name) return name;
+    return m.sender;
+  };
+
+  // Live preview: push the unsaved draft of the open thread to the phone.
+  useEffect(() => {
+    if (!onDraftChange) return;
+    if (!activeThreadKey) {
+      onDraftChange(null);
+      return;
+    }
+    onDraftChange({
+      threadKey: activeThreadKey,
+      threadName: threadName.trim() || activeThreadKey,
+      threadPhone: threadPhone.trim() || null,
+      messages: draftMessages.map((m) => ({ ...m, sender: resolveSender(m) })),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeThreadKey, threadName, threadPhone, draftMessages, onDraftChange]);
 
   // Batch Save Thread Messages
   const handleSaveBatch = () => {
@@ -383,7 +516,7 @@ export function MessagesEditor({
         .filter((m) => (m.body && m.body.trim().length > 0) || m.attachment_url)
         .map((m) => ({
           id: m.id,
-          sender: m.sender,
+          sender: resolveSender(m),
           role: m.role,
           body: m.body,
           timestamp: m.timestamp,
@@ -500,19 +633,13 @@ export function MessagesEditor({
   };
 
   return (
-    <div className="space-y-4 text-sm">
+    <div className="flex flex-col h-full min-h-0 gap-3 text-sm">
       {/* Header Bar */}
-      <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
-        <div>
-          <h2 className="text-base font-semibold text-zinc-100 flex items-center gap-2">
-            <MessageSquare className="size-4 text-emerald-400" />
-            Biên tập Tin nhắn Hàng loạt (Batch Messages Editor)
-          </h2>
-          <p className="text-xs text-zinc-400 mt-0.5">
-            Tin nhắn &amp; Hội thoại — Soạn thảo dạng bảng, dán kịch bản hội
-            thoại nhanh, chuẩn hóa vai trò người gửi và ghim manh mối
-          </p>
-        </div>
+      <div className="flex items-center justify-between shrink-0">
+        <h2 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
+          <MessageSquare className="size-4 text-emerald-400" />
+          Messages
+        </h2>
         {activeThreadKey && (
           <button
             type="button"
@@ -520,12 +647,16 @@ export function MessagesEditor({
             disabled={isPending}
             className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-white font-medium text-xs transition-all disabled:opacity-50 cursor-pointer shadow-sm ${
               hasUnsavedChanges
-                ? "bg-emerald-600 hover:bg-emerald-500 animate-pulse"
+                ? "bg-emerald-600 hover:bg-emerald-500"
                 : "bg-zinc-700 hover:bg-zinc-600"
             }`}
           >
             <Save className="size-3.5" />
-            {isPending ? "Đang lưu..." : "Lưu hội thoại (Batch)"}
+            {isPending
+              ? "Đang lưu..."
+              : hasUnsavedChanges
+                ? "Lưu thay đổi"
+                : "Đã lưu"}
           </button>
         )}
       </div>
@@ -544,48 +675,55 @@ export function MessagesEditor({
       )}
 
       {/* 2-Pane Split: Left Thread List | Right Active Thread Table Editor */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 min-h-[520px]">
+      <div className="flex-1 min-h-[480px] grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-3">
         {/* LEFT COLUMN: Thread List (w-1/4) */}
         <MessagesThreadList
-  threads={threads}
-  setIsCreatingThread={setIsCreatingThread}
-  isCreatingThread={isCreatingThread}
-  newThreadName={newThreadName}
-  setNewThreadName={setNewThreadName}
-  newThreadPhone={newThreadPhone}
-  setNewThreadPhone={setNewThreadPhone}
-  handleStartCreateThread={handleStartCreateThread}
-  activeThreadKey={activeThreadKey}
-  setActiveThreadKey={setActiveThreadKey}
-  handleDeleteThread={handleDeleteThread}
-/>
+          threads={threads}
+          setIsCreatingThread={setIsCreatingThread}
+          isCreatingThread={isCreatingThread}
+          newThreadName={newThreadName}
+          setNewThreadName={setNewThreadName}
+          newThreadPhone={newThreadPhone}
+          setNewThreadPhone={setNewThreadPhone}
+          handleStartCreateThread={handleStartCreateThread}
+          activeThreadKey={activeThreadKey}
+          setActiveThreadKey={(key: string) => {
+            setActiveThreadKey(key);
+            onThreadSelect?.(key);
+          }}
+        />
 
         {/* RIGHT COLUMN: Table-Based Message Batch Editor (w-3/4) */}
         <MessagesThreadPanel
-  activeThreadKey={activeThreadKey}
-  threadName={threadName}
-  setThreadName={setThreadName}
-  setHasUnsavedChanges={setHasUnsavedChanges}
-  threadPhone={threadPhone}
-  setThreadPhone={setThreadPhone}
-  setIsPasteModalOpen={setIsPasteModalOpen}
-  handleAddRow={handleAddRow}
-  draftMessages={draftMessages}
-  handleMoveRow={handleMoveRow}
-  handleUpdateRow={handleUpdateRow}
-  handleUploadAttachment={handleUploadAttachment}
-  handleDeleteRow={handleDeleteRow}
-/>
+          activeThreadKey={activeThreadKey}
+          threadName={threadName}
+          setThreadName={setThreadName}
+          setHasUnsavedChanges={setHasUnsavedChanges}
+          threadPhone={threadPhone}
+          setThreadPhone={setThreadPhone}
+          setIsPasteModalOpen={setIsPasteModalOpen}
+          handleAddRow={handleAddRow}
+          draftMessages={draftMessages}
+          handleMoveRow={handleMoveRow}
+          handleReorderRow={handleReorderRow}
+          handleInsertRow={handleInsertRow}
+          handleUpdateRow={handleUpdateRow}
+          handleUploadAttachment={handleUploadAttachment}
+          handleDeleteRow={handleDeleteRow}
+          handleDeleteThread={() =>
+            handleDeleteThread(activeThreadKey, threadName || activeThreadKey)
+          }
+        />
       </div>
 
       {/* QUICK PASTE TEXT MODAL */}
       {isPasteModalOpen && (
         <MessagesPasteModal
-  setIsPasteModalOpen={setIsPasteModalOpen}
-  pasteRawText={pasteRawText}
-  setPasteRawText={setPasteRawText}
-  handleApplyPastedBlock={handleApplyPastedBlock}
-/>
+          setIsPasteModalOpen={setIsPasteModalOpen}
+          pasteRawText={pasteRawText}
+          setPasteRawText={setPasteRawText}
+          handleApplyPastedBlock={handleApplyPastedBlock}
+        />
       )}
     </div>
   );

@@ -1,26 +1,19 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   MessageSquare,
   Plus,
   Trash2,
-  ArrowUp,
-  ArrowDown,
+  GripVertical,
   ClipboardPaste,
-  Phone,
-  Paperclip,
+  Upload,
+  Type,
+  Image as ImageIcon,
+  Music,
 } from "lucide-react";
-import type { DbPhoneMessage } from "@/lib/types/database";
-import { slugifyVietnamese } from "@/lib/utils/text";
-import {
-  savePhoneMessagesBatch,
-  deletePhoneThread,
-  uploadPhoneAsset,
-  type BatchMessageItemInput,
-} from "@/lib/actions/phone-actions";
-import { MessagesPasteModal } from "./messages-paste-modal";
 import type { DraftMessageItem } from "./messages-editor";
+import { effectiveTimestamps } from "@/lib/phone/message-time";
 
 export interface MessagesThreadPanelProps {
   activeThreadKey: string;
@@ -33,10 +26,39 @@ export interface MessagesThreadPanelProps {
   handleAddRow: () => void;
   draftMessages: DraftMessageItem[];
   handleMoveRow: (index: number, direction: "up" | "down") => void;
-  handleUpdateRow: (index: number, field: keyof DraftMessageItem, value: unknown) => void;
-  handleUploadAttachment: (e: React.ChangeEvent<HTMLInputElement>, index: number) => Promise<void>;
+  handleReorderRow: (from: number, to: number) => void;
+  handleInsertRow: (at: number) => void;
+  handleUpdateRow: (
+    index: number,
+    field: keyof DraftMessageItem,
+    value: unknown,
+  ) => void;
+  handleUploadAttachment: (
+    e: React.ChangeEvent<HTMLInputElement>,
+    index: number,
+  ) => Promise<void>;
   handleDeleteRow: (index: number) => void;
+  handleDeleteThread: () => void;
 }
+
+type ContentKind = "text" | "image" | "audio";
+
+const KINDS: { value: ContentKind; label: string; icon: typeof Type }[] = [
+  { value: "text", label: "Chữ", icon: Type },
+  { value: "image", label: "Ảnh", icon: ImageIcon },
+  { value: "audio", label: "Âm thanh", icon: Music },
+];
+
+function kindOf(msg: DraftMessageItem): ContentKind {
+  if (msg.attachment_type === "audio") return "audio";
+  if (msg.attachment_type === "image" || msg.attachment_type === "video")
+    return "image";
+  return "text";
+}
+
+// Borderless field: shows a surface only on hover/focus.
+const fieldClass =
+  "bg-transparent rounded px-1.5 py-1 text-zinc-100 placeholder:text-zinc-600 hover:bg-zinc-800/60 focus:bg-zinc-800 focus:outline-none focus:ring-1 focus:ring-sky-500/60";
 
 export function MessagesThreadPanel({
   activeThreadKey,
@@ -49,369 +71,411 @@ export function MessagesThreadPanel({
   handleAddRow,
   draftMessages,
   handleMoveRow,
+  handleReorderRow,
+  handleInsertRow,
   handleUpdateRow,
   handleUploadAttachment,
   handleDeleteRow,
+  handleDeleteThread,
 }: MessagesThreadPanelProps) {
+  // Drag state: a row only becomes draggable while its grip is pressed,
+  // so selecting text inside the textarea still works.
+  const [armedRow, setArmedRow] = useState<number | null>(null);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dropAt, setDropAt] = useState<number | null>(null);
+
+  const resetDrag = () => {
+    setArmedRow(null);
+    setDragFrom(null);
+    setDropAt(null);
+  };
+
+  const commitDrop = () => {
+    if (dragFrom !== null && dropAt !== null) {
+      handleReorderRow(dragFrom, dropAt > dragFrom ? dropAt - 1 : dropAt);
+    }
+    resetDrag();
+  };
+
+  if (!activeThreadKey) {
+    return (
+      <div className="min-w-0 flex flex-col items-center justify-center text-zinc-500 p-8 text-center">
+        <MessageSquare className="size-7 mb-2 opacity-40" />
+        <p className="text-xs">Chọn hoặc tạo một hội thoại.</p>
+      </div>
+    );
+  }
+
+  const setKind = (idx: number, kind: ContentKind) => {
+    if (kind === "text") {
+      handleUpdateRow(idx, "attachment_type", null);
+      handleUpdateRow(idx, "attachment_url", null);
+      handleUpdateRow(idx, "attachment_duration", null);
+      return;
+    }
+    if (kindOf(draftMessages[idx]) !== kind) {
+      handleUpdateRow(idx, "body", "");
+      handleUpdateRow(idx, "attachment_type", kind);
+      handleUpdateRow(idx, "attachment_url", null);
+      handleUpdateRow(
+        idx,
+        "attachment_duration",
+        kind === "audio" ? "0:08" : null,
+      );
+    }
+  };
+
+  // Space between rows: drop target while dragging, "insert row" button otherwise.
+  // What a blank time cell resolves to (time of the nearest message above).
+  const inheritedTimes = effectiveTimestamps(
+    draftMessages.map((m) => m.timestamp),
+  );
+
+  const renderGap = (index: number) => {
+    const dragging = dragFrom !== null;
+    const isDropTarget =
+      dragging &&
+      dropAt === index &&
+      index !== dragFrom &&
+      index !== dragFrom + 1;
+    return (
+      <div
+        className="group/gap relative h-2 flex items-center"
+        onDragOver={(e) => {
+          if (!dragging) return;
+          e.preventDefault();
+          setDropAt(index);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          commitDrop();
+        }}
+      >
+        <div
+          className={`h-0.5 w-full rounded-full ${
+            isDropTarget
+              ? "bg-sky-500"
+              : dragging
+                ? "bg-transparent"
+                : "bg-transparent group-hover/gap:bg-zinc-700/70"
+          }`}
+        />
+        {!dragging && (
+          <button
+            type="button"
+            onClick={() => handleInsertRow(index)}
+            aria-label="Chèn dòng ở đây"
+            title="Chèn dòng ở đây"
+            className="absolute left-1/2 -translate-x-1/2 size-4 rounded-full bg-zinc-800 text-zinc-300 hover:bg-sky-600 hover:text-white flex items-center justify-center opacity-0 group-hover/gap:opacity-100 focus:opacity-100 cursor-pointer"
+          >
+            <Plus className="size-3" />
+          </button>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <div className="md:col-span-3 bg-zinc-900/60 border border-zinc-800 rounded-xl p-4 flex flex-col space-y-4">
-          {!activeThreadKey ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-zinc-500 p-8 text-center">
-              <MessageSquare className="size-8 mb-2 opacity-40 text-zinc-400" />
-              <p className="text-sm">
-                Chọn một đoạn hội thoại bên trái hoặc tạo mới để bắt đầu biên
-                tập hàng loạt.
-              </p>
-            </div>
-          ) : (
-            <>
-              {/* Thread Info Bar & Actions */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-zinc-800">
-                <div className="flex items-center gap-3 flex-1 min-w-[240px]">
-                  <div className="flex-1 max-w-[220px]">
-                    <label className="block text-[10px] font-medium text-zinc-400 mb-0.5">
-                      Tên người trò chuyện
-                    </label>
-                    <input
-                      type="text"
-                      value={threadName}
-                      onChange={(e) => {
-                        setThreadName(e.target.value);
-                        setHasUnsavedChanges(true);
-                      }}
-                      className="w-full px-2.5 py-1 bg-zinc-950 border border-zinc-700 rounded-lg text-xs font-semibold text-zinc-100 focus:outline-none focus:border-sky-500"
-                    />
-                  </div>
-                  <div className="flex-1 max-w-[180px]">
-                    <label className="block text-[10px] font-medium text-zinc-400 mb-0.5 flex items-center gap-1">
-                      <Phone className="size-2.5" /> Số thuê bao
-                    </label>
-                    <input
-                      type="text"
-                      value={threadPhone}
-                      onChange={(e) => {
-                        setThreadPhone(e.target.value);
-                        setHasUnsavedChanges(true);
-                      }}
-                      placeholder="09xx.xxx.xxx"
-                      className="w-full px-2.5 py-1 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-sky-500"
-                    />
-                  </div>
-                  <div className="text-[11px] text-zinc-500 font-mono pt-3">
-                    Key: {activeThreadKey}
-                  </div>
-                </div>
+    <div className="min-w-0 flex flex-col h-full min-h-0">
+      {/* Thread info + actions */}
+      <div className="flex flex-wrap items-center gap-2 pb-2 shrink-0">
+        <input
+          type="text"
+          value={threadName}
+          onChange={(e) => {
+            setThreadName(e.target.value);
+            setHasUnsavedChanges(true);
+          }}
+          placeholder="Tên"
+          aria-label="Tên người trò chuyện"
+          size={Math.max(threadName.length, 6)}
+          className={`${fieldClass} text-sm font-semibold max-w-[16rem]`}
+        />
+        <input
+          type="text"
+          value={threadPhone}
+          onChange={(e) => {
+            setThreadPhone(e.target.value);
+            setHasUnsavedChanges(true);
+          }}
+          placeholder="Số điện thoại"
+          aria-label="Số điện thoại"
+          size={Math.max(threadPhone.length, 12)}
+          className={`${fieldClass} text-xs font-mono text-zinc-400 max-w-[11rem]`}
+        />
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsPasteModalOpen(true)}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium cursor-pointer"
-                    title="Dán nhanh khối văn bản hội thoại"
-                  >
-                    <ClipboardPaste className="size-3.5 text-sky-400" />
-                    Dán kịch bản
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleAddRow}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-950/80 border border-sky-700/60 hover:bg-sky-900 text-sky-200 text-xs font-medium cursor-pointer"
-                  >
-                    <Plus className="size-3.5" />
-                    Thêm dòng
-                  </button>
-                </div>
-              </div>
-
-              {/* Messages Table */}
-              <div className="flex-1 overflow-x-auto overflow-y-auto max-h-[520px] rounded-lg border border-zinc-800 bg-zinc-950/50">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead className="bg-zinc-900/90 text-zinc-400 uppercase tracking-wider text-[10px] sticky top-0 z-10 border-b border-zinc-800">
-                    <tr>
-                      <th className="py-2 px-2 w-12 text-center">#</th>
-                      <th className="py-2 px-2 w-24">Giờ (Time)</th>
-                      <th className="py-2 px-2 w-36">Người gửi / Vai trò</th>
-                      <th className="py-2 px-2 min-w-[200px]">
-                        Nội dung tin nhắn
-                      </th>
-                      <th className="py-2 px-2 w-32">Đính kèm</th>
-                      <th className="py-2 px-2 w-28 text-center">Manh mối</th>
-                      <th className="py-2 px-2 w-16 text-center">Xóa</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-800/80">
-                    {draftMessages.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={7}
-                          className="py-8 text-center text-zinc-500 text-xs"
-                        >
-                          Chưa có tin nhắn nào trong hội thoại này. Bấm
-                          &quot;Thêm dòng&quot; hoặc &quot;Dán kịch bản&quot; để
-                          nạp dữ liệu.
-                        </td>
-                      </tr>
-                    ) : (
-                      draftMessages.map((msg, idx) => {
-                        const isSent = msg.role === "sent";
-
-                        return (
-                          <tr
-                            key={msg.clientKey || idx}
-                            className={`group hover:bg-zinc-900/40 transition-colors ${
-                              msg.is_clue ? "bg-amber-950/20" : ""
-                            }`}
-                          >
-                            {/* STT & Di chuyển */}
-                            <td className="py-2 px-1 text-center font-mono text-[11px] text-zinc-500 whitespace-nowrap">
-                              <div className="flex items-center justify-center gap-0.5">
-                                <span>{idx + 1}</span>
-                                <div className="flex flex-col ml-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleMoveRow(idx, "up")}
-                                    disabled={idx === 0}
-                                    className="p-0.5 hover:text-sky-400 disabled:opacity-20 cursor-pointer"
-                                    title="Di chuyển lên"
-                                  >
-                                    <ArrowUp className="size-2.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleMoveRow(idx, "down")}
-                                    disabled={idx === draftMessages.length - 1}
-                                    className="p-0.5 hover:text-sky-400 disabled:opacity-20 cursor-pointer"
-                                    title="Di chuyển xuống"
-                                  >
-                                    <ArrowDown className="size-2.5" />
-                                  </button>
-                                </div>
-                              </div>
-                            </td>
-
-                            {/* Giờ (Time) */}
-                            <td className="py-2 px-2">
-                              <input
-                                type="text"
-                                value={msg.timestamp || ""}
-                                onChange={(e) =>
-                                  handleUpdateRow(
-                                    idx,
-                                    "timestamp",
-                                    e.target.value,
-                                  )
-                                }
-                                placeholder="20:15"
-                                className="w-full px-1.5 py-1 bg-zinc-900 border border-zinc-700/80 rounded text-[11px] text-zinc-200 focus:outline-none focus:border-sky-500 font-mono"
-                              />
-                            </td>
-
-                            {/* Người gửi / Vai trò */}
-                            <td className="py-2 px-2 space-y-1">
-                              <input
-                                type="text"
-                                value={msg.sender || ""}
-                                onChange={(e) =>
-                                  handleUpdateRow(idx, "sender", e.target.value)
-                                }
-                                placeholder={isSent ? "Nạn nhân" : threadName}
-                                className="w-full px-1.5 py-1 bg-zinc-900 border border-zinc-700/80 rounded text-[11px] text-zinc-200 focus:outline-none focus:border-sky-500"
-                              />
-                              <div className="flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    handleUpdateRow(idx, "role", "sent");
-                                    if (
-                                      !msg.sender ||
-                                      msg.sender === threadName
-                                    ) {
-                                      handleUpdateRow(
-                                        idx,
-                                        "sender",
-                                        "Nạn nhân",
-                                      );
-                                    }
-                                  }}
-                                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold cursor-pointer ${
-                                    isSent
-                                      ? "bg-blue-600 text-white"
-                                      : "bg-zinc-800 text-zinc-400 hover:text-zinc-200"
-                                  }`}
-                                >
-                                  Gửi đi (me)
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    handleUpdateRow(idx, "role", "received");
-                                    if (msg.sender === "Nạn nhân") {
-                                      handleUpdateRow(
-                                        idx,
-                                        "sender",
-                                        threadName,
-                                      );
-                                    }
-                                  }}
-                                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold cursor-pointer ${
-                                    !isSent
-                                      ? "bg-emerald-600 text-white"
-                                      : "bg-zinc-800 text-zinc-400 hover:text-zinc-200"
-                                  }`}
-                                >
-                                  Nhận (them)
-                                </button>
-                              </div>
-                            </td>
-
-                            {/* Nội dung */}
-                            <td className="py-2 px-2">
-                              <textarea
-                                rows={2}
-                                value={msg.body || ""}
-                                onChange={(e) =>
-                                  handleUpdateRow(idx, "body", e.target.value)
-                                }
-                                placeholder="Nhập nội dung tin nhắn..."
-                                className="w-full px-2 py-1 bg-zinc-900 border border-zinc-700/80 rounded text-xs text-zinc-100 focus:outline-none focus:border-sky-500 resize-y min-h-[38px]"
-                              />
-                            </td>
-
-                            {/* Đính kèm */}
-                            <td className="py-2 px-2 space-y-1">
-                              <div className="flex items-center gap-1">
-                                <input
-                                  type="text"
-                                  value={msg.attachment_url || ""}
-                                  onChange={(e) =>
-                                    handleUpdateRow(
-                                      idx,
-                                      "attachment_url",
-                                      e.target.value,
-                                    )
-                                  }
-                                  placeholder="URL ảnh / audio..."
-                                  className="w-full px-1.5 py-1 bg-zinc-900 border border-zinc-700/80 rounded text-[10px] text-zinc-300 focus:outline-none focus:border-sky-500 font-mono truncate"
-                                />
-                                <label className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 cursor-pointer shrink-0">
-                                  <Paperclip className="size-3" />
-                                  <input
-                                    type="file"
-                                    className="hidden"
-                                    accept="image/*,audio/*"
-                                    onChange={(e) =>
-                                      handleUploadAttachment(e, idx)
-                                    }
-                                  />
-                                </label>
-                              </div>
-                              {msg.attachment_url && (
-                                <div className="flex items-center gap-1.5 text-[10px] text-zinc-400">
-                                  <select
-                                    value={msg.attachment_type || "image"}
-                                    onChange={(e) =>
-                                      handleUpdateRow(
-                                        idx,
-                                        "attachment_type",
-                                        e.target.value,
-                                      )
-                                    }
-                                    className="bg-zinc-900 border border-zinc-700 rounded px-1 py-0.5 text-[10px] text-zinc-200"
-                                  >
-                                    <option value="image">Ảnh</option>
-                                    <option value="audio">Âm thanh</option>
-                                    <option value="video">Video</option>
-                                  </select>
-                                  {msg.attachment_type === "audio" && (
-                                    <input
-                                      type="text"
-                                      value={msg.attachment_duration || "0:08"}
-                                      onChange={(e) =>
-                                        handleUpdateRow(
-                                          idx,
-                                          "attachment_duration",
-                                          e.target.value,
-                                        )
-                                      }
-                                      placeholder="0:08"
-                                      className="w-12 px-1 py-0.5 bg-zinc-900 border border-zinc-700 rounded text-[10px] text-zinc-300 font-mono"
-                                    />
-                                  )}
-                                </div>
-                              )}
-                            </td>
-
-                            {/* Manh mối phá án */}
-                            <td className="py-2 px-2 text-center">
-                              <label className="inline-flex items-center gap-1 cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  checked={Boolean(msg.is_clue)}
-                                  onChange={(e) =>
-                                    handleUpdateRow(
-                                      idx,
-                                      "is_clue",
-                                      e.target.checked,
-                                    )
-                                  }
-                                  className="rounded border-zinc-700 text-amber-500 focus:ring-0 cursor-pointer"
-                                />
-                                <span className="text-[11px] text-zinc-400">
-                                  Clue
-                                </span>
-                              </label>
-                              {msg.is_clue && (
-                                <div className="mt-1 space-y-1 text-left">
-                                  <input
-                                    type="text"
-                                    value={msg.code || ""}
-                                    onChange={(e) =>
-                                      handleUpdateRow(
-                                        idx,
-                                        "code",
-                                        e.target.value,
-                                      )
-                                    }
-                                    placeholder="Mã (MSG-01)"
-                                    className="w-full px-1 py-0.5 bg-zinc-900 border border-amber-800/80 rounded text-[10px] text-amber-300 font-mono"
-                                  />
-                                  <input
-                                    type="text"
-                                    value={msg.clue_title || ""}
-                                    onChange={(e) =>
-                                      handleUpdateRow(
-                                        idx,
-                                        "clue_title",
-                                        e.target.value,
-                                      )
-                                    }
-                                    placeholder="Tiêu đề..."
-                                    className="w-full px-1 py-0.5 bg-zinc-900 border border-amber-800/80 rounded text-[10px] text-zinc-200"
-                                  />
-                                </div>
-                              )}
-                            </td>
-
-                            {/* Xóa dòng */}
-                            <td className="py-2 px-2 text-center">
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteRow(idx)}
-                                className="p-1 rounded text-zinc-500 hover:text-red-400 hover:bg-zinc-900 transition-colors cursor-pointer"
-                                title="Xóa dòng tin nhắn này"
-                              >
-                                <Trash2 className="size-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
+        <div className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setIsPasteModalOpen(true)}
+            className="flex items-center gap-1 px-2 py-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 text-xs cursor-pointer"
+          >
+            <ClipboardPaste className="size-3.5" />
+            Dán kịch bản
+          </button>
+          <button
+            type="button"
+            onClick={handleAddRow}
+            className="flex items-center gap-1 px-2 py-1 rounded-md text-sky-300 hover:bg-sky-950/60 text-xs font-medium cursor-pointer"
+          >
+            <Plus className="size-3.5" />
+            Thêm dòng
+          </button>
+          <button
+            type="button"
+            onClick={handleDeleteThread}
+            title="Xóa hội thoại"
+            aria-label="Xóa hội thoại"
+            className="p-1.5 rounded-md text-zinc-500 hover:text-red-400 hover:bg-red-950/40 cursor-pointer"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
         </div>
+      </div>
+
+      {/* Messages */}
+      <div
+        data-undo-scope
+        className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1"
+      >
+        {draftMessages.length === 0 ? (
+          <p className="py-8 text-center text-zinc-500 text-xs">
+            Chưa có tin nhắn. Bấm &quot;Thêm dòng&quot; hoặc &quot;Dán kịch
+            bản&quot;.
+          </p>
+        ) : (
+          draftMessages.map((msg, idx) => {
+            const isSent = msg.role === "sent";
+            const kind = kindOf(msg);
+
+            return (
+              <React.Fragment key={msg.clientKey || idx}>
+                {renderGap(idx)}
+                <div
+                  draggable={armedRow === idx}
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", String(idx));
+                    setDragFrom(idx);
+                  }}
+                  onDragOver={(e) => {
+                    if (dragFrom === null) return;
+                    e.preventDefault();
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const lowerHalf = e.clientY > rect.top + rect.height / 2;
+                    setDropAt(lowerHalf ? idx + 1 : idx);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    commitDrop();
+                  }}
+                  onDragEnd={resetDrag}
+                  className={`group grid grid-cols-[14px_7.5rem_auto_minmax(0,1fr)_auto_auto] items-start gap-1.5 py-1 rounded-md hover:bg-zinc-900/60 ${
+                    dragFrom === idx ? "opacity-40" : ""
+                  }`}
+                >
+                  {/* Drag handle (arrow keys also move the row) */}
+                  <button
+                    type="button"
+                    onPointerDown={() => setArmedRow(idx)}
+                    onPointerUp={() => setArmedRow(null)}
+                    onKeyDown={(e) => {
+                      if (e.key === "ArrowUp" && idx > 0) {
+                        e.preventDefault();
+                        handleMoveRow(idx, "up");
+                      } else if (
+                        e.key === "ArrowDown" &&
+                        idx < draftMessages.length - 1
+                      ) {
+                        e.preventDefault();
+                        handleMoveRow(idx, "down");
+                      }
+                    }}
+                    aria-label="Kéo để đổi thứ tự (hoặc phím mũi tên lên/xuống)"
+                    title="Kéo để đổi thứ tự"
+                    className="mt-1 text-zinc-600 hover:text-zinc-300 cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 focus:opacity-100"
+                  >
+                    <GripVertical className="size-3.5" />
+                  </button>
+
+                  {/* Time */}
+                  <input
+                    type="text"
+                    value={msg.timestamp || ""}
+                    onChange={(e) =>
+                      handleUpdateRow(idx, "timestamp", e.target.value)
+                    }
+                    placeholder={
+                      idx > 0 && inheritedTimes[idx - 1]
+                        ? `↳ ${inheritedTimes[idx - 1]}`
+                        : "Thiếu giờ"
+                    }
+                    title="Để trống = cùng giờ tin phía trên, không hiện dưới tin trên điện thoại"
+                    aria-label="Giờ"
+                    className={`${fieldClass} w-full text-[11px] font-mono text-zinc-400 ${
+                      !msg.timestamp?.trim() &&
+                      !(idx > 0 && inheritedTimes[idx - 1])
+                        ? "placeholder:text-amber-500/80"
+                        : ""
+                    }`}
+                  />
+
+                  {/* Role */}
+                  <div className="flex rounded-md bg-zinc-800/70 p-0.5 mt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleUpdateRow(idx, "role", "sent");
+                        handleUpdateRow(idx, "sender", "Nạn nhân");
+                      }}
+                      className={`px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
+                        isSent
+                          ? "bg-blue-600 text-white"
+                          : "text-zinc-500 hover:text-zinc-200"
+                      }`}
+                    >
+                      Gửi
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleUpdateRow(idx, "role", "received");
+                        if (!msg.sender || msg.sender === "Nạn nhân") {
+                          handleUpdateRow(idx, "sender", threadName);
+                        }
+                      }}
+                      className={`px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
+                        !isSent
+                          ? "bg-emerald-600 text-white"
+                          : "text-zinc-500 hover:text-zinc-200"
+                      }`}
+                    >
+                      Nhận
+                    </button>
+                  </div>
+
+                  {/* Content: text or upload */}
+                  <div className="min-w-0">
+                    {kind === "text" ? (
+                      <textarea
+                        rows={1}
+                        value={msg.body || ""}
+                        onChange={(e) =>
+                          handleUpdateRow(idx, "body", e.target.value)
+                        }
+                        onInput={(e) => {
+                          const t = e.currentTarget;
+                          t.style.height = "auto";
+                          t.style.height = t.scrollHeight + "px";
+                        }}
+                        ref={(el) => {
+                          if (el) {
+                            el.style.height = "auto";
+                            el.style.height = el.scrollHeight + "px";
+                          }
+                        }}
+                        placeholder="Nội dung..."
+                        aria-label="Nội dung tin nhắn"
+                        className={`${fieldClass} block w-full text-xs leading-relaxed resize-none overflow-hidden`}
+                      />
+                    ) : (
+                      <div className="flex items-center gap-2 px-1.5 py-1 text-xs">
+                        <label className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 cursor-pointer shrink-0">
+                          <Upload className="size-3.5 text-sky-400" />
+                          Tải lên
+                          <input
+                            type="file"
+                            className="sr-only"
+                            accept={kind === "audio" ? "audio/*" : "image/*"}
+                            onChange={(e) => handleUploadAttachment(e, idx)}
+                          />
+                        </label>
+                        {kind === "image" && msg.attachment_url && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={msg.attachment_url}
+                            alt=""
+                            className="h-9 w-9 shrink-0 rounded object-cover bg-zinc-800"
+                          />
+                        )}
+                        <input
+                          type="url"
+                          value={msg.attachment_url || ""}
+                          onChange={(e) =>
+                            handleUpdateRow(
+                              idx,
+                              "attachment_url",
+                              e.target.value.trim() || null,
+                            )
+                          }
+                          placeholder="hoặc dán URL..."
+                          aria-label={
+                            kind === "audio" ? "URL âm thanh" : "URL ảnh"
+                          }
+                          className={`${fieldClass} min-w-0 flex-1 text-[11px] font-mono text-zinc-400`}
+                        />
+                        {kind === "audio" && (
+                          <input
+                            type="text"
+                            value={msg.attachment_duration || ""}
+                            onChange={(e) =>
+                              handleUpdateRow(
+                                idx,
+                                "attachment_duration",
+                                e.target.value,
+                              )
+                            }
+                            placeholder="0:08"
+                            aria-label="Thời lượng"
+                            className={`${fieldClass} w-12 text-[11px] font-mono text-zinc-400`}
+                          />
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Content type */}
+                  <div
+                    role="radiogroup"
+                    aria-label="Loại nội dung"
+                    className="flex items-center rounded-md bg-zinc-800/50 p-0.5 mt-0.5"
+                  >
+                    {KINDS.map(({ value, label, icon: Icon }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={kind === value}
+                        aria-label={label}
+                        title={label}
+                        onClick={() => setKind(idx, value)}
+                        className={`p-1 rounded cursor-pointer ${
+                          kind === value
+                            ? "bg-zinc-700 text-sky-300"
+                            : "text-zinc-600 hover:text-zinc-300"
+                        }`}
+                      >
+                        <Icon className="size-3.5" />
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Delete */}
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteRow(idx)}
+                    className="mt-0.5 p-1 rounded text-zinc-500 hover:text-red-400 hover:bg-zinc-800 cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100"
+                    aria-label="Xóa dòng"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
+              </React.Fragment>
+            );
+          })
+        )}
+        {draftMessages.length > 0 && renderGap(draftMessages.length)}
+      </div>
+    </div>
   );
 }

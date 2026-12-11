@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { cn, normalizeImageUrl, normalizeMediaUrl } from "@/lib/utils";
 import { usePhoneData } from "@/lib/hooks/use-phone-data";
+import { effectiveTimestamps, threadSortKey } from "@/lib/phone/message-time";
 import { getActiveCaseId } from "@/lib/cases/case-characters";
 import { caseStorageKey } from "@/lib/cases/case-id";
 import { getStorageJson, setStorageJson } from "@/lib/investigation/storage";
@@ -25,6 +26,7 @@ import { StudioEditableItem } from "../studio/studio-editable-item";
 
 interface MessagesAppProps {
   onBackToHome?: () => void;
+  initialThreadKey?: string;
 }
 
 interface MessageAttachment {
@@ -76,7 +78,10 @@ interface FlatMessageRow {
   slot_index?: number;
 }
 
-export function MessagesApp({ onBackToHome }: MessagesAppProps) {
+export function MessagesApp({
+  onBackToHome,
+  initialThreadKey,
+}: MessagesAppProps) {
   const [selectedThread, setSelectedThread] = useState<MessageThread | null>(
     null,
   );
@@ -234,11 +239,12 @@ export function MessagesApp({ onBackToHome }: MessagesAppProps) {
       });
     }
 
-    return Array.from(threadMap.values()).map((t) => {
+    const built = Array.from(threadMap.values()).map((t) => {
       // Sắp xếp tin nhắn trong thread theo slot_index tăng dần
       t.messages.sort((a, b) => a.slotIndex - b.slotIndex);
       const sortedMsgs = t.messages.map((m) => m.msg);
       const lastMsg = sortedMsgs[sortedMsgs.length - 1];
+      const stamps = sortedMsgs.map((m) => m.timestamp);
 
       const previewText = lastMsg
         ? lastMsg.attachment?.type === "audio"
@@ -255,13 +261,36 @@ export function MessagesApp({ onBackToHome }: MessagesAppProps) {
         name: t.name,
         phoneNumber: t.phoneNumber,
         unread: t.unread,
-        timestamp: lastMsg?.timestamp || "",
+        timestamp: effectiveTimestamps(stamps).at(-1) || "",
         previewText,
         code: t.code,
         messages: sortedMsgs,
+        sortKey: threadSortKey(stamps),
       };
     });
+
+    // Như iPhone: hội thoại có tin mới nhất nằm trên cùng.
+    return built
+      .sort((a, b) => b.sortKey - a.sortKey)
+      .map(({ sortKey: _sortKey, ...thread }) => thread);
   }, [rawMessagesData]);
+
+  // Keep the open conversation in step with live data (Studio draft preview).
+  useEffect(() => {
+    setSelectedThread((prev) =>
+      prev ? (threads.find((t) => t.id === prev.id) ?? prev) : prev,
+    );
+  }, [threads]);
+
+  const autoOpenedRef = useRef(false);
+  useEffect(() => {
+    if (autoOpenedRef.current || !initialThreadKey) return;
+    const match = threads.find((t) => t.id === initialThreadKey);
+    if (match) {
+      autoOpenedRef.current = true;
+      setSelectedThread(match);
+    }
+  }, [initialThreadKey, threads]);
 
   useEffect(() => {
     setPinnedClueIds(
@@ -431,12 +460,6 @@ export function MessagesApp({ onBackToHome }: MessagesAppProps) {
               const isMe = msg.role === "sent";
               const isPinned = pinnedClueIds.includes(msg.id);
               const attachment = msg.attachment;
-              const msgCode =
-                msg.code ||
-                (msg.isClue
-                  ? `CLUE-${String(mIdx + 1).padStart(2, "0")}`
-                  : `MSG-${String(mIdx + 1).padStart(2, "0")}`);
-
               return (
                 <StudioEditableItem
                   key={msg.id}
@@ -461,7 +484,7 @@ export function MessagesApp({ onBackToHome }: MessagesAppProps) {
                     )}
                   >
                     <EvidenceAnchorItem
-                      code={msgCode}
+                      code={msg.code || msg.id}
                       className={cn(
                         "flex flex-col max-w-[85%]",
                         isMe ? "self-end items-end" : "self-start items-start",
@@ -716,18 +739,12 @@ export function MessagesApp({ onBackToHome }: MessagesAppProps) {
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto no-scrollbar divide-y divide-[#E3E2E7] bg-[#FAF9FE] pb-10">
-              {filteredThreads.map((thread: MessageThread, idx: number) => {
-                const threadCode =
-                  thread.code ||
-                  thread.id ||
-                  `MSG-${String(idx + 1).padStart(2, "0")}`;
-                const displayCode =
-                  threadCode.startsWith("MSG-") ||
-                  threadCode.startsWith("CLUE-")
-                    ? threadCode
-                    : `MSG-${String(idx + 1).padStart(2, "0")}`;
+              {filteredThreads.map((thread: MessageThread) => {
                 return (
-                  <EvidenceAnchorItem key={thread.id} code={displayCode}>
+                  <EvidenceAnchorItem
+                    key={thread.id}
+                    code={thread.code || thread.id}
+                  >
                     <div
                       onClick={() => setSelectedThread(thread)}
                       className="flex items-center min-h-[62px] px-3.5 py-2 hover:bg-[#FFFFFF] active:bg-[#EEEFF1] cursor-pointer transition-colors bg-[#FAF9FE]"
@@ -752,7 +769,7 @@ export function MessagesApp({ onBackToHome }: MessagesAppProps) {
                         </div>
 
                         {/* Preview Text Line */}
-                        <p className="text-[13.5px] font-normal text-[#636366] truncate mt-0.5 leading-snug">
+                        <p className="text-[13.5px] font-normal text-[#636366] mt-0.5 leading-snug line-clamp-2">
                           {thread.previewText}
                         </p>
                       </div>
