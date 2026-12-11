@@ -28,13 +28,21 @@ export function SimpleAnswerConfigForm({
     onChange({ answerConfig: { ...config, ...patch } });
   };
 
+  // Trắc nghiệm: danh sách đáp án đúng (đọc cả `correctAnswer` đơn của dữ liệu cũ).
+  const correctList =
+    config.correctAnswers && config.correctAnswers.length > 0
+      ? config.correctAnswers
+      : config.correctAnswer
+        ? [config.correctAnswer]
+        : [];
+  /** Ghi cả `correctAnswers` và `correctAnswer` (= đáp án đầu) để bản cũ vẫn đọc được. */
+  const correctPatch = (list: string[]): Partial<typeof config> => ({
+    correctAnswers: list,
+    correctAnswer: list[0] || "",
+  });
+
   const addOption = () => {
-    const next = [...options, ""];
-    const nextPatch: Partial<typeof config> = { options: next };
-    if (!config.correctAnswer && next.length === 1) {
-      nextPatch.correctAnswer = "";
-    }
-    setConfig(nextPatch);
+    setConfig({ options: [...options, ""] });
   };
 
   return (
@@ -57,7 +65,7 @@ export function SimpleAnswerConfigForm({
 
           <div className="space-y-1.5">
             {options.map((opt, index) => {
-              const isCorrect = config.correctAnswer === opt && opt.trim().length > 0;
+              const isCorrect = opt.trim().length > 0 && correctList.includes(opt);
               return (
                 <div
                   key={index}
@@ -69,12 +77,21 @@ export function SimpleAnswerConfigForm({
                   )}
                 >
                   <input
-                    type="radio"
-                    name="correct_choice"
+                    type="checkbox"
                     checked={isCorrect}
-                    onChange={() => setConfig({ correctAnswer: opt })}
+                    disabled={!opt.trim()}
+                    onChange={() =>
+                      setConfig(
+                        correctPatch(
+                          isCorrect
+                            ? correctList.filter((a) => a !== opt)
+                            : [...correctList, opt],
+                        ),
+                      )
+                    }
                     className="size-3.5 accent-emerald-500 cursor-pointer"
-                    title="Chọn làm đáp án đúng"
+                    title="Đánh dấu là đáp án đúng (chọn được nhiều)"
+                    aria-label={`Phương án ${String.fromCharCode(65 + index)} là đáp án đúng`}
                   />
                   <input
                     value={opt}
@@ -82,11 +99,16 @@ export function SimpleAnswerConfigForm({
                       const next = [...options];
                       const oldVal = next[index];
                       next[index] = e.target.value;
-                      const nextPatch: Partial<typeof config> = { options: next };
-                      if (config.correctAnswer === oldVal) {
-                        nextPatch.correctAnswer = e.target.value;
-                      }
-                      setConfig(nextPatch);
+                      setConfig({
+                        options: next,
+                        ...(correctList.includes(oldVal)
+                          ? correctPatch(
+                              correctList.map((a) =>
+                                a === oldVal ? e.target.value : a,
+                              ),
+                            )
+                          : {}),
+                      });
                     }}
                     placeholder={`Phương án ${String.fromCharCode(65 + index)}...`}
                     className="flex-1 min-w-0 bg-transparent text-xs text-zinc-100 outline-none placeholder:text-zinc-600"
@@ -100,11 +122,12 @@ export function SimpleAnswerConfigForm({
                     type="button"
                     onClick={() => {
                       const next = options.filter((_, i) => i !== index);
-                      const nextPatch: Partial<typeof config> = { options: next };
-                      if (config.correctAnswer === opt) {
-                        nextPatch.correctAnswer = next[0] || "";
-                      }
-                      setConfig(nextPatch);
+                      setConfig({
+                        options: next,
+                        ...(correctList.includes(opt)
+                          ? correctPatch(correctList.filter((a) => a !== opt))
+                          : {}),
+                      });
                     }}
                     className="text-zinc-500 hover:text-rose-400 transition-colors p-0.5 cursor-pointer shrink-0"
                     title="Xóa phương án này"

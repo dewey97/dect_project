@@ -36,6 +36,8 @@ export interface PublicAnswerConfig {
   /** Thẩm tra 2 lớp: lớp nào có yêu cầu mã chứng cứ. */
   hasMotive?: boolean;
   hasContradiction?: boolean;
+  /** Trắc nghiệm có từ 2 đáp án đúng: popup cho chọn nhiều. */
+  multiSelect?: boolean;
 }
 
 export function toPublicCheckpointRow(
@@ -94,6 +96,10 @@ export function toPublicCheckpointRow(
       asStringArray(
         cfg.contradictionEvidenceIds || cfg.contradiction_evidence_ids,
       ).length > 0,
+    multiSelect:
+      asStringArray(cfg.correctAnswers || cfg.correct_answers).filter((a) =>
+        a.trim(),
+      ).length > 1,
   };
 
   return { ...rest, narrative: row.narrative, answer_config: publicConfig };

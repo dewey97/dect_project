@@ -92,6 +92,9 @@ export async function POST(request: Request) {
       caseId,
       checkpointId,
       answer: body.answer,
+      answers: Array.isArray(body.answers)
+        ? body.answers.filter((a): a is string => typeof a === "string")
+        : undefined,
       selectedCodes: body.selectedCodes,
       motiveCodes: body.motiveCodes,
       contradictionCodes: body.contradictionCodes,

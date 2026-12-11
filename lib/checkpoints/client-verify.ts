@@ -21,6 +21,8 @@ export interface VerifyCheckpointPayload {
   motiveCodes?: string[];
   contradictionCodes?: string[];
   inputs?: Record<string, string>;
+  /** Trắc nghiệm nhiều đáp án đúng. */
+  answers?: string[];
   suspect?: string;
   motive?: string;
   /**
@@ -36,6 +38,8 @@ export interface VerifyCheckpointResult {
   feedback?: string;
   culprit?: string;
   unlocksDossier?: string;
+  /** Lời dẫn hiện sau khi giải đúng (server trả từ checkpoint hoặc bản nháp Studio). */
+  narrative?: string;
   stageResults?: {
     motive?: boolean;
     contradiction?: boolean;
@@ -79,6 +83,7 @@ export async function verifyCheckpointOnServer(
       feedback: json.feedback,
       culprit: json.culprit,
       unlocksDossier: json.unlocksDossier,
+      narrative: typeof json.narrative === "string" ? json.narrative : undefined,
       stageResults: json.stageResults,
       fieldResults: json.fieldResults,
     };

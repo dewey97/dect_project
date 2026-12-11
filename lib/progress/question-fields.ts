@@ -18,6 +18,13 @@ export interface QuestionField {
   multiline?: boolean;
   /** Có giá trị: hiện danh sách lựa chọn thay vì ô chữ. */
   options?: string[];
+  /** Chọn nhiều lựa chọn; giá trị lưu các lựa chọn nối bằng `\n`. */
+  multiple?: boolean;
+}
+
+/** Tách giá trị ô chọn nhiều (nối bằng `\n`) thành danh sách. */
+export function splitMultiple(raw: string): string[] {
+  return raw.split("\n").filter((item) => item.trim() !== "");
 }
 
 export const MOTIVE_OPTIONS = [
@@ -106,7 +113,7 @@ export function getQuestionFields(cp: Checkpoint): QuestionField[] {
       ];
     default:
       return cp.options && cp.options.length > 0 && cp.questionType === "choice"
-        ? [{ ...ANSWER, options: cp.options }]
+        ? [{ ...ANSWER, options: cp.options, multiple: Boolean(cp.multiSelect) }]
         : [ANSWER];
   }
 }
@@ -173,6 +180,8 @@ export function buildSubmission(
         selectedCodes: parseCodes(get("selectedCodes")),
       };
     default:
-      return { ...base, answer: get("answer") };
+      return cp.multiSelect
+        ? { ...base, answers: splitMultiple(values.answer || "") }
+        : { ...base, answer: get("answer") };
   }
 }

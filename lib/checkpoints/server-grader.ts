@@ -10,6 +10,7 @@ import { isVietnameseTextMatch } from "@/lib/checkpoints/name-match";
 import {
   gradeNameEvidence,
   gradeNameList,
+  matchChoice,
 } from "@/lib/checkpoints/grading-rules";
 import {
   gradeAiInputsByKeywords,
@@ -29,6 +30,8 @@ export interface CheckpointSubmission {
   checkpointId: string;
   /** Dùng cho followup, choice, code, time, text */
   answer?: string;
+  /** Trắc nghiệm nhiều đáp án đúng: các phương án người chơi chọn. */
+  answers?: string[];
   /** Dùng cho indictment (và evidence picker chung) */
   selectedCodes?: string[];
   /** Thẩm tra 2 lớp: chỉ chấm lớp nào được gửi lên */
@@ -334,8 +337,21 @@ export function gradeCheckpoint(
           };
     }
 
+    case "choice": {
+      const picked = sub.answers ?? (sub.answer ? [sub.answer] : []);
+      const correct = matchChoice(picked, config.correctAnswers, config.options);
+      return {
+        correct,
+        feedback: correct
+          ? "Câu trả lời chính xác"
+          : config.correctAnswers.length > 1
+            ? "Chưa đúng: cần chọn đủ mọi đáp án đúng và không chọn thừa"
+            : "Câu trả lời chưa chính xác",
+        ...base,
+      };
+    }
+
     case "followup":
-    case "choice":
     case "code":
     case "time":
     case "text": {

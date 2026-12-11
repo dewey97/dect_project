@@ -20,6 +20,11 @@ import { toPublicCheckpointRow } from "@/lib/checkpoints/public-checkpoint";
 import { toRuntimeCheckpoint } from "@/lib/checkpoints/runtime";
 import { QuestionSheet } from "@/components/investigation/physical/question-sheet";
 import {
+  RevealScreen,
+  buildReveal,
+  type Reveal,
+} from "@/components/investigation/physical/reveal-screen";
+import {
   deleteCheckpoint,
   saveCheckpoint,
 } from "@/lib/actions/checkpoint-actions";
@@ -141,6 +146,8 @@ export function CheckpointStudioClient({
     row: DbCaseCheckpoint;
     checkpoint: Checkpoint;
   } | null>(null);
+  // Lời dẫn hiện sau khi chơi thử đúng (giống màn chơi thật).
+  const [playtestReveal, setPlaytestReveal] = useState<Reveal | null>(null);
 
   // Live Checkpoints: kết hợp giữa rows, draft đang chỉnh sửa và modifiedCheckpoints
   // để Bảng điều tra (Board Canvas) cập nhật tức thì (0s delay) khi đổi display_mode, note_color, label, scale, v.v.
@@ -1297,9 +1304,18 @@ export function CheckpointStudioClient({
           checkpoint={playtest.checkpoint}
           draftCheckpoint={playtest.row}
           onClose={() => setPlaytest(null)}
-          onSolved={() => {
+          onSolved={(result) => {
+            setPlaytestReveal(buildReveal(playtest.checkpoint, result));
             setPlaytest(null);
           }}
+        />
+      )}
+
+      {playtestReveal && (
+        <RevealScreen
+          reveal={playtestReveal}
+          onClose={() => setPlaytestReveal(null)}
+          boxed
         />
       )}
     </div>

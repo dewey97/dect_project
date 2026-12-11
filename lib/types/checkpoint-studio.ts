@@ -58,6 +58,7 @@ export interface EvidencePickerConfig {
   contradictionValidCases?: string[];
   contradictionInvalidCases?: string[];
   correctAnswer?: string;
+  correctAnswers?: string[];
   options?: string[];
   unlocksDossier?: string;
   epilogueStories?: EpilogueStoryItem[];
@@ -211,6 +212,9 @@ function parseConfig(
     contradictionInvalidCases: asStringArray(source.contradictionInvalidCases),
     correctAnswer:
       asString(source.correctAnswer) || asString(source.correct_answer),
+    correctAnswers: asStringArray(
+      source.correctAnswers || source.correct_answers,
+    ),
     options: asStringArray(source.options),
     unlocksDossier:
       asString(source.unlocksDossier) || asString(source.unlocks_dossier),
@@ -238,18 +242,16 @@ function parseConfig(
     optionalNames: asStringArray(source.optionalNames || source.optional_names),
     placeholder: asString(source.placeholder) || undefined,
     aiInputs: Array.isArray(source.aiInputs)
-      ? (source.aiInputs as Array<Record<string, unknown>>).map(
-          (inp, idx) => ({
-            id: asString(inp?.id) || `ai_${idx}`,
-            label: asString(inp?.label),
-            placeholder: asString(inp?.placeholder),
-            required: inp?.required !== false,
-            keyPoints: asStringArray(inp?.keyPoints || inp?.key_points),
-            fallbackKeywords: asStringArray(
-              inp?.fallbackKeywords || inp?.fallback_keywords,
-            ),
-          }),
-        )
+      ? (source.aiInputs as Array<Record<string, unknown>>).map((inp, idx) => ({
+          id: asString(inp?.id) || `ai_${idx}`,
+          label: asString(inp?.label),
+          placeholder: asString(inp?.placeholder),
+          required: inp?.required !== false,
+          keyPoints: asStringArray(inp?.keyPoints || inp?.key_points),
+          fallbackKeywords: asStringArray(
+            inp?.fallbackKeywords || inp?.fallback_keywords,
+          ),
+        }))
       : undefined,
     validNames: asStringArray(source.validNames || source.valid_names),
     nameLabel: asString(source.nameLabel) || undefined,
@@ -375,6 +377,10 @@ export function toRowPayload(
         : {}),
       ...(draft.answerConfig.correctAnswer?.trim()
         ? { correctAnswer: draft.answerConfig.correctAnswer.trim() }
+        : {}),
+      ...(draft.answerConfig.correctAnswers &&
+      draft.answerConfig.correctAnswers.length > 0
+        ? { correctAnswers: cleanList(draft.answerConfig.correctAnswers) }
         : {}),
       ...(draft.answerConfig.options && draft.answerConfig.options.length > 0
         ? { options: cleanList(draft.answerConfig.options) }

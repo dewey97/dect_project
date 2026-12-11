@@ -209,6 +209,8 @@ export interface Checkpoint {
     evidenceLabel?: string;
   };
   inputPlaceholder?: string;
+  /** Trắc nghiệm nhiều đáp án đúng: người chơi phải chọn đủ, không thừa. */
+  multiSelect?: boolean;
   photoCodes?: string[];
   pickerConfig?: {
     availableEvidences?: CheckpointOptionItem[];

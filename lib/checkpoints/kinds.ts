@@ -85,7 +85,8 @@ export interface EpilogueConfig {
 export interface ChoiceConfig {
   kind: "choice";
   options: string[];
-  correctAnswer: string;
+  correctAnswers: string[];
+  correctAnswer?: string;
 }
 
 /** Cấu hình nhập mã / mật khẩu. */
@@ -199,9 +200,7 @@ export function parseCheckpointConfig(
         source.inputType || source.input_type || source.questionType,
       );
       const inputType = (
-        ["time", "choice", "code", "text"].includes(rawType)
-          ? rawType
-          : "text"
+        ["time", "choice", "code", "text"].includes(rawType) ? rawType : "text"
       ) as FollowupConfig["questionType"];
       return {
         kind: "followup",
@@ -220,7 +219,9 @@ export function parseCheckpointConfig(
         validSuspects: asStringArray(
           source.validSuspects || source.valid_suspects,
         ),
-        validMotives: asStringArray(source.validMotives || source.valid_motives),
+        validMotives: asStringArray(
+          source.validMotives || source.valid_motives,
+        ),
         requiredEvidenceIds: asStringArray(
           source.requiredEvidenceIds || source.required_evidence_ids,
         ),
@@ -228,7 +229,8 @@ export function parseCheckpointConfig(
           source.optionalEvidenceIds || source.optional_evidence_ids,
         ),
         unlocksDossier:
-          asString(source.unlocksDossier || source.unlocks_dossier) || undefined,
+          asString(source.unlocksDossier || source.unlocks_dossier) ||
+          undefined,
       };
 
     case "epilogue":
@@ -245,12 +247,16 @@ export function parseCheckpointConfig(
           : [],
       };
 
-    case "choice":
+    case "choice": {
+      const answers = asStringArray(source.correctAnswers);
+      const single = asString(source.correctAnswer);
       return {
         kind: "choice",
         options: asStringArray(source.options),
-        correctAnswer: asString(source.correctAnswer),
+        correctAnswers: answers.length > 0 ? answers : single ? [single] : [],
+        correctAnswer: single,
       };
+    }
 
     case "code":
       return {
@@ -282,7 +288,8 @@ export function parseCheckpointConfig(
         aiInputs: Array.isArray(source.aiInputs)
           ? (source.aiInputs as Record<string, unknown>[]).map((item, idx) => ({
               id: asString(item.id) || `ai_${idx}`,
-              label: asString(item.label) || asString(item.id) || `Mục #${idx + 1}`,
+              label:
+                asString(item.label) || asString(item.id) || `Mục #${idx + 1}`,
               placeholder: asString(item.placeholder) || "Nhập phân tích...",
               required: item.required !== false,
               keyPoints: asStringArray(item.keyPoints || item.key_points),
@@ -414,10 +421,17 @@ export function validateCheckpointConfig(
           message: "Cần ít nhất 2 phương án trắc nghiệm.",
         });
       }
-      if (!config.correctAnswer) {
+      if (config.correctAnswers.length === 0) {
         errors.push({
-          field: "correctAnswer",
+          field: "correctAnswers",
           message: "Chưa có đáp án đúng.",
+        });
+      } else if (
+        config.correctAnswers.some((answer) => !config.options.includes(answer))
+      ) {
+        errors.push({
+          field: "correctAnswers",
+          message: "Có đáp án đúng không nằm trong các phương án.",
         });
       }
       break;
@@ -502,4 +516,3 @@ export const ANSWER_KINDS: readonly CheckpointKind[] = [
 export function isAnswerKind(kind?: string | null): boolean {
   return (ANSWER_KINDS as readonly string[]).includes(kind || "");
 }
-

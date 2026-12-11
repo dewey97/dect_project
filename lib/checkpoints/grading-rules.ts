@@ -1,4 +1,5 @@
 import { isVietnameseTextMatch } from "./name-match.ts";
+import { normalizeForMatch } from "../utils/text.ts";
 
 export interface SimpleGradeOutcome {
   correct: boolean;
@@ -150,4 +151,35 @@ export function gradeNameEvidence(
     correct: true,
     feedback: "Xác nhận đối tượng và chứng cứ chính xác.",
   };
+}
+
+/**
+ * Chấm trắc nghiệm (một hoặc nhiều đáp án đúng). Tập phương án người chơi chọn
+ * phải trùng đúng tập đáp án: đủ mọi đáp án đúng và không chọn thừa phương án
+ * sai. Chấp nhận chỉ số phương án ("0", "1") như bản cũ. Không có đáp án = chấp nhận.
+ */
+export function matchChoice(
+  picked: string[],
+  correctAnswers: string[],
+  options: string[] = [],
+): boolean {
+  const expected = new Set(
+    correctAnswers.map(normalizeForMatch).filter(Boolean),
+  );
+  if (expected.size === 0) return true;
+  const chosen = new Set(
+    picked
+      .map((raw) => {
+        const value = raw.trim();
+        const idx = Number(value);
+        if (value !== "" && Number.isInteger(idx) && options[idx]) {
+          return normalizeForMatch(options[idx]);
+        }
+        return normalizeForMatch(value);
+      })
+      .filter(Boolean),
+  );
+  if (chosen.size !== expected.size) return false;
+  for (const item of chosen) if (!expected.has(item)) return false;
+  return true;
 }

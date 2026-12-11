@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   gradeNameEvidence,
   gradeNameList,
+  matchChoice,
   parseNameListAnswer,
 } from "./grading-rules.ts";
 
@@ -113,4 +114,21 @@ test("name_evidence: đúng tên + đủ mã (kèm mã bổ trợ) thì đạt, 
     ).correct,
     false,
   );
+});
+
+test("matchChoice: một đáp án đúng, chấp nhận chỉ số và không phân biệt dấu", () => {
+  const options = ["Tùng", "Huy", "Khang"];
+  assert.equal(matchChoice(["Huy"], ["Huy"], options), true);
+  assert.equal(matchChoice(["1"], ["Huy"], options), true);
+  assert.equal(matchChoice(["tung"], ["Tùng"], options), true);
+  assert.equal(matchChoice(["Khang"], ["Huy"], options), false);
+});
+
+test("matchChoice: nhiều đáp án đúng phải chọn đủ và không thừa", () => {
+  const options = ["Tùng", "Huy", "Khang", "Mai"];
+  const correct = ["Tùng", "Khang"];
+  assert.equal(matchChoice(["Khang", "Tùng"], correct, options), true);
+  assert.equal(matchChoice(["Tùng"], correct, options), false);
+  assert.equal(matchChoice(["Tùng", "Khang", "Mai"], correct, options), false);
+  assert.equal(matchChoice([], correct, options), false);
 });

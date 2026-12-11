@@ -15,6 +15,7 @@ import { detectiveAudio } from "@/lib/investigation/investigation-audio";
 import { getStorageItem, setStorageItem } from "@/lib/investigation/storage";
 import { caseStorageKey } from "@/lib/cases/case-id";
 import { QuestionSheet } from "./question-sheet";
+import { RevealScreen, buildReveal, type Reveal } from "./reveal-screen";
 import { getQuestionNumbers, questionLabel } from "@/lib/progress/question-flow";
 import { CaseCallIntro } from "./case-call-intro";
 import { PhysicalInviteModal } from "./physical-invite-modal";
@@ -44,10 +45,6 @@ const DOT_SLOTS: [number, number][] = [
 type Panel = "phone" | "scene" | "suspects" | null;
 type Menu = "bell" | "settings" | null;
 
-interface Reveal {
-  title: string;
-  text: string;
-}
 
 /**
  * Màn chơi mobile cho bản kết hợp vật lý (Figma XPLORE › UIUX New › "4. Main Gameplay").
@@ -268,16 +265,7 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
       setStorageItem(caseStorageKey(caseId, "phone_solved"), "true");
     }
     state.markCheckpointSolved(cp.id, "đã giải xong một câu hỏi điều tra");
-    const dossier = result.unlocksDossier || cp.unlocksDossier;
-    const text = cp.storyConfig?.monologue || "";
-    if (dossier || text) {
-      setReveal({
-        title: dossier
-          ? `Mở túi hồ sơ ${dossier.replace(/^bộ\s*/i, "")}`
-          : cp.title,
-        text,
-      });
-    }
+    setReveal(buildReveal(cp, result));
   };
 
   const toggleMenu = (next: Menu) => {
@@ -660,45 +648,6 @@ function TabButton({
         className={`h-6 w-6 ${active ? "invert" : ""}`}
       />
       {label}
-    </button>
-  );
-}
-
-/** Màn "Mở túi hồ sơ X": chữ hiện dần như lời thoại, chạm để hiện hết rồi đóng. */
-function RevealScreen({
-  reveal,
-  onClose,
-}: {
-  reveal: Reveal;
-  onClose: () => void;
-}) {
-  const [shown, setShown] = useState(0);
-  const done = shown >= reveal.text.length;
-
-  useEffect(() => {
-    if (done) return;
-    const timer = window.setTimeout(() => setShown((n) => n + 2), 30);
-    return () => window.clearTimeout(timer);
-  }, [shown, done]);
-
-  return (
-    <button
-      type="button"
-      onClick={() => (done ? onClose() : setShown(reveal.text.length))}
-      className="fixed inset-0 z-[70] flex flex-col items-center bg-black/85 px-8 pt-12 text-left"
-      aria-label={done ? "Đóng" : "Hiện toàn bộ"}
-    >
-      <h2 className="text-center text-[22px] font-bold leading-[26px] text-(--px-accent)">
-        {reveal.title}
-      </h2>
-      <p className="mt-2 w-full whitespace-pre-line text-base leading-6 text-(--px-text)">
-        {reveal.text.slice(0, shown)}
-      </p>
-      {done && (
-        <span className="mt-auto pb-10 text-xs text-(--px-cream)/60">
-          Chạm để tiếp tục
-        </span>
-      )}
     </button>
   );
 }

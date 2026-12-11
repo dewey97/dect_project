@@ -127,6 +127,7 @@ export function toRuntimeCheckpoint(row: PublicCheckpointRow): Checkpoint {
           }
         : undefined,
     inputPlaceholder: cfg.placeholder,
+    multiSelect: Boolean(cfg.multiSelect),
     pickerConfig:
       availableEvidences.length > 0 || cfg.hasMotive || cfg.hasContradiction
         ? {

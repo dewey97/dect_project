@@ -12,6 +12,7 @@ import {
   buildSubmission,
   getQuestionFields,
   isComplete,
+  splitMultiple,
 } from "@/lib/progress/question-fields";
 
 /**
@@ -163,19 +164,32 @@ export function QuestionSheet({
                   )}
                   {field.options ? (
                     <div
-                      role="radiogroup"
+                      role={field.multiple ? "group" : "radiogroup"}
                       aria-label={field.label}
                       className="flex flex-col gap-2.5"
                     >
                       {field.options.map((option) => {
-                        const selected = values[field.id] === option;
+                        const picked = splitMultiple(values[field.id] || "");
+                        const selected = field.multiple
+                          ? picked.includes(option)
+                          : values[field.id] === option;
+                        const toggle = () => {
+                          if (!field.multiple) {
+                            setValue(field.id, option);
+                            return;
+                          }
+                          const next = selected
+                            ? picked.filter((item) => item !== option)
+                            : [...picked, option];
+                          setValue(field.id, next.join("\n"));
+                        };
                         return (
                           <button
                             key={option}
                             type="button"
-                            role="radio"
+                            role={field.multiple ? "checkbox" : "radio"}
                             aria-checked={selected}
-                            onClick={() => setValue(field.id, option)}
+                            onClick={toggle}
                             className={`flex min-h-11 items-center gap-2.5 rounded-(--px-r) border px-4 py-2.5 text-left text-[13px] leading-[18px] ${
                               selected
                                 ? "border-(--px-field-line) bg-(--px-accent)/25 text-(--px-sheet-ink)"
@@ -183,7 +197,9 @@ export function QuestionSheet({
                             }`}
                           >
                             <span
-                              className={`h-3.5 w-3.5 shrink-0 rounded-full border ${
+                              className={`h-3.5 w-3.5 shrink-0 border ${
+                                field.multiple ? "rounded-[3px]" : "rounded-full"
+                              } ${
                                 selected
                                   ? "border-(--px-sheet-ink) bg-(--px-sheet-ink)"
                                   : "border-(--px-field-muted)"
