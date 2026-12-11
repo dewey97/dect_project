@@ -156,7 +156,7 @@ export function CheckpointEpilogueForm({
           draft={draft}
           checkpoints={checkpoints}
           onChange={onChange}
-          className="border-t border-white/10 pt-2"
+          className="hidden border-t border-white/10 pt-2"
         />
       )}
     </div>

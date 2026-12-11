@@ -9,22 +9,22 @@ import type {
   DbCaseCharacter,
   BoardConfig,
 } from "@/lib/types/database";
-import { lintCase } from "@/lib/checkpoints/case-linter";
-import { launchPlaytestFromCheckpoint } from "@/lib/checkpoints/case-playtest";
-import { CaseLintModal } from "./case-lint-modal";
 import {
   createEmptyDraft,
   toDraft,
+  toRowPayload,
   type CheckpointStudioDraft,
 } from "@/lib/types/checkpoint-studio";
+import type { Checkpoint } from "@/lib/types";
+import { toPublicCheckpointRow } from "@/lib/checkpoints/public-checkpoint";
+import { toRuntimeCheckpoint } from "@/lib/checkpoints/runtime";
+import { QuestionSheet } from "@/components/investigation/physical/question-sheet";
 import {
   deleteCheckpoint,
   saveCheckpoint,
 } from "@/lib/actions/checkpoint-actions";
 import { getCharactersByCase } from "@/lib/actions/character-actions";
-import {
-  type AvailableDocumentItem,
-} from "@/lib/actions/dossier-config-actions";
+import { type AvailableDocumentItem } from "@/lib/actions/dossier-config-actions";
 import { isAnswerKind } from "@/lib/checkpoints/kinds";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
@@ -36,7 +36,6 @@ import { CheckpointStudioInspector } from "./studio-inspector";
 import { CheckpointStudioHeader } from "./studio-header";
 import { useResizableSidebar } from "./use-resizable-sidebar";
 import { useFlowDependencies } from "./use-flow-dependencies";
-import { boardPath } from "@/lib/play/routes";
 
 interface CheckpointStudioClientProps {
   initialCaseId: string;
@@ -58,7 +57,11 @@ export function CheckpointStudioClient({
   initialView = "flow",
 }: CheckpointStudioClientProps) {
   const caseId = initialCaseId;
-  const [activeView] = useState<"flow" | "board">(initialView);
+  // 2 chế độ độc lập: Câu hỏi (câu hỏi + Kết luận + Hậu án) và Bảng điều tra (ảnh, tài liệu, nhân vật).
+  const [studioMode, setStudioMode] = useState<"questions" | "board">(
+    initialView === "board" ? "board" : "questions",
+  );
+  const activeView = studioMode === "board" ? "board" : "flow";
 
   // Giữ vụ án và view đang chọn trên URL (?case=...&view=...) để tương thích ngược 100% với URL query cũ
   useEffect(() => {
@@ -84,7 +87,6 @@ export function CheckpointStudioClient({
     }
   }, [caseId, activeView]);
 
-  const [isFloatingBoardOpen, setIsFloatingBoardOpen] = useState(true);
   const { sidebarWidth, isResizing, startResizing } = useResizableSidebar();
   const [flowMode, setFlowMode] = useState<"list" | "graph">("list");
 
@@ -106,12 +108,13 @@ export function CheckpointStudioClient({
   const [isSaving, setIsSaving] = useState(false);
   const [characters, setCharacters] =
     useState<DbCaseCharacter[]>(initialCharacters);
-  const [isLintModalOpen, setIsLintModalOpen] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<
     "checkpoints" | "characters" | "indictment" | "epilogue"
-  >("checkpoints");
+  >(initialView === "board" ? "characters" : "checkpoints");
   const [selectedCharacter, setSelectedCharacter] =
-    useState<DbCaseCharacter | null>(null);
+    useState<DbCaseCharacter | null>(
+      initialView === "board" ? (initialCharacters[0] ?? null) : null,
+    );
 
   // Lưu nháp toàn cục các Checkpoint đã chỉnh sửa (targetKey -> Draft)
   const [modifiedCheckpoints, setModifiedCheckpoints] = useState<
@@ -134,6 +137,10 @@ export function CheckpointStudioClient({
     );
   }, [rows]);
 
+  const [playtest, setPlaytest] = useState<{
+    row: DbCaseCheckpoint;
+    checkpoint: Checkpoint;
+  } | null>(null);
 
   // Live Checkpoints: kết hợp giữa rows, draft đang chỉnh sửa và modifiedCheckpoints
   // để Bảng điều tra (Board Canvas) cập nhật tức thì (0s delay) khi đổi display_mode, note_color, label, scale, v.v.
@@ -215,18 +222,39 @@ export function CheckpointStudioClient({
             r.checkpoint_id.toLowerCase().includes("followup") ||
             Boolean(r.followup_of);
           if (!isF) return false;
-          if (sKey && r.subject_key && r.subject_key.toLowerCase() === sKey.toLowerCase()) return true;
-          if (sKey && r.checkpoint_id.toLowerCase().includes(sKey.toLowerCase())) return true;
+          if (
+            sKey &&
+            r.subject_key &&
+            r.subject_key.toLowerCase() === sKey.toLowerCase()
+          )
+            return true;
+          if (
+            sKey &&
+            r.checkpoint_id.toLowerCase().includes(sKey.toLowerCase())
+          )
+            return true;
           return false;
         });
       }
 
       // 3. Nếu là pin Nghi phạm (suspect), tìm checkpoint suspect_interrogation
-      if (!targetCp && (pin?.nodeKind === "suspect" || pinId.includes(":suspect:"))) {
+      if (
+        !targetCp &&
+        (pin?.nodeKind === "suspect" || pinId.includes(":suspect:"))
+      ) {
         targetCp = rows.find((r) => {
           if (r.kind !== "suspect_interrogation") return false;
-          if (sKey && r.subject_key && r.subject_key.toLowerCase() === sKey.toLowerCase()) return true;
-          if (sKey && r.checkpoint_id.toLowerCase().includes(sKey.toLowerCase())) return true;
+          if (
+            sKey &&
+            r.subject_key &&
+            r.subject_key.toLowerCase() === sKey.toLowerCase()
+          )
+            return true;
+          if (
+            sKey &&
+            r.checkpoint_id.toLowerCase().includes(sKey.toLowerCase())
+          )
+            return true;
           return false;
         });
       }
@@ -247,11 +275,19 @@ export function CheckpointStudioClient({
       }
 
       if (targetCp) {
-        const curCfg = ((targetCp.board_config as BoardConfig) || {}) as BoardConfig;
-        const curRot = typeof curCfg.rotation === "number" ? curCfg.rotation : 0;
-        const curScale = typeof curCfg.scale === "number" && curCfg.scale > 0 ? curCfg.scale : 1.0;
+        const curCfg = ((targetCp.board_config as BoardConfig) ||
+          {}) as BoardConfig;
+        const curRot =
+          typeof curCfg.rotation === "number" ? curCfg.rotation : 0;
+        const curScale =
+          typeof curCfg.scale === "number" && curCfg.scale > 0
+            ? curCfg.scale
+            : 1.0;
         const nextRot = Math.round(curRot + deltaRot);
-        const nextScale = Math.max(0.4, Math.min(2.5, Math.round((curScale + deltaScale) * 10) / 10));
+        const nextScale = Math.max(
+          0.4,
+          Math.min(2.5, Math.round((curScale + deltaScale) * 10) / 10),
+        );
 
         const updatedBoardConfig: BoardConfig = {
           ...curCfg,
@@ -261,7 +297,9 @@ export function CheckpointStudioClient({
 
         setRows((prev) =>
           prev.map((r) =>
-            r.id === targetCp.id ? { ...r, board_config: updatedBoardConfig } : r,
+            r.id === targetCp.id
+              ? { ...r, board_config: updatedBoardConfig }
+              : r,
           ),
         );
 
@@ -269,11 +307,18 @@ export function CheckpointStudioClient({
         setModifiedCheckpoints((prev) => {
           const nextMap = new Map(prev);
           const existing = nextMap.get(targetKey) || toDraft(targetCp);
-          nextMap.set(targetKey, { ...existing, boardConfig: updatedBoardConfig });
+          nextMap.set(targetKey, {
+            ...existing,
+            boardConfig: updatedBoardConfig,
+          });
           return nextMap;
         });
 
-        if (draft && (draft.id === targetCp.id || draft.checkpointId === targetCp.checkpoint_id)) {
+        if (
+          draft &&
+          (draft.id === targetCp.id ||
+            draft.checkpointId === targetCp.checkpoint_id)
+        ) {
           setDraft((d) => (d ? { ...d, boardConfig: updatedBoardConfig } : d));
         }
       }
@@ -294,30 +339,6 @@ export function CheckpointStudioClient({
       cancelled = true;
     };
   }, [caseId]);
-
-  const lintResult = useMemo(() => {
-    return lintCase({
-      checkpoints: rows,
-      characters,
-      availableEvidenceCodes: availableDocs.map((d) => d.code),
-    });
-  }, [rows, characters, availableDocs]);
-
-  const handlePlaytest = (checkpointId?: string) => {
-    const targetCp = checkpointId
-      ? rows.find((r) => r.checkpoint_id === checkpointId)
-      : rows[0];
-    if (targetCp) {
-      launchPlaytestFromCheckpoint({
-        caseId,
-        targetCheckpoint: targetCp,
-        allCheckpoints: rows,
-      });
-      toast.success("Đang mở màn chơi thử nghiệm");
-    } else {
-      window.open(boardPath(caseId), "_blank");
-    }
-  };
 
   const currentSelectCheckpointId = useMemo(() => {
     if (inspectorTab !== "checkpoints") return "";
@@ -361,10 +382,6 @@ export function CheckpointStudioClient({
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [hasUnsaved]);
-
-
-
-
 
   const selectRow = (row: DbCaseCheckpoint): boolean => {
     const isSpecialIndictment =
@@ -433,7 +450,9 @@ export function CheckpointStudioClient({
         modifiedCheckpoints.get(targetKey) ||
         modifiedCheckpoints.get(existing.id) ||
         modifiedCheckpoints.get(existing.checkpoint_id);
-      const nextDraft = existingDraft ? { ...existingDraft } : toDraft(existing);
+      const nextDraft = existingDraft
+        ? { ...existingDraft }
+        : toDraft(existing);
 
       setSelectedId(existing.id);
       setDraft(nextDraft);
@@ -468,7 +487,9 @@ export function CheckpointStudioClient({
                 optionalMotiveIds: [],
                 contradictionEvidenceIds: [],
                 optionalContradictionIds: [],
-                epilogueStories: [{ id: "story_1", title: "Phần 1", monologue: "" }],
+                epilogueStories: [
+                  { id: "story_1", title: "Phần 1", monologue: "" },
+                ],
               },
       };
       setDraft(newDraft);
@@ -508,7 +529,6 @@ export function CheckpointStudioClient({
     setSelectedCharacter(null);
     setInspectorTab("checkpoints");
   };
-
 
   const updateDraft = (patch: Partial<CheckpointStudioDraft>) => {
     setDraft((current) => {
@@ -791,64 +811,51 @@ export function CheckpointStudioClient({
       const activeChar =
         activeCharacterDraftRef.current ||
         (inspectorTab === "characters" ? selectedCharacter : null);
-      if (activeChar && (hasUnsavedCharacter || activeChar.id?.startsWith("temp_"))) {
+      if (
+        activeChar &&
+        (hasUnsavedCharacter || activeChar.id?.startsWith("temp_"))
+      ) {
         const key = activeChar.id || activeChar.key;
         charactersToSaveMap.set(key, activeChar);
       }
 
       const charactersList = Array.from(charactersToSaveMap.values());
       if (charactersList.length > 0) {
-        const { saveCharacter } = await import("@/lib/actions/character-actions");
+        const { saveCharacter } =
+          await import("@/lib/actions/character-actions");
         for (const charToSave of charactersList) {
           if (!charToSave.name?.trim()) continue;
           promises.push(
             saveCharacter({
-              id: charToSave.id?.startsWith("temp_") ? undefined : charToSave.id,
+              id: charToSave.id?.startsWith("temp_")
+                ? undefined
+                : charToSave.id,
               caseId,
               key: charToSave.key,
               name: charToSave.name.trim(),
               aliases: charToSave.aliases || [],
               role: charToSave.role,
               description: charToSave.description || "",
-              avatarCode: charToSave.avatar_code || ("avatar_" + charToSave.key),
+              avatarCode: charToSave.avatar_code || "avatar_" + charToSave.key,
               avatarUrl: charToSave.avatar_url || null,
               avatarAssetPath: charToSave.avatar_asset_path || null,
               phones: charToSave.phones || [],
               slotIndex: charToSave.slot_index ?? characters.length,
               device: charToSave.device || null,
             }).then((res) => {
-              if (!res.success) throw new Error(res.error || "Lỗi khi lưu nhân vật");
+              if (!res.success)
+                throw new Error(res.error || "Lỗi khi lưu nhân vật");
               const realChar = res.data;
               setCharacters((prev) =>
                 prev.map((c) =>
-                  c.id === charToSave.id || c.key === charToSave.key ? realChar : c,
+                  c.id === charToSave.id || c.key === charToSave.key
+                    ? realChar
+                    : c,
                 ),
               );
             }),
           );
         }
-      }
-
-      // 2b. Lưu Thẩm tra nghi phạm gắn liền nếu có thay đổi
-      if (activeInterrogationDraftRef.current) {
-        const interrogation = activeInterrogationDraftRef.current;
-        const toSave = interrogation.id?.startsWith("temp_")
-          ? { ...interrogation, id: "" }
-          : interrogation;
-        promises.push(
-          saveCheckpoint(toSave).then((res) => {
-            if (!res.success) throw new Error(res.error);
-            activeInterrogationDraftRef.current = null;
-            setRows((prev) => [
-              ...prev.filter(
-                (r) =>
-                  r.id !== interrogation.id &&
-                  r.checkpoint_id !== res.data.checkpoint_id,
-              ),
-              res.data,
-            ]);
-          }),
-        );
       }
 
       // 3. Lưu bố cục bảng điều tra (tọa độ ghim, xoay, scale, dây nối)
@@ -924,78 +931,6 @@ export function CheckpointStudioClient({
     handleUndo,
     handleRedo,
   ]);
-
-  const activeInterrogationDraftRef = useRef<CheckpointStudioDraft | null>(
-    null,
-  );
-
-  const handleCharacterInterrogationChange = (
-    interrogationDraft: CheckpointStudioDraft,
-  ) => {
-    activeInterrogationDraftRef.current = interrogationDraft;
-
-    // Cập nhật live vào rows để Flow View phản ánh ngay lập tức
-    setRows((prevRows) => {
-      const exists = prevRows.some(
-        (r) =>
-          (interrogationDraft.id && r.id === interrogationDraft.id) ||
-          r.checkpoint_id === interrogationDraft.checkpointId ||
-          (interrogationDraft.subjectKey &&
-            r.subject_key === interrogationDraft.subjectKey),
-      );
-
-      if (exists) {
-        return prevRows.map((r) => {
-          const isTarget =
-            (interrogationDraft.id && r.id === interrogationDraft.id) ||
-            r.checkpoint_id === interrogationDraft.checkpointId ||
-            (interrogationDraft.subjectKey &&
-              r.subject_key === interrogationDraft.subjectKey);
-          if (isTarget) {
-            return {
-              ...r,
-              title: interrogationDraft.title,
-              kind: "suspect_interrogation",
-              type: "evidence_picker",
-              subject_key: interrogationDraft.subjectKey || r.subject_key,
-              question: interrogationDraft.question,
-              answer_config: interrogationDraft.answerConfig as any,
-              hints: interrogationDraft.hints as any,
-            };
-          }
-          return r;
-        });
-      }
-
-      // Nếu chưa có, thêm mới vào rows
-      const newRow: DbCaseCheckpoint = {
-        id: interrogationDraft.id || "temp_" + interrogationDraft.checkpointId,
-        case_id: caseId,
-        checkpoint_id: interrogationDraft.checkpointId,
-        node_id: null,
-        dossier: null,
-        title: interrogationDraft.title,
-        question: interrogationDraft.question,
-        type: "evidence_picker",
-        kind: "suspect_interrogation",
-        subject_key: interrogationDraft.subjectKey || null,
-        question_type: null,
-        followup_of: null,
-        depends_on: [],
-        flow_position: null,
-        answer_config: interrogationDraft.answerConfig as any,
-        hints: interrogationDraft.hints as any,
-        narrative: null,
-        ai_context: null,
-        ai_valid_cases: null,
-        ai_invalid_cases: null,
-        board_config: undefined,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-      return [...prevRows, newRow];
-    });
-  };
 
   const handleCreateNewCharacter = () => {
     const tempKey = "char_" + Date.now().toString(36);
@@ -1074,7 +1009,6 @@ export function CheckpointStudioClient({
     await refreshBoardModel();
   };
 
-
   const handleSelectFromFlow = (cp: DbCaseCheckpoint) => {
     setInspectorTab("checkpoints");
     setSelectedCharacter(null);
@@ -1092,6 +1026,31 @@ export function CheckpointStudioClient({
     } else {
       setSelectedNodeId(null);
     }
+  };
+
+  /**
+   * Chơi thử một câu ngay trong Danh sách: dùng bản nháp đang sửa (chưa Lưu cũng
+   * được), không khóa các câu sau. Server chấm theo `draftCheckpoint` gửi kèm
+   * nên không cần ghi DB trước khi thử.
+   */
+  const handlePlaytestRow = (row: DbCaseCheckpoint) => {
+    const draftFromMap =
+      modifiedCheckpoints.get(row.id) ||
+      modifiedCheckpoints.get(row.checkpoint_id);
+    const isCurrentDraft =
+      Boolean(draft) &&
+      (row.id === draft?.id ||
+        row.checkpoint_id === draft?.checkpointId ||
+        row.id === selectedId ||
+        row.checkpoint_id === selectedId);
+    const effectiveDraft = isCurrentDraft ? draft : draftFromMap;
+    const merged = effectiveDraft
+      ? ({ ...row, ...toRowPayload(effectiveDraft) } as DbCaseCheckpoint)
+      : row;
+    setPlaytest({
+      row: merged,
+      checkpoint: toRuntimeCheckpoint(toPublicCheckpointRow(merged)),
+    });
   };
 
   const {
@@ -1126,132 +1085,45 @@ export function CheckpointStudioClient({
       return;
     }
 
-    // 1. Nếu pin có checkpointId
-    if (pin.checkpointId) {
-      const cp = rows.find(
-        (r) =>
-          r.id === pin.checkpointId || r.checkpoint_id === pin.checkpointId,
-      );
-      if (cp) {
-        setInspectorTab("checkpoints");
-        setSelectedCharacter(null);
-        selectRow(cp);
-        return;
-      }
-    }
-
-    // 1.1. Node Nghi vấn mở rộng (followup) - đảm bảo chọn đúng checkpoint followup
-    if (
-      pin.nodeKind === "followup" ||
-      pin.id.includes(":followup:") ||
-      pin.id.startsWith("followup-")
-    ) {
-      const sKey = pin.subjectKey;
-      const cp = rows.find(
-        (r) =>
-          (r.kind === "followup" ||
-            isAnswerKind(r.kind) ||
-            r.checkpoint_id.toLowerCase().includes("followup") ||
-            Boolean(r.followup_of)) &&
-          ((sKey && r.subject_key?.toLowerCase() === sKey.toLowerCase()) ||
-            (sKey && r.checkpoint_id.toLowerCase().includes(sKey.toLowerCase()))),
-      );
-      if (cp) {
-        setInspectorTab("checkpoints");
-        setSelectedCharacter(null);
-        selectRow(cp);
-        return;
-      }
-    }
-
-    // 2. Tìm theo nodeKind đặc thù của checkpoint
-    if (pin.nodeKind === "phone_lookup") {
-      const cp = rows.find((r) => r.kind === "phone_lookup");
-      if (cp) {
-        setInspectorTab("checkpoints");
-        setSelectedCharacter(null);
-        selectRow(cp);
-        return;
-      }
-    }
-
-    if (pin.nodeKind === "suspect" && pin.subjectKey) {
-      const matchedChar = characters.find(
-        (c) =>
-          c.key.toLowerCase() === pin.subjectKey?.toLowerCase() ||
-          pin.id.includes(c.key.toLowerCase()),
-      );
+    // 1. Ghim nhân vật: bảng điều tra không còn gắn câu hỏi, chỉ mở nhân vật.
+    if (pin.nodeKind === "suspect" || pin.nodeKind === "victim") {
+      const key = pin.subjectKey?.toLowerCase();
+      const matchedChar =
+        characters.find(
+          (c) =>
+            c.key.toLowerCase() === key || pin.id.includes(c.key.toLowerCase()),
+        ) ??
+        (pin.nodeKind === "victim"
+          ? characters.find((c) => c.role === "victim")
+          : undefined);
       if (matchedChar) {
         setSelectedCharacter(matchedChar);
         setInspectorTab("characters");
       }
-      const cp = rows.find(
-        (r) =>
-          (r.kind === "suspect_interrogation" ||
-            (r as any).type === "suspect_interrogation") &&
-          r.subject_key === pin.subjectKey,
-      );
-      if (cp) {
-        selectRow(cp);
-      }
       return;
-    }
-
-    if (pin.nodeKind === "victim") {
-      const victimChar =
-        (pin.subjectKey &&
-          characters.find((c) => c.key === pin.subjectKey)) ||
-        characters.find((c) => c.role === "victim");
-      if (victimChar) {
-        setSelectedCharacter(victimChar);
-        setInspectorTab("characters");
-        return;
-      }
-    }
-
-    if (pin.nodeKind === "followup" || pin.id.includes(":followup:")) {
-      const sKey = pin.subjectKey?.toLowerCase().trim();
-      const cp = rows.find((r) => {
-        const isFollowupRow =
-          r.kind === "followup" ||
-          r.checkpoint_id?.toLowerCase().includes("followup");
-        if (!isFollowupRow) return false;
-        if (!sKey) return true;
-        if (r.subject_key?.toLowerCase().trim() === sKey) return true;
-        const cId = (r.checkpoint_id || "").toLowerCase();
-        return (
-          cId.endsWith(`-${sKey}`) ||
-          cId.endsWith(`:${sKey}`) ||
-          cId.includes(`:${sKey}:`) ||
-          cId.includes(`-${sKey}-`)
-        );
-      });
-      if (cp) {
-        setInspectorTab("checkpoints");
-        setSelectedCharacter(null);
-        selectRow(cp);
-        return;
-      }
-    }
-
-    if (pin.nodeKind === "indictment" || pin.id.includes("indictment")) {
-      handleOpenSpecialCheckpoint("indictment");
-      return;
-    }
-
-    if (pin.nodeKind === "epilogue" || pin.id.includes("epilogue")) {
-      handleOpenSpecialCheckpoint("epilogue");
-      return;
-    }
-
-    // 3. Nếu là custom node (không gắn checkpoint)
-    if (pin.id.includes(":custom:") || pin.nodeKind === "custom") {
-      setDraft(null);
-      setSelectedId(null);
     }
   };
 
-
+  const handleStudioModeChange = (mode: "questions" | "board") => {
+    if (mode === studioMode) return;
+    setStudioMode(mode);
+    setSelectedNodeId(null);
+    if (mode === "board") {
+      setInspectorTab("characters");
+      if (!selectedCharacter && characters.length > 0) {
+        setSelectedCharacter(characters[0]);
+      }
+    } else {
+      setSelectedCharacter(null);
+      setInspectorTab("checkpoints");
+      if (
+        (!draft || draft.kind === "indictment" || draft.kind === "epilogue") &&
+        investigationCheckpoints.length > 0
+      ) {
+        selectRow(investigationCheckpoints[0]);
+      }
+    }
+  };
 
   const isEditingBoardNode = Boolean(
     selectedNode &&
@@ -1279,89 +1151,97 @@ export function CheckpointStudioClient({
     >
       {/* 1. Header Toolbar của Checkpoint Studio & Board Studio gộp */}
       <CheckpointStudioHeader
-  hasUnsaved={hasUnsaved}
-  createRow={createRow}
-  handleCreateNewCharacter={handleCreateNewCharacter}
-  handlePlaytest={handlePlaytest}
-  draft={draft}
-  setIsFloatingBoardOpen={setIsFloatingBoardOpen}
-  isFloatingBoardOpen={isFloatingBoardOpen}
-  handleSaveAllUnified={handleSaveAllUnified}
-  isBusy={isBusy}
-  isUnifiedSaving={isUnifiedSaving}
-  hasAnyUnsaved={hasAnyUnsaved}
-  setIsLintModalOpen={setIsLintModalOpen}
-  lintResult={lintResult}
-/>
+        hasUnsaved={hasUnsaved}
+        createRow={createRow}
+        handleCreateNewCharacter={handleCreateNewCharacter}
+        draft={draft}
+        studioMode={studioMode}
+        onStudioModeChange={handleStudioModeChange}
+        handleSaveAllUnified={handleSaveAllUnified}
+        isBusy={isBusy}
+        isUnifiedSaving={isUnifiedSaving}
+        hasAnyUnsaved={hasAnyUnsaved}
+      />
 
       {/* 2. Main Workspace: Canvas Sơ đồ luồng toàn màn hình + Bảng điều tra nổi (Floating Resizable) + Inspector */}
       <div className="flex flex-1 min-h-0 w-full flex-col md:flex-row overflow-hidden relative">
         {/* VÙNG CHÍNH: Sơ đồ luồng Flow toàn màn hình */}
         <div className="flex-1 min-h-0 min-w-0 relative h-full w-full bg-[#0d0d12] overflow-hidden">
-          <div
-            role="tablist"
-            aria-label="Cách xem câu hỏi"
-            className="absolute right-3 top-3 z-20 flex rounded-md border border-white/10 bg-[#101016] p-0.5 text-xs"
-          >
-            {(
-              [
-                ["list", "Danh sách"],
-                ["graph", "Sơ đồ"],
-              ] as const
-            ).map(([mode, label]) => (
-              <button
-                key={mode}
-                type="button"
-                role="tab"
-                aria-selected={flowMode === mode}
-                onClick={() => setFlowMode(mode)}
-                className={cn(
-                  "min-h-8 rounded px-3",
-                  flowMode === mode
-                    ? "bg-amber-400/15 text-amber-300"
-                    : "text-zinc-400 hover:text-zinc-200",
-                )}
+          {studioMode === "questions" && (
+            <>
+              <div
+                role="tablist"
+                aria-label="Cách xem câu hỏi"
+                className="absolute right-3 top-3 z-20 flex rounded-md border border-white/10 bg-[#101016] p-0.5 text-xs"
               >
-                {label}
-              </button>
-            ))}
-          </div>
-          {flowMode === "list" ? (
-            <QuestionListView
-              rows={rows}
-              selectedId={selectedId || draft?.id || draft?.checkpointId || null}
-              onSelectCheckpoint={handleSelectFromFlow}
-              onCreateCheckpoint={createRow}
-            />
-          ) : (
-          <CheckpointFlowView
-            rows={rows}
-            selectedId={selectedId || draft?.id || draft?.checkpointId || null}
-            onSelectCheckpoint={handleSelectFromFlow}
-            onCreateCheckpoint={createRow}
-            onConnectDependencies={handleConnectDependencyFromFlow}
-            onDeleteDependency={handleDeleteDependencyFromFlow}
-            onNodePositionChange={handleFlowNodePositionChange}
-            className="w-full h-full"
-          />
+                {(
+                  [
+                    ["list", "Danh sách"],
+                    ["graph", "Sơ đồ"],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="tab"
+                    aria-selected={flowMode === mode}
+                    onClick={() => setFlowMode(mode)}
+                    className={cn(
+                      "min-h-8 rounded px-3",
+                      flowMode === mode
+                        ? "bg-amber-400/15 text-amber-300"
+                        : "text-zinc-400 hover:text-zinc-200",
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {flowMode === "list" ? (
+                <QuestionListView
+                  rows={rows}
+                  selectedId={
+                    selectedId || draft?.id || draft?.checkpointId || null
+                  }
+                  onSelectCheckpoint={handleSelectFromFlow}
+                  onCreateCheckpoint={createRow}
+                  onPlaytest={handlePlaytestRow}
+                />
+              ) : (
+                <CheckpointFlowView
+                  rows={rows}
+                  selectedId={
+                    selectedId || draft?.id || draft?.checkpointId || null
+                  }
+                  onSelectCheckpoint={handleSelectFromFlow}
+                  onCreateCheckpoint={createRow}
+                  onConnectDependencies={handleConnectDependencyFromFlow}
+                  onDeleteDependency={handleDeleteDependencyFromFlow}
+                  onNodePositionChange={handleFlowNodePositionChange}
+                  className="w-full h-full"
+                />
+              )}
+            </>
           )}
 
-          {/* Cửa sổ nổi Bảng điều tra (Kéo di chuyển, Phóng to/Thu nhỏ & Resize tự do) */}
-          <FloatingBoardPanel
-            caseId={caseId}
-            displayPins={displayPins}
-            activeConnections={connections}
-            selectedNodeId={selectedNodeId}
-            selectedNode={selectedNode}
-            isOpen={isFloatingBoardOpen}
-            onClose={() => setIsFloatingBoardOpen(false)}
-            onSelectPin={handleSelectPinOnBoard}
-            onPinPositionChange={handlePositionChange}
-            onConnectPins={handleConnectPins}
-            onDeleteConnection={handleDeleteConnection}
-            onAdjustNodeTransform={onAdjustNodeTransformUnified}
-            onAdjustNodeZIndex={handleAdjustNodeZIndex}
-          />
+          {/* Chế độ Bảng điều tra: bảng phủ kín vùng chính */}
+          {studioMode === "board" && (
+            <FloatingBoardPanel
+              caseId={caseId}
+              displayPins={displayPins}
+              activeConnections={connections}
+              selectedNodeId={selectedNodeId}
+              selectedNode={selectedNode}
+              isOpen
+              fullscreen
+              onSelectPin={handleSelectPinOnBoard}
+              onPinPositionChange={handlePositionChange}
+              onConnectPins={handleConnectPins}
+              onDeleteConnection={handleDeleteConnection}
+              onAdjustNodeTransform={onAdjustNodeTransformUnified}
+              onAdjustNodeZIndex={handleAdjustNodeZIndex}
+            />
+          )}
         </div>
 
         {/* Đường viền kéo dãn độ rộng sidebar bên phải */}
@@ -1376,51 +1256,52 @@ export function CheckpointStudioClient({
 
         {/* Hộp biên tập Inspector bên phải */}
         <CheckpointStudioInspector
-  sidebarWidth={sidebarWidth}
-  isResizing={isResizing}
-  isEditingBoardNode={isEditingBoardNode}
-  selectedNode={selectedNode}
-  caseId={caseId}
-  handleSaveNode={handleSaveNode}
-  handleDeleteNode={handleDeleteNode}
-  setSelectedNodeId={setSelectedNodeId}
-  handleUpdateNodeLocal={handleUpdateNodeLocal}
-  setInspectorTab={setInspectorTab}
-  setSelectedCharacter={setSelectedCharacter}
-  draft={draft}
-  investigationCheckpoints={investigationCheckpoints}
-  selectRow={selectRow}
-  inspectorTab={inspectorTab}
-  selectedCharacter={selectedCharacter}
-  characters={characters}
-  handleOpenSpecialCheckpoint={handleOpenSpecialCheckpoint}
-  currentSelectCheckpointId={currentSelectCheckpointId}
-  rows={rows}
-  handleSaveCharacter={handleSaveCharacter}
-  handleDeleteCharacter={handleDeleteCharacter}
-  handleCharacterLiveDraftChange={handleCharacterLiveDraftChange}
-  handleCharacterInterrogationChange={handleCharacterInterrogationChange}
-  dossiers={dossiers}
-  availableDocs={availableDocs}
-  updateDraft={updateDraft}
-  handleSave={handleSave}
-  handleDelete={handleDelete}
-  handlePlaytest={handlePlaytest}
-  isSaving={isSaving}
-  formDirty={formDirty}
-/>
+          sidebarWidth={sidebarWidth}
+          isResizing={isResizing}
+          isEditingBoardNode={isEditingBoardNode}
+          selectedNode={selectedNode}
+          caseId={caseId}
+          handleSaveNode={handleSaveNode}
+          handleDeleteNode={handleDeleteNode}
+          setSelectedNodeId={setSelectedNodeId}
+          handleUpdateNodeLocal={handleUpdateNodeLocal}
+          setInspectorTab={setInspectorTab}
+          setSelectedCharacter={setSelectedCharacter}
+          draft={draft}
+          investigationCheckpoints={investigationCheckpoints}
+          selectRow={selectRow}
+          inspectorTab={inspectorTab}
+          studioMode={studioMode}
+          selectedCharacter={selectedCharacter}
+          characters={characters}
+          handleOpenSpecialCheckpoint={handleOpenSpecialCheckpoint}
+          currentSelectCheckpointId={currentSelectCheckpointId}
+          rows={rows}
+          handleSaveCharacter={handleSaveCharacter}
+          handleDeleteCharacter={handleDeleteCharacter}
+          handleCharacterLiveDraftChange={handleCharacterLiveDraftChange}
+          dossiers={dossiers}
+          availableDocs={availableDocs}
+          updateDraft={updateDraft}
+          handleSave={handleSave}
+          handleDelete={handleDelete}
+          isSaving={isSaving}
+          formDirty={formDirty}
+        />
       </div>
 
-      {/* Modal Case Linter */}
-      <CaseLintModal
-        isOpen={isLintModalOpen}
-        onClose={() => setIsLintModalOpen(false)}
-        result={lintResult}
-        onSelectCheckpoint={(cpId) => {
-          const row = rows.find((r) => r.checkpoint_id === cpId);
-          if (row) selectRow(row);
-        }}
-      />
+      {playtest && (
+        <QuestionSheet
+          key={playtest.checkpoint.id}
+          caseId={caseId}
+          checkpoint={playtest.checkpoint}
+          draftCheckpoint={playtest.row}
+          onClose={() => setPlaytest(null)}
+          onSolved={() => {
+            setPlaytest(null);
+          }}
+        />
+      )}
     </div>
   );
 }

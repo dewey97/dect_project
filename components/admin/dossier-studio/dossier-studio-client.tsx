@@ -31,6 +31,7 @@ import {
 import {
   deleteCaseEvidence,
   upsertMultipleCaseEvidence,
+  uploadEvidenceAsset,
 } from "@/lib/actions/evidence-actions";
 import { DossierListPanel } from "./dossier-list-panel";
 import { DossierConfigModal } from "./dossier-config-modal";
@@ -90,7 +91,6 @@ const EMPTY_HS: LyLichData = {
   investigatorRankAndName: "",
 };
 
-
 export function DossierStudioClient({
   initialCaseId,
   initialCases = [],
@@ -121,7 +121,6 @@ export function DossierStudioClient({
     useState<DbDossierDocument[]>(initialLkDocuments);
   const [evidenceList, setEvidenceList] =
     useState<DbCaseEvidence[]>(initialEvidence);
-
 
   // Lightbox xem ảnh lớn
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
@@ -325,9 +324,7 @@ export function DossierStudioClient({
           mode: "loi_khai" as DossierMode,
           tagCode: d.tag_code,
           subjectName:
-            d.tag_code === lkData.tagCode
-              ? lkData.subjectName
-              : d.subject_name,
+            d.tag_code === lkData.tagCode ? lkData.subjectName : d.subject_name,
           paperConfig: FIXED_LK_PAPER,
           content:
             d.tag_code === lkData.tagCode ? lkData : (d.content as LoiKhaiData),
@@ -351,8 +348,12 @@ export function DossierStudioClient({
         }
         toast.success("Đã lưu toàn bộ tài liệu & chứng cứ!");
       } else {
-        const errorMsg = [resDocs.error, resEv.error].filter(Boolean).join("; ");
-        toast.error("Lỗi lưu vào Database: " + (errorMsg || "Vui lòng thử lại"));
+        const errorMsg = [resDocs.error, resEv.error]
+          .filter(Boolean)
+          .join("; ");
+        toast.error(
+          "Lỗi lưu vào Database: " + (errorMsg || "Vui lòng thử lại"),
+        );
       }
     } catch (e: unknown) {
       console.error("Failed to save to Supabase:", e);
@@ -369,7 +370,8 @@ export function DossierStudioClient({
       sourceIndex: number,
       targetIndex: number,
     ) => {
-      const list = targetMode === "ly_lich" ? [...hsDocuments] : [...lkDocuments];
+      const list =
+        targetMode === "ly_lich" ? [...hsDocuments] : [...lkDocuments];
       if (
         sourceIndex === targetIndex ||
         sourceIndex < 0 ||
@@ -802,6 +804,86 @@ export function DossierStudioClient({
     setTimeout(() => focusOnDossier(newCode), 100);
   }, [evidenceList, caseId, focusOnDossier]);
 
+  // Bulk Import: upload nhiều file cùng lúc, tạo evidence record cho mỗi file
+  const [isBulkImporting, setIsBulkImporting] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+
+  const handleBulkImportEvidence = useCallback(
+    async (files: FileList) => {
+      const fileArray = Array.from(files);
+      if (!fileArray.length) return;
+
+      setIsBulkImporting(true);
+      setBulkProgress({ done: 0, total: fileArray.length });
+
+      const existingCodes = new Set(evidenceList.map((e) => e.code));
+      const newItems: DbCaseEvidence[] = [];
+      let doneCount = 0;
+      let codeCounter = evidenceList.length + 1;
+
+      for (const file of fileArray) {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("caseId", caseId);
+        const isImage = file.type.startsWith("image/");
+        formData.append("subfolder", isImage ? "photos" : "pdfs");
+
+        try {
+          const res = await uploadEvidenceAsset(formData);
+          if (res.success && res.url) {
+            let code = `VC-${String(codeCounter).padStart(3, "0")}`;
+            while (existingCodes.has(code)) {
+              codeCounter++;
+              code = `VC-${String(codeCounter).padStart(3, "0")}`;
+            }
+            existingCodes.add(code);
+            codeCounter++;
+
+            const cleanName = file.name
+              .replace(/\.[^/.]+$/, "")
+              .replace(/[_-]/g, " ");
+            newItems.push({
+              id: `temp-ev-${Date.now()}-${newItems.length}`,
+              case_slug: caseId,
+              code,
+              title: cleanName,
+              kind: isImage ? "photo" : "pdf",
+              description: "",
+              file_url: res.url,
+              thumb_url: isImage ? res.url : "",
+              metadata: {},
+              phase: 1,
+              slot_index: evidenceList.length + newItems.length,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+            });
+          }
+        } catch (err) {
+          console.error(`Upload failed: ${file.name}`, err);
+        }
+
+        doneCount++;
+        setBulkProgress({ done: doneCount, total: fileArray.length });
+      }
+
+      if (newItems.length > 0) {
+        setEvidenceList((prev) => [...prev, ...newItems]);
+        toast.success(
+          `Import ${newItems.length}/${fileArray.length} vật chứng thành công`,
+        );
+      } else {
+        toast.error("Không upload được file nào");
+      }
+
+      setIsBulkImporting(false);
+      setBulkProgress(null);
+    },
+    [caseId, evidenceList],
+  );
+
   // Cập nhật thông tin chứng cứ theo thời gian thực từ Sidebar
   const handleEvidenceChange = useCallback(
     (updated: Partial<DbCaseEvidence>) => {
@@ -820,7 +902,9 @@ export function DossierStudioClient({
   // Lưu vật chứng riêng lẻ (khi cần)
   const handleSaveEvidence = (saved: DbCaseEvidence) => {
     setEvidenceList((prev) => {
-      const idx = prev.findIndex((e) => e.id === saved.id || e.code === saved.code);
+      const idx = prev.findIndex(
+        (e) => e.id === saved.id || e.code === saved.code,
+      );
       if (idx >= 0) {
         const next = [...prev];
         next[idx] = saved;
@@ -1063,37 +1147,40 @@ export function DossierStudioClient({
 
         {/* Center Workspace: Infinite Vector Canvas chứa cả Lý Lịch, Lời Khai & Vật Chứng */}
         <DossierStudioWorkspace
-  canvasContainerRef={canvasContainerRef}
-  handleMouseDown={handleMouseDown}
-  handleMouseMove={handleMouseMove}
-  handleMouseUp={handleMouseUp}
-  isSpacePressed={isSpacePressed}
-  pan={pan}
-  zoomScale={zoomScale}
-  isPanningRef={isPanningRef}
-  activeDossier={activeDossier}
-  displayedHsDocs={displayedHsDocs}
-  displayedLkDocs={displayedLkDocs}
-  displayedEvidence={displayedEvidence}
-  setActiveDossierFilterKey={setActiveDossierFilterKey}
-  activeSectionType={activeSectionType}
-  selectedTagCode={selectedTagCode}
-  hsData={hsData}
-  highlightEditable={highlightEditable}
-  showSeal={showSeal}
-  sealAngle={sealAngle}
-  setSelectedTagCode={setSelectedTagCode}
-  setActiveSectionType={setActiveSectionType}
-  setHsData={setHsData}
-  updateMatrixHsDocument={updateMatrixHsDocument}
-  lkData={lkData}
-  setLkData={setLkData}
-  updateMatrixLkDocument={updateMatrixLkDocument}
-  handleCreateNewEvidence={handleCreateNewEvidence}
-  selectedEvidenceId={selectedEvidenceId}
-  handleSelectEvidence={handleSelectEvidence}
-  setLightboxUrl={setLightboxUrl}
-/>
+          canvasContainerRef={canvasContainerRef}
+          handleMouseDown={handleMouseDown}
+          handleMouseMove={handleMouseMove}
+          handleMouseUp={handleMouseUp}
+          isSpacePressed={isSpacePressed}
+          pan={pan}
+          zoomScale={zoomScale}
+          isPanningRef={isPanningRef}
+          activeDossier={activeDossier}
+          displayedHsDocs={displayedHsDocs}
+          displayedLkDocs={displayedLkDocs}
+          displayedEvidence={displayedEvidence}
+          setActiveDossierFilterKey={setActiveDossierFilterKey}
+          activeSectionType={activeSectionType}
+          selectedTagCode={selectedTagCode}
+          hsData={hsData}
+          highlightEditable={highlightEditable}
+          showSeal={showSeal}
+          sealAngle={sealAngle}
+          setSelectedTagCode={setSelectedTagCode}
+          setActiveSectionType={setActiveSectionType}
+          setHsData={setHsData}
+          updateMatrixHsDocument={updateMatrixHsDocument}
+          lkData={lkData}
+          setLkData={setLkData}
+          updateMatrixLkDocument={updateMatrixLkDocument}
+          handleCreateNewEvidence={handleCreateNewEvidence}
+          onBulkImport={handleBulkImportEvidence}
+          isBulkImporting={isBulkImporting}
+          bulkImportProgress={bulkProgress}
+          selectedEvidenceId={selectedEvidenceId}
+          handleSelectEvidence={handleSelectEvidence}
+          setLightboxUrl={setLightboxUrl}
+        />
 
         {/* Right Sidebar: Quản lý cả Lý Lịch, Lời Khai & Chứng Cứ */}
         <DossierStudioSidebar

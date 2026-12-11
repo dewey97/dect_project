@@ -49,6 +49,8 @@ interface FloatingBoardPanelProps {
   selectedNodeId: string | null;
   selectedNode: any;
   isOpen: boolean;
+  /** Phủ kín vùng chứa (chế độ Bảng điều tra), bỏ kéo/resize cửa sổ nổi. */
+  fullscreen?: boolean;
   onClose?: () => void;
   onSelectPin: (pinId: string | null) => void;
   onPinPositionChange: (pinId: string, newX: number, newY: number) => void;
@@ -76,6 +78,7 @@ export function FloatingBoardPanel({
   selectedNodeId,
   selectedNode,
   isOpen,
+  fullscreen = false,
   onSelectPin,
   onPinPositionChange,
   onConnectPins,
@@ -296,20 +299,31 @@ export function FloatingBoardPanel({
 
   return (
     <div
-      style={{
-        left: `${pos.x}px`,
-        top: `${pos.y}px`,
-        width: `${size.width}px`,
-        height: `${size.height}px`,
-      }}
-      className="absolute z-40 flex flex-col rounded-xl overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.9)] select-none group"
+      style={
+        fullscreen
+          ? undefined
+          : {
+              left: `${pos.x}px`,
+              top: `${pos.y}px`,
+              width: `${size.width}px`,
+              height: `${size.height}px`,
+            }
+      }
+      className={cn(
+        "absolute flex flex-col overflow-hidden select-none group",
+        fullscreen
+          ? "inset-0 z-10"
+          : "z-40 rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.9)]",
+      )}
     >
       {/* ── Vùng kéo di chuyển cửa sổ ở mép trên (Kéo trực tiếp không cần hover) ── */}
-      <div
-        onPointerDown={handleDragPointerDown}
-        className="absolute top-0 left-0 right-14 h-7 z-20 cursor-move"
-        title="Kéo để di chuyển bảng điều tra"
-      />
+      {!fullscreen && (
+        <div
+          onPointerDown={handleDragPointerDown}
+          className="absolute top-0 left-0 right-14 h-7 z-20 cursor-move"
+          title="Kéo để di chuyển bảng điều tra"
+        />
+      )}
 
       {/* ── Canvas Bảng điều tra HeroInteractive (Phủ kín 100%, không viền, không phần đen) ── */}
       <div className="flex-1 w-full h-full relative bg-[#1c140d] overflow-hidden">
@@ -426,6 +440,8 @@ export function FloatingBoardPanel({
       </div>
 
       {/* ── Tay cầm Resize ở góc dưới phải (SE) tinh tế, đúng tỉ lệ ── */}
+      {!fullscreen && (
+      <>
       <div
         onPointerDown={(e) => handleCornerResizePointerDown(e, "se")}
         className="absolute bottom-0 right-0 size-6 z-30 cursor-nwse-resize flex items-end justify-end p-1 hover:bg-amber-500/20 transition-colors rounded-tl"
@@ -442,6 +458,8 @@ export function FloatingBoardPanel({
       >
         <div className="size-3 border-l-2 border-b-2 border-amber-400/80 drop-shadow-md" />
       </div>
+      </>
+      )}
 
       {/* ── Các Modal Chơi thử (Interactive Test Modals) ── */}
       {activeTestPin && (

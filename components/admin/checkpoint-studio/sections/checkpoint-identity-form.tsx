@@ -135,15 +135,6 @@ export function CheckpointIdentityForm({
             ))}
           </select>
         </div>
-
-        {checkpoints && checkpoints.length > 0 && (
-          <DependsOnPicker
-            draft={draft}
-            checkpoints={checkpoints}
-            onChange={onChange}
-            className="px-2.5 py-1.5"
-          />
-        )}
       </div>
 
       {/* 2. Câu hỏi */}

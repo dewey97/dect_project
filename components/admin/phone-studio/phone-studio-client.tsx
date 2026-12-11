@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Smartphone,
   Grid,
@@ -8,10 +8,11 @@ import {
   Phone,
   Users,
   Image as ImageIcon,
-  RefreshCw,
-  Eye,
   Edit3,
   Sliders,
+  Pencil,
+  Eye,
+  Globe,
 } from "lucide-react";
 import type {
   DbCase,
@@ -26,20 +27,45 @@ import type {
   DbPhoneBrowserHistory,
   DbCaseCharacter,
 } from "@/lib/types/database";
-import type { Conversation, Photo } from "@/lib/types/phone";
-import type { Document, BrowserHistory } from "@/lib/types";
 
-// Editors
 import { DeviceForm } from "./device-form";
 import { AppLauncherEditor } from "./app-launcher-editor";
-import { MessagesEditor } from "./messages-editor";
-import { CallsEditor } from "./calls-editor";
-import { ContactsEditor } from "./contacts-editor";
-import { PhotosEditor } from "./photos-editor";
-import { MiscEditors } from "./misc-editors";
-
-// Live Preview Simulator
 import { PhoneSimulator } from "@/components/phone-engine/phone-simulator";
+import {
+  StudioEditProvider,
+  useStudioEdit,
+} from "@/components/phone-engine/studio/studio-edit-context";
+import { StudioEditSheet } from "@/components/phone-engine/studio/studio-edit-sheet";
+import { invalidatePhoneDataCache } from "@/lib/hooks/use-phone-data";
+
+type StudioTab =
+  | "device"
+  | "apps"
+  | "messages"
+  | "calls"
+  | "contacts"
+  | "photos"
+  | "notes"
+  | "safari";
+
+const APP_TABS: {
+  id: StudioTab;
+  icon: typeof MessageSquare;
+  label: string;
+  phoneApp: string;
+}[] = [
+  {
+    id: "messages",
+    icon: MessageSquare,
+    label: "Messages",
+    phoneApp: "messages",
+  },
+  { id: "calls", icon: Phone, label: "Calls", phoneApp: "phone" },
+  { id: "contacts", icon: Users, label: "Contacts", phoneApp: "contacts" },
+  { id: "photos", icon: ImageIcon, label: "Photos", phoneApp: "photos" },
+  { id: "notes", icon: Edit3, label: "Notes", phoneApp: "notes" },
+  { id: "safari", icon: Globe, label: "Safari", phoneApp: "safari" },
+];
 
 interface PhoneStudioClientProps {
   initialCaseId: string;
@@ -73,29 +99,18 @@ export function PhoneStudioClient({
   checkpoints = [],
 }: PhoneStudioClientProps) {
   const caseId = initialCaseId;
-  const [activeTab, setActiveTab] = useState<
-    "device" | "apps" | "messages" | "calls" | "contacts" | "photos" | "misc"
-  >("device");
+  const [activeTab, setActiveTab] = useState<StudioTab>("device");
 
-  // Mobile mode: "editor" or "preview"
-  const [mobileView, setMobileView] = useState<"editor" | "preview">("editor");
-
-  // Local state for live preview reactivity
   const [device, setDevice] = useState<CaseCharacterDevice>(initialDevice);
   const [apps, setApps] = useState<DbCasePhoneApp[]>(initialApps);
-  const [contacts, setContacts] = useState<DbPhoneContact[]>(initialContacts);
-  const [calls, setCalls] = useState<DbPhoneCall[]>(initialCalls);
-  const [messages, setMessages] = useState<DbPhoneMessage[]>(initialMessages);
-  const [photos, setPhotos] = useState<DbPhonePhoto[]>(initialPhotos);
-  const [notes, setNotes] = useState<DbPhoneNote[]>(initialNotes);
-  const [bankTxs, setBankTxs] = useState<DbPhoneBankTx[]>(initialBankTxs);
-  const [history, setHistory] =
-    useState<DbPhoneBrowserHistory[]>(initialHistory);
+  const [messages] = useState<DbPhoneMessage[]>(initialMessages);
+  const [calls] = useState<DbPhoneCall[]>(initialCalls);
+  const [contacts] = useState<DbPhoneContact[]>(initialContacts);
+  const [photos] = useState<DbPhonePhoto[]>(initialPhotos);
 
-  // Preview reload key to force remount simulator if needed
-  const [previewKey, setPreviewKey] = useState<number>(0);
+  const [previewKey, setPreviewKey] = useState(0);
+  const [initialApp, setInitialApp] = useState<string | undefined>(undefined);
 
-  // Sync URL ?case=
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get("case") !== caseId) {
@@ -106,133 +121,24 @@ export function PhoneStudioClient({
 
   const activeCase = initialCases.find((c) => c.slug === caseId);
 
-  // Transform data for PhoneSimulator WYSIWYG
-  const previewThreads: Conversation[] = useMemo(() => {
-    const threadMap = new Map<
-      string,
-      {
-        id: string;
-        name: string;
-        phoneNumber?: string;
-        timestamp: string;
-        previewText: string;
-        messages: Array<{
-          msg: Conversation["messages"][number];
-          slotIndex: number;
-        }>;
-      }
-    >();
+  const handleDataChanged = useCallback(() => {
+    invalidatePhoneDataCache();
+    setPreviewKey((k) => k + 1);
+  }, []);
 
-    for (let i = 0; i < messages.length; i++) {
-      const msg = messages[i];
-      const key = msg.thread_key || "default";
-      if (!threadMap.has(key)) {
-        threadMap.set(key, {
-          id: key,
-          name: msg.thread_name || key,
-          phoneNumber: msg.thread_phone || undefined,
-          timestamp: msg.timestamp || "",
-          previewText: msg.body,
-          messages: [],
-        });
-      }
-      const t = threadMap.get(key)!;
-      const roleStr = String(msg.role || "")
-        .toLowerCase()
-        .trim();
-      const isSent =
-        roleStr === "sent" ||
-        roleStr === "me" ||
-        roleStr === "victim" ||
-        msg.sender === "Nạn nhân" ||
-        msg.sender === "Tôi";
-
-      t.messages.push({
-        msg: {
-          id: msg.id,
-          sender: msg.sender,
-          role: isSent ? "sent" : "received",
-          text: msg.body,
-          timestamp: msg.timestamp || "",
-          attachment: msg.attachment_url
-            ? {
-                type:
-                  msg.attachment_type === "audio" ||
-                  msg.attachment_type === "video"
-                    ? msg.attachment_type
-                    : "image",
-                url: msg.attachment_url,
-                duration: msg.attachment_duration || undefined,
-              }
-            : undefined,
-          isClue: msg.is_clue,
-          clueTitle: msg.clue_title || undefined,
-          clueAnalysis: msg.clue_analysis || undefined,
-        },
-        slotIndex: typeof msg.slot_index === "number" ? msg.slot_index : i,
-      });
+  const handleTabClick = useCallback((tab: StudioTab) => {
+    setActiveTab(tab);
+    const appTab = APP_TABS.find((t) => t.id === tab);
+    if (appTab) {
+      setInitialApp(appTab.phoneApp);
+      setPreviewKey((k) => k + 1);
     }
+  }, []);
 
-    return Array.from(threadMap.values()).map((t) => {
-      t.messages.sort((a, b) => a.slotIndex - b.slotIndex);
-      const sorted = t.messages.map((m) => m.msg);
-      const last = sorted[sorted.length - 1];
-      return {
-        id: t.id,
-        name: t.name,
-        phoneNumber: t.phoneNumber,
-        timestamp: last?.timestamp || t.timestamp,
-        previewText: last?.text || t.previewText,
-        recoveryProgress: 100,
-        unread: false,
-        messages: sorted,
-      };
-    });
-  }, [messages]);
-
-  const previewPhotos: Photo[] = useMemo(() => {
-    return photos.map((p) => ({
-      id: p.id,
-      filename: p.label || p.photo_code || "photo.jpg",
-      url: p.image_url,
-      size: "2.4 MB",
-      location:
-        (p.exif_json && typeof p.exif_json.location === "string"
-          ? p.exif_json.location
-          : undefined) || "Hiện trường",
-      status: "recovered",
-      caption: p.description || p.label || "",
-      timestamp: p.taken_at || "",
-      isClue: p.is_evidence,
-    }));
-  }, [photos]);
-
-  const previewNotes: Document[] = useMemo(() => {
-    return notes.map((n) => ({
-      id: n.id,
-      title: n.title,
-      content: n.body,
-      meta: n.code || "",
-      damaged: n.is_pinned,
-      timestamp: n.updated_at ? n.updated_at.slice(0, 10) : "",
-    }));
-  }, [notes]);
-
-  const previewHistory: BrowserHistory[] = useMemo(() => {
-    return history.map((h) => ({
-      id: h.id,
-      time: h.visited_at || "",
-      label: h.title,
-      status: "visited",
-      url: h.url || undefined,
-      isClue: h.is_clue,
-    }));
-  }, [history]);
-
-  const previewDevice = useMemo(() => {
-    return {
+  const previewDevice = useMemo(
+    () => ({
       id: "preview-phone",
-      caseId: caseId,
+      caseId,
       evidenceId: "DEV-VICTIM",
       label: device.label || "iPhone Nạn Nhân",
       kind: "phone" as const,
@@ -244,363 +150,223 @@ export function PhoneStudioClient({
       model_id: device.model_id,
       chassis: device.chassis,
       wallpaper_url: device.wallpaper_url,
-      selfie_url: device.selfie_url,
       status_bar: device.status_bar,
       lock_screen: device.lock_screen,
       settings_info: device.settings_info,
-    };
-  }, [device, caseId, activeCase]);
-
-  // Statistics
-  const totalClues =
-    messages.filter((m) => m.is_clue).length +
-    calls.filter((c) => c.is_key_clue).length +
-    photos.filter((p) => p.is_evidence).length +
-    bankTxs.filter((b) => b.is_clue).length +
-    history.filter((h) => h.is_clue).length;
+    }),
+    [device, caseId, activeCase],
+  );
 
   const [isBusy, setIsBusy] = useState(false);
+  const showDevicePanel = activeTab === "device";
+  const showAppsPanel = activeTab === "apps";
 
   return (
-    <div
-      data-studio-ready={isBusy ? "false" : "true"}
-      className="flex flex-col h-[calc(100vh-64px)] overflow-hidden bg-zinc-950 text-zinc-100 font-sans"
-    >
-      {/* Top Header Bar */}
-      <div className="h-14 px-4 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="size-8 rounded-lg bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-sky-400">
-            <Smartphone className="size-4" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm font-bold tracking-tight text-white">
-                Phone Studio
-              </h1>
-              <span className="text-[10px] font-mono uppercase bg-zinc-800 text-zinc-400 px-1.5 py-0.5 rounded border border-zinc-700">
-                Multi-Case Engine
+    <StudioEditProvider caseId={caseId} onDataChanged={handleDataChanged}>
+      <div
+        data-studio-ready={isBusy ? "false" : "true"}
+        className="flex flex-col h-full overflow-hidden bg-zinc-950 text-zinc-100 font-sans"
+      >
+        {/* Main Layout: Sidebar + Content */}
+        <div className="flex-1 min-h-0 flex overflow-hidden">
+          {/* Sidebar */}
+          <div className="w-56 border-r border-zinc-800 bg-zinc-900/60 p-3 shrink-0 hidden md:flex flex-col space-y-4 overflow-y-auto">
+            <EditModeToggle />
+
+            {/* Stats */}
+            <div className="bg-zinc-950/70 p-2.5 rounded-xl border border-zinc-800 space-y-1.5">
+              <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider">
+                Overview
               </span>
-            </div>
-            <p className="text-[11px] text-zinc-400">
-              Biên soạn thiết bị tang vật, ứng dụng iOS/Android và chứng cứ số
-            </p>
-          </div>
-        </div>
-
-        {/* Mobile View Toggle */}
-        <div className="flex lg:hidden items-center gap-1 bg-zinc-800 p-1 rounded-lg">
-          <button
-            type="button"
-            onClick={() => setMobileView("editor")}
-            className={`px-3 py-1 text-xs rounded-md font-medium cursor-pointer transition-colors ${
-              mobileView === "editor"
-                ? "bg-sky-600 text-white"
-                : "text-zinc-400 hover:text-white"
-            }`}
-          >
-            <Edit3 className="size-3.5 inline mr-1" /> Biên tập
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileView("preview")}
-            className={`px-3 py-1 text-xs rounded-md font-medium cursor-pointer transition-colors ${
-              mobileView === "preview"
-                ? "bg-sky-600 text-white"
-                : "text-zinc-400 hover:text-white"
-            }`}
-          >
-            <Eye className="size-3.5 inline mr-1" /> Xem trước
-          </button>
-        </div>
-      </div>
-
-      {/* 3-Column Studio Layout */}
-      <div className="flex-1 min-h-0 flex overflow-hidden">
-        {/* COLUMN 1: Case Picker & Overview Sidebar (w-64) */}
-        <div className="w-64 border-r border-zinc-800 bg-zinc-900/60 p-4 shrink-0 hidden md:flex flex-col space-y-5 overflow-y-auto">
-          <div className="space-y-1.5">
-            {activeCase && (
-              <div className="text-[11px] text-zinc-400 flex items-center justify-between px-1 pt-0.5">
-                <span>Trạng thái:</span>
-                <span className="font-mono text-emerald-400 uppercase">
-                  {activeCase.status}
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+                <span className="text-zinc-500">Apps</span>
+                <span className="text-zinc-300 font-mono text-right">
+                  {apps.length}
                 </span>
+                <span className="text-zinc-500">Messages</span>
+                <span className="text-zinc-300 font-mono text-right">
+                  {messages.length}
+                </span>
+                <span className="text-zinc-500">Calls</span>
+                <span className="text-zinc-300 font-mono text-right">
+                  {calls.length}
+                </span>
+                <span className="text-zinc-500">Contacts</span>
+                <span className="text-zinc-300 font-mono text-right">
+                  {contacts.length}
+                </span>
+                <span className="text-zinc-500">Photos</span>
+                <span className="text-zinc-300 font-mono text-right">
+                  {photos.length}
+                </span>
+              </div>
+            </div>
+
+            {/* Nav */}
+            <div className="space-y-0.5 flex-1">
+              <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider px-2 pb-1 block">
+                Config
+              </span>
+
+              <SidebarTab
+                active={activeTab === "device"}
+                icon={Sliders}
+                label="Device & Chassis"
+                onClick={() => setActiveTab("device")}
+              />
+              <SidebarTab
+                active={activeTab === "apps"}
+                icon={Grid}
+                label={`App Launcher (${apps.length})`}
+                onClick={() => setActiveTab("apps")}
+              />
+
+              <div className="h-px bg-zinc-800 my-2" />
+              <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider px-2 pb-1 block">
+                Content
+              </span>
+
+              {APP_TABS.map((tab) => (
+                <SidebarTab
+                  key={tab.id}
+                  active={activeTab === tab.id}
+                  icon={tab.icon}
+                  label={tab.label}
+                  onClick={() => handleTabClick(tab.id)}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Content Area */}
+          <div className="flex-1 min-w-0 flex overflow-hidden">
+            {/* Device/Apps editor panel (shown when device or apps tab) */}
+            {(showDevicePanel || showAppsPanel) && (
+              <div className="w-full md:w-[480px] shrink-0 border-r border-zinc-800 overflow-y-auto p-4">
+                {showDevicePanel && (
+                  <DeviceForm
+                    caseId={caseId}
+                    initialDevice={device}
+                    onDeviceChange={(d) => setDevice(d)}
+                    onBusyChange={setIsBusy}
+                  />
+                )}
+                {showAppsPanel && (
+                  <AppLauncherEditor
+                    caseId={caseId}
+                    initialApps={apps}
+                    checkpoints={checkpoints}
+                    onAppsChange={(newApps) => setApps(newApps)}
+                    onBusyChange={setIsBusy}
+                  />
+                )}
               </div>
             )}
-          </div>
 
-          {/* Quick Statistics */}
-          <div className="bg-zinc-950/70 p-3 rounded-xl border border-zinc-800 space-y-2">
-            <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
-              Tổng quan thiết bị
-            </span>
-            <div className="space-y-1.5 text-xs">
-              <div className="flex justify-between">
-                <span className="text-zinc-500">Khung viền:</span>
-                <span className="font-mono text-zinc-300">
-                  {device.chassis || "iphone_classic"}
-                </span>
+            {/* Phone Preview / Side Editor Panel */}
+            <div className="flex-1 min-w-0 flex overflow-hidden bg-zinc-950/80 p-2 gap-2">
+              <div
+                key={previewKey}
+                className="flex-1 h-full flex items-center justify-center overflow-hidden"
+              >
+                <PhoneSimulator
+                  device={previewDevice}
+                  apps={apps}
+                  frameless={false}
+                  initialApp={initialApp}
+                />
               </div>
-              <div className="flex justify-between">
-                <span className="text-zinc-500">Ứng dụng:</span>
-                <span className="font-bold text-sky-400 font-mono">
-                  {apps.length} apps
-                </span>
+              <div className="w-[380px] shrink-0 h-full flex flex-col overflow-hidden bg-zinc-900 border border-zinc-800 rounded-2xl shadow-xl">
+                <StudioEditSheet />
               </div>
-              <div className="flex justify-between">
-                <span className="text-zinc-500">Tin nhắn:</span>
-                <span className="font-mono text-zinc-300">
-                  {messages.length} msgs
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-zinc-500">Cuộc gọi:</span>
-                <span className="font-mono text-zinc-300">
-                  {calls.length} cuộc
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-zinc-500">Hình ảnh:</span>
-                <span className="font-mono text-zinc-300">
-                  {photos.length} ảnh
-                </span>
-              </div>
-              <div className="flex justify-between pt-1 border-t border-zinc-800">
-                <span className="text-amber-400 font-medium">Manh mối số:</span>
-                <span className="font-bold text-amber-400 font-mono">
-                  {totalClues} mối
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Navigation Tab Menu */}
-          <div className="space-y-1 pt-1 flex-1">
-            <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider px-2">
-              Phân hệ biên soạn
-            </span>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "device"}
-              onClick={() => setActiveTab("device")}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                activeTab === "device"
-                  ? "bg-sky-600 text-white font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
-              }`}
-            >
-              <Sliders className="size-3.5" /> Thiết bị & Vỏ máy
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "apps"}
-              onClick={() => setActiveTab("apps")}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                activeTab === "apps"
-                  ? "bg-sky-600 text-white font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
-              }`}
-            >
-              <Grid className="size-3.5" /> Ứng dụng (App Launcher) (
-              {apps.length})
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "messages"}
-              onClick={() => setActiveTab("messages")}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                activeTab === "messages"
-                  ? "bg-sky-600 text-white font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
-              }`}
-            >
-              <MessageSquare className="size-3.5" /> Tin nhắn ({messages.length}
-              )
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "calls"}
-              onClick={() => setActiveTab("calls")}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                activeTab === "calls"
-                  ? "bg-sky-600 text-white font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
-              }`}
-            >
-              <Phone className="size-3.5" /> Cuộc gọi ({calls.length})
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "contacts"}
-              onClick={() => setActiveTab("contacts")}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                activeTab === "contacts"
-                  ? "bg-sky-600 text-white font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
-              }`}
-            >
-              <Users className="size-3.5" /> Danh bạ ({contacts.length})
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "photos"}
-              onClick={() => setActiveTab("photos")}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                activeTab === "photos"
-                  ? "bg-sky-600 text-white font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
-              }`}
-            >
-              <ImageIcon className="size-3.5" /> Thư viện ảnh ({photos.length})
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "misc"}
-              onClick={() => setActiveTab("misc")}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                activeTab === "misc"
-                  ? "bg-sky-600 text-white font-semibold"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
-              }`}
-            >
-              <Edit3 className="size-3.5" /> Ghi chú & Khác
-            </button>
-          </div>
-        </div>
-
-        {/* COLUMN 2: Main Active Editor (flex-1) */}
-        <div
-          className={`flex-1 min-w-0 flex flex-col p-4 sm:p-6 overflow-y-auto ${
-            mobileView === "preview" ? "hidden lg:flex" : "flex"
-          }`}
-        >
-          {activeTab === "device" && (
-            <DeviceForm
-              caseId={caseId}
-              initialDevice={device}
-              onDeviceChange={(d) => setDevice(d)}
-              onBusyChange={setIsBusy}
-            />
-          )}
-
-          {activeTab === "apps" && (
-            <AppLauncherEditor
-              caseId={caseId}
-              initialApps={apps}
-              checkpoints={checkpoints}
-              onAppsChange={(newApps) => setApps(newApps)}
-              onBusyChange={setIsBusy}
-            />
-          )}
-
-          {activeTab === "messages" && (
-            <MessagesEditor
-              caseId={caseId}
-              initialMessages={messages}
-              onMessagesChange={(newMsgs) => setMessages(newMsgs)}
-              onBusyChange={setIsBusy}
-            />
-          )}
-
-          {activeTab === "calls" && (
-            <CallsEditor
-              caseId={caseId}
-              initialCalls={calls}
-              onCallsChange={(newCalls) => setCalls(newCalls)}
-              onBusyChange={setIsBusy}
-            />
-          )}
-
-          {activeTab === "contacts" && (
-            <ContactsEditor
-              caseId={caseId}
-              initialContacts={contacts}
-              characters={initialCharacters}
-              onContactsChange={(newContacts) => setContacts(newContacts)}
-              onBusyChange={setIsBusy}
-            />
-          )}
-
-          {activeTab === "photos" && (
-            <PhotosEditor
-              caseId={caseId}
-              initialPhotos={photos}
-              onPhotosChange={(newPhotos) => setPhotos(newPhotos)}
-              onBusyChange={setIsBusy}
-            />
-          )}
-
-          {activeTab === "misc" && (
-            <MiscEditors
-              caseId={caseId}
-              initialNotes={notes}
-              initialBankTxs={bankTxs}
-              initialHistory={history}
-              onNotesChange={(n) => setNotes(n)}
-              onBankChange={(b) => setBankTxs(b)}
-              onHistoryChange={(h) => setHistory(h)}
-              onBusyChange={setIsBusy}
-            />
-          )}
-        </div>
-
-        {/* COLUMN 3: Live Preview Column (w-[440px]) */}
-        <div
-          className={`w-[440px] border-l border-zinc-800 bg-zinc-950/80 p-4 shrink-0 flex flex-col justify-start items-center overflow-hidden ${
-            mobileView === "editor" ? "hidden lg:flex" : "flex w-full"
-          }`}
-        >
-          {/* Preview Header Bar */}
-          <div className="w-full flex items-center justify-between pb-3 mb-2 border-b border-zinc-800 shrink-0">
-            <div className="flex items-center gap-2">
-              <Eye className="size-3.5 text-sky-400" />
-              <span className="text-xs font-semibold text-zinc-200">
-                Mô phỏng Trực tiếp (WYSIWYG)
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setPreviewKey((k) => k + 1)}
-              className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs flex items-center gap-1 cursor-pointer"
-              title="Tải lại mô phỏng"
-            >
-              <RefreshCw className="size-3" />
-            </button>
-          </div>
-
-          {/* Phone Canvas Container */}
-          <div className="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden">
-            <div
-              key={previewKey}
-              className="w-full h-full flex items-center justify-center"
-            >
-              <PhoneSimulator
-                device={previewDevice}
-                threads={previewThreads}
-                photos={previewPhotos}
-                notes={previewNotes}
-                history={previewHistory}
-                apps={apps}
-                frameless={false}
-              />
             </div>
           </div>
         </div>
       </div>
-    </div>
+      <StudioEditSheet />
+    </StudioEditProvider>
+  );
+}
+
+function SidebarTab({
+  active,
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  active: boolean;
+  icon: typeof MessageSquare;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-medium cursor-pointer transition-colors ${
+        active
+          ? "bg-sky-600 text-white font-semibold"
+          : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
+      }`}
+    >
+      <Icon className="size-3.5 shrink-0" />
+      <span className="truncate">{label}</span>
+    </button>
+  );
+}
+
+function MobileTab({
+  active,
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  active: boolean;
+  icon: typeof MessageSquare;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={`flex items-center justify-center size-11 rounded-lg shrink-0 cursor-pointer transition-colors ${
+        active
+          ? "bg-sky-600 text-white"
+          : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60"
+      }`}
+    >
+      <Icon className="size-4" />
+    </button>
+  );
+}
+
+function EditModeToggle() {
+  const ctx = useStudioEdit();
+  if (!ctx) return null;
+  const { isEditMode, setEditMode } = ctx;
+
+  return (
+    <button
+      type="button"
+      onClick={() => setEditMode(!isEditMode)}
+      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-all ${
+        isEditMode
+          ? "bg-sky-500 text-white shadow-lg shadow-sky-500/25"
+          : "bg-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-700"
+      }`}
+    >
+      {isEditMode ? (
+        <>
+          <Pencil className="size-3" /> Edit Mode
+        </>
+      ) : (
+        <>
+          <Eye className="size-3" /> View Mode
+        </>
+      )}
+    </button>
   );
 }

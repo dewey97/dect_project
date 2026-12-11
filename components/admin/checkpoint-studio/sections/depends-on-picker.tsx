@@ -72,7 +72,7 @@ export function DependsOnPicker({
             />
             <span className="w-12 shrink-0 font-mono text-[10px] text-amber-300">
               {numbers.has(c.checkpoint_id)
-                ? `Câu ${numbers.get(c.checkpoint_id)}`
+                ? numbers.get(c.checkpoint_id)
                 : "—"}
             </span>
             <span className="truncate">{c.title || "Câu không tên"}</span>

@@ -181,8 +181,7 @@ function CheckpointFlowNodeCard({
       : null;
   const isRootVisible =
     !isEpilogue &&
-    (row.depends_on || []).length === 0 &&
-    (row.board_config as { hidden?: boolean } | null)?.hidden !== true;
+    (row.depends_on || []).length === 0;
 
   return (
     <div
@@ -271,7 +270,7 @@ function CheckpointFlowNodeCard({
               title={isRootVisible ? "Không có tiền đề: mở ngay khi bắt đầu game" : undefined}
               className="rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0.5 font-mono text-[9px] font-semibold text-amber-300 shrink-0"
             >
-              Câu {number}
+              {number}
             </span>
           )}
           {unlockedDossier && (
@@ -337,7 +336,7 @@ export function CheckpointFlowView({
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const flowRef = useRef<ReactFlowInstance<CheckpointFlowNode, Edge> | null>(null);
 
-  // Danh sách lỗi linter
+  // Lỗi cấu hình từng câu (getCheckpointIssues)
   const issueMap = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const row of rows) {

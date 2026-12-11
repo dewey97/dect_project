@@ -5,15 +5,19 @@ import {
   Crosshair,
   Eye,
   EyeOff,
+  ImageIcon,
   Plus,
   RefreshCw,
   Save,
   Trash2,
+  Upload,
+  Volume2,
 } from "lucide-react";
 import {
   saveReinvestigationHotspots,
   type ReinvestigateHotspotConfig,
 } from "@/lib/actions/board-actions";
+import { uploadEvidenceAsset } from "@/lib/actions/evidence-actions";
 import type { DbCaseEvidence } from "@/lib/types/database";
 import { Scene360Viewer } from "@/components/investigation/scene-360-viewer";
 import { toast } from "@/components/ui/toast";
@@ -22,19 +26,14 @@ import { cn, normalizeImageUrl } from "@/lib/utils";
 type Spot = ReinvestigateHotspotConfig;
 
 const DEFAULT_SOUND = "sat_soat.mp3";
-const input =
+const inputCls =
   "h-8 w-full rounded border border-zinc-800 bg-zinc-950 px-2.5 text-xs text-zinc-200 focus:border-amber-500 focus:outline-none";
-const label = "space-y-1 text-[11px] font-medium text-zinc-400";
+const labelCls = "space-y-1 text-[11px] font-medium text-zinc-400";
 
 const clamp = (v: number) =>
   Math.round(Math.min(100, Math.max(0, v)) * 10) / 10;
 const renumber = (list: Spot[]) => list.map((s, i) => ({ ...s, num: i + 1 }));
 
-/**
- * Hotspots of the crime-scene revisit, placed on the flat 360 image.
- * x / y are percentages of that image, the same values Scene360Viewer maps to
- * yaw / pitch. Click the image to add a spot, drag a marker to move it.
- */
 export function HotspotEditor({
   caseId,
   imageUrl,
@@ -55,18 +54,19 @@ export function HotspotEditor({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingSound, setUploadingSound] = useState(false);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const dragIdRef = useRef<string | null>(null);
   const movedRef = useRef(false);
 
-  // Same fallback as Scene360Viewer: the panorama when the 360 image fails.
   const [flatImage, setFlatImage] = useState(imageUrl || fallbackImageUrl);
   const usingFallback = Boolean(imageUrl && flatImage !== imageUrl);
   const imgRef = useRef<HTMLImageElement>(null);
   const useFallback = () => {
-    if (fallbackImageUrl && flatImage !== fallbackImageUrl) setFlatImage(fallbackImageUrl);
+    if (fallbackImageUrl && flatImage !== fallbackImageUrl)
+      setFlatImage(fallbackImageUrl);
   };
-  // The image can fail before hydration, when onError is not attached yet.
   useEffect(() => {
     const img = imgRef.current;
     if (img?.complete && img.naturalWidth === 0) useFallback();
@@ -110,7 +110,6 @@ export function HotspotEditor({
     if (selectedId === id) setSelectedId(null);
   };
 
-  // Click on empty image: add a spot. Drag a marker: move it.
   const onSurfaceClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (movedRef.current) {
       movedRef.current = false;
@@ -144,11 +143,64 @@ export function HotspotEditor({
     }
     update(id, {
       photoId: ev.code,
-      // Drive share links become proxy URLs, as gameplay does.
       imageUrl: normalizeImageUrl(ev.file_url || ""),
-      driveUrl: ev.file_url?.includes("drive.google.com") ? ev.file_url : undefined,
+      driveUrl: ev.file_url?.includes("drive.google.com")
+        ? ev.file_url
+        : undefined,
       title: ev.title || undefined,
     });
+  };
+
+  const handleUploadImage = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    spotId: string,
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("caseId", caseId);
+      formData.append("subfolder", "hotspots");
+      const res = await uploadEvidenceAsset(formData);
+      if (res.success && res.url) {
+        update(spotId, { imageUrl: res.url });
+        toast.success(`Tải ảnh ${file.name}`);
+      } else {
+        toast.error(res.error || "Tải ảnh thất bại");
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Lỗi tải ảnh");
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleUploadSound = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    spotId: string,
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingSound(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("caseId", caseId);
+      formData.append("subfolder", "audio");
+      const res = await uploadEvidenceAsset(formData);
+      if (res.success && res.url) {
+        update(spotId, { soundFile: res.url });
+        toast.success(`Tải âm thanh ${file.name}`);
+      } else {
+        toast.error(res.error || "Tải âm thanh thất bại");
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Lỗi tải âm thanh");
+    } finally {
+      setUploadingSound(false);
+    }
   };
 
   const save = async () => {
@@ -174,8 +226,7 @@ export function HotspotEditor({
             Hotspot khám xét ({spots.length})
           </h2>
           <p className="mt-0.5 text-xs text-zinc-500">
-            Bấm lên ảnh để thêm điểm, kéo điểm để dời. Người chơi bấm vào điểm
-            sẽ thấy ảnh vật chứng và nghe âm thanh.
+            Bấm lên ảnh để thêm điểm, kéo điểm để dời.
           </p>
         </div>
         <div className="flex gap-2">
@@ -217,13 +268,13 @@ export function HotspotEditor({
 
       {usingFallback && (
         <p className="text-xs text-amber-300">
-          Không tải được ảnh 360 ({imageUrl}), đang hiện ảnh panorama. Kiểm tra lại đường dẫn ảnh 360 ở trên.
+          Không tải được ảnh 360 ({imageUrl}), đang hiện ảnh panorama.
         </p>
       )}
 
       {!flatImage ? (
         <p className="rounded-lg border border-dashed border-zinc-800 p-6 text-center text-xs text-zinc-500">
-          Thêm ảnh 360 hoặc panorama ở trên rồi lưu, sau đó đặt hotspot.
+          Thêm ảnh 360 ở trên rồi lưu, sau đó đặt hotspot.
         </p>
       ) : preview ? (
         <div className="relative h-[420px] w-full overflow-hidden rounded-lg border border-zinc-800 bg-black">
@@ -273,14 +324,15 @@ export function HotspotEditor({
 
       {spots.length > 0 && (
         <div className="grid gap-4 md:grid-cols-[12rem_1fr]">
+          {/* Spot list with inline trash */}
           <ul className="space-y-1">
             {spots.map((s) => (
-              <li key={s.id}>
+              <li key={s.id} className="group flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => setSelectedId(s.id)}
                   className={cn(
-                    "flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs",
+                    "flex flex-1 items-center gap-2 rounded px-2 py-1.5 text-left text-xs",
                     s.id === selectedId
                       ? "bg-amber-500/15 text-amber-200"
                       : "text-zinc-300 hover:bg-zinc-800",
@@ -289,26 +341,35 @@ export function HotspotEditor({
                   <span className="font-mono text-zinc-500">#{s.num}</span>
                   <span className="truncate">{s.title || "Chưa đặt tên"}</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => remove(s.id)}
+                  className="shrink-0 rounded p-1 text-zinc-600 opacity-0 transition hover:bg-red-950/40 hover:text-red-400 group-hover:opacity-100"
+                  aria-label={`Xóa ${s.title}`}
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
               </li>
             ))}
           </ul>
 
+          {/* Detail panel */}
           {selected ? (
             <div className="grid gap-3 rounded-lg border border-zinc-800 bg-zinc-900/60 p-4 sm:grid-cols-2">
-              <label className={label}>
+              <label className={labelCls}>
                 <span>Tên điểm</span>
                 <input
-                  className={input}
+                  className={inputCls}
                   value={selected.title || ""}
                   onChange={(e) =>
                     update(selected.id, { title: e.target.value })
                   }
                 />
               </label>
-              <label className={label}>
+              <label className={labelCls}>
                 <span>Vật chứng (lấy ảnh và tên)</span>
                 <select
-                  className={input}
+                  className={inputCls}
                   value={selected.photoId || ""}
                   onChange={(e) => pickEvidence(selected.id, e.target.value)}
                 >
@@ -326,48 +387,85 @@ export function HotspotEditor({
                   ))}
                 </select>
               </label>
-              <label className={`${label} sm:col-span-2`}>
-                <span>Ảnh hiện ra khi bấm (URL)</span>
-                <input
-                  className={input}
-                  value={selected.imageUrl}
-                  onChange={(e) =>
-                    update(selected.id, { imageUrl: e.target.value })
-                  }
-                />
-              </label>
-              <label className={label}>
-                <span>Âm thanh (tên file trong public/audio)</span>
-                <input
-                  className={input}
-                  value={selected.soundFile}
-                  onChange={(e) =>
-                    update(selected.id, { soundFile: e.target.value })
-                  }
-                />
-              </label>
-              <label className={label}>
+
+              {/* Image: preview + upload */}
+              <div className={`${labelCls} sm:col-span-2`}>
+                <span>Ảnh hiện ra khi bấm</span>
+                <div className="flex items-center gap-2">
+                  {/* Thumbnail preview */}
+                  <div className="relative size-10 shrink-0 overflow-hidden rounded border border-zinc-700 bg-zinc-900">
+                    {selected.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={selected.imageUrl}
+                        alt=""
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <ImageIcon className="m-auto mt-2 size-5 text-zinc-600" />
+                    )}
+                  </div>
+                  <label className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded border border-zinc-700 bg-zinc-800 px-2.5 text-xs text-zinc-300 transition hover:bg-zinc-700">
+                    {uploadingImage ? (
+                      <RefreshCw className="size-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="size-3.5" />
+                    )}
+                    Tải ảnh
+                    <input
+                      type="file"
+                      className="hidden"
+                      accept="image/*"
+                      onChange={(e) => handleUploadImage(e, selected.id)}
+                    />
+                  </label>
+                  <input
+                    className={`${inputCls} flex-1`}
+                    placeholder="hoặc dán URL..."
+                    value={selected.imageUrl}
+                    onChange={(e) =>
+                      update(selected.id, { imageUrl: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+
+              {/* Sound: upload + caption */}
+              <div className={labelCls}>
+                <span>Âm thanh</span>
+                <div className="flex items-center gap-2">
+                  {selected.soundFile && (
+                    <Volume2 className="size-3.5 shrink-0 text-zinc-500" />
+                  )}
+                  <label className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded border border-zinc-700 bg-zinc-800 px-2.5 text-xs text-zinc-300 transition hover:bg-zinc-700">
+                    {uploadingSound ? (
+                      <RefreshCw className="size-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="size-3.5" />
+                    )}
+                    Tải âm thanh
+                    <input
+                      type="file"
+                      className="hidden"
+                      accept="audio/*"
+                      onChange={(e) => handleUploadSound(e, selected.id)}
+                    />
+                  </label>
+                  <span className="truncate text-[10px] text-zinc-500">
+                    {selected.soundFile || "Chưa có"}
+                  </span>
+                </div>
+              </div>
+              <label className={labelCls}>
                 <span>Chú thích âm thanh</span>
                 <input
-                  className={input}
+                  className={inputCls}
                   value={selected.soundCaption}
                   onChange={(e) =>
                     update(selected.id, { soundCaption: e.target.value })
                   }
                 />
               </label>
-              <div className="flex items-center justify-between sm:col-span-2">
-                <span className="font-mono text-[11px] text-zinc-500">
-                  Vị trí: {selected.x}% ngang · {selected.y}% dọc
-                </span>
-                <button
-                  type="button"
-                  onClick={() => remove(selected.id)}
-                  className="flex h-8 items-center gap-1.5 rounded px-2.5 text-xs text-red-300 hover:bg-red-950/40"
-                >
-                  <Trash2 className="size-3.5" /> Xóa điểm
-                </button>
-              </div>
             </div>
           ) : (
             <p className="text-xs text-zinc-500">Chọn một điểm để sửa.</p>

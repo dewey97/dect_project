@@ -65,7 +65,6 @@ export default async function PhoneStudioPage({
     (victimChar?.device as CaseCharacterDevice) || {
       chassis: "iphone_classic",
       wallpaper_url: "/images/cases/case_000/phone/clean_beach_wallpaper.png",
-      selfie_url: "/images/cases/case_000/phone/monkey_selfie.png",
       status_bar: {
         time: "21:30",
         battery: 15,

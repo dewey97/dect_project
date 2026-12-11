@@ -1,13 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import {
-  User,
-  Trash2,
-  X,
-  Link2,
-  Flame,
-} from "lucide-react";
+import { User, Trash2, X, Link2 } from "lucide-react";
 import type {
   CaseCharacterRole,
   DbCaseCharacter,
@@ -15,8 +9,6 @@ import type {
 } from "@/lib/types/database";
 import { AutoGrowTextarea } from "@/components/ui/auto-grow-textarea";
 import { normalizeImageUrl } from "@/lib/utils";
-import { SuspectInterrogationConfigForm } from "./sections/suspect-interrogation-config-form";
-import { toDraft, createEmptyDraft, type CheckpointStudioDraft } from "@/lib/types/checkpoint-studio";
 import { slugifyVietnamese } from "@/lib/utils/text";
 
 export interface CharacterEditorProps {
@@ -27,9 +19,6 @@ export interface CharacterEditorProps {
   onSave: (savedChar: DbCaseCharacter) => void;
   onDelete: (charId: string) => void;
   onDraftChange?: (updatedChar: DbCaseCharacter) => void;
-  onInterrogationChange?: (interrogationDraft: CheckpointStudioDraft) => void;
-  onOpenInterrogation?: (checkpoint: DbCaseCheckpoint) => void;
-  onCreateInterrogationForCharacter?: (character: DbCaseCharacter) => void;
   onClose?: () => void;
 }
 
@@ -41,14 +30,15 @@ export function CharacterEditor({
   onSave,
   onDelete,
   onDraftChange,
-  onInterrogationChange,
   onClose,
 }: CharacterEditorProps) {
   const isNew = !character || !character.id;
 
   const [key, setKey] = useState(character?.key || "");
   const [name, setName] = useState(character?.name || "");
-  const [role, setRole] = useState<CaseCharacterRole>(character?.role || "suspect");
+  const [role, setRole] = useState<CaseCharacterRole>(
+    character?.role || "suspect",
+  );
   const [avatarUrl, setAvatarUrl] = useState(character?.avatar_url || "");
   const [isEditingAvatarUrl, setIsEditingAvatarUrl] = useState(false);
   const [description, setDescription] = useState(character?.description || "");
@@ -81,21 +71,26 @@ export function CharacterEditor({
       key ||
       character?.key ||
       slugifyVietnamese(cleanName) ||
-      ("char_" + (character?.id || Date.now().toString(36)));
+      "char_" + (character?.id || Date.now().toString(36));
 
     const updatedChar: DbCaseCharacter = {
       id: character?.id || "temp_" + effectiveKey,
       case_slug: caseId,
       key: effectiveKey,
-      name: cleanName || (character?.name || "Nhân vật mới"),
+      name: cleanName || character?.name || "Nhân vật mới",
       role: patch.role !== undefined ? patch.role : role,
-      avatar_url: patch.avatar_url !== undefined ? patch.avatar_url : (avatarUrl.trim() || null),
+      avatar_url:
+        patch.avatar_url !== undefined
+          ? patch.avatar_url
+          : avatarUrl.trim() || null,
       avatar_code: character?.avatar_code || `avatar_${effectiveKey}`,
       avatar_asset_path: character?.avatar_asset_path || null,
       phones: character?.phones || [],
       aliases: character?.aliases || [],
       description:
-        patch.description !== undefined ? patch.description : description.trim(),
+        patch.description !== undefined
+          ? patch.description
+          : description.trim(),
       slot_index: character?.slot_index ?? allCharacters.length,
       device: character?.device || null,
       created_at: character?.created_at || new Date().toISOString(),
@@ -104,54 +99,6 @@ export function CharacterEditor({
 
     onDraftChange?.(updatedChar);
   };
-
-  // Quản lý Checkpoint Thẩm tra tự động gắn liền với Nghi phạm
-  const [interrogationDraft, setInterrogationDraft] = useState<CheckpointStudioDraft | null>(null);
-
-  useEffect(() => {
-    if (role !== "suspect") {
-      setInterrogationDraft(null);
-      return;
-    }
-    const matched = checkpoints.find((cp) => {
-      const isInterrogation =
-        cp.kind === "suspect_interrogation" ||
-        cp.type === "evidence_picker" ||
-        cp.checkpoint_id.includes("interrogation");
-      if (!isInterrogation) return false;
-      const sKey = (cp.subject_key || "").toLowerCase();
-      const k = (character?.key || key).toLowerCase();
-      return (
-        (sKey && sKey === k) ||
-        (cp.title && name && cp.title.toLowerCase().includes(name.toLowerCase())) ||
-        (k && cp.checkpoint_id.toLowerCase().includes(k))
-      );
-    });
-
-    if (matched) {
-      setInterrogationDraft(toDraft(matched));
-    } else {
-      const charKey = character?.key || key || "suspect";
-      const empty = createEmptyDraft(caseId);
-      empty.checkpointId = `cp_interrogation_${charKey}`;
-      empty.kind = "suspect_interrogation";
-      empty.type = "evidence_picker";
-      empty.title = `Thẩm tra ${name || "Nghi phạm"}`;
-      empty.subjectKey = charKey;
-      empty.question = `Xác minh động cơ và mâu thuẫn lời khai của đối tượng.`;
-      setInterrogationDraft(empty);
-    }
-  }, [character, role, key, checkpoints, caseId]);
-
-  const handleInterrogationDraftChange = (patch: Partial<CheckpointStudioDraft>) => {
-    setInterrogationDraft((prev) => {
-      if (!prev) return null;
-      const next = { ...prev, ...patch, title: prev.title || `Thẩm tra ${name}` };
-      onInterrogationChange?.(next);
-      return next;
-    });
-  };
-
 
   const handleDelete = async () => {
     if (!character?.id) return;
@@ -165,7 +112,8 @@ export function CharacterEditor({
 
     setIsDeleting(true);
     try {
-      const { deleteCharacter } = await import("@/lib/actions/character-actions");
+      const { deleteCharacter } =
+        await import("@/lib/actions/character-actions");
       const res = await deleteCharacter(character.id);
       if (!res.success) {
         return;
@@ -204,7 +152,9 @@ export function CharacterEditor({
                 ) : (
                   <div className="flex flex-col items-center justify-center text-zinc-600 gap-1.5 select-none">
                     <User className="size-8" />
-                    <span className="text-[9px] font-mono text-zinc-500 font-bold">3 : 4</span>
+                    <span className="text-[9px] font-mono text-zinc-500 font-bold">
+                      3 : 4
+                    </span>
                   </div>
                 )}
               </div>
@@ -305,23 +255,6 @@ export function CharacterEditor({
             className="w-full p-2 rounded-md bg-black/40 border border-white/10 text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-purple-400 text-xs leading-relaxed"
           />
         </div>
-
-        {/* PHẦN THẨM TRA NGHI PHẠM: TỰ ĐỘNG BÊN DƯỚI KHI ROLE LÀ NGHI PHẠM */}
-        {role === "suspect" && (
-          <div className="pt-3 border-t border-white/10 space-y-3">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
-              <Flame className="size-4 text-amber-400" />
-              <span>Thẩm tra: {name || "Nghi phạm"}</span>
-            </div>
-
-            {interrogationDraft && (
-              <SuspectInterrogationConfigForm
-                draft={interrogationDraft}
-                onChange={handleInterrogationDraftChange}
-              />
-            )}
-          </div>
-        )}
 
         {/* Nút xóa nhân vật gọn gàng ở cuối form */}
         {!isNew && (

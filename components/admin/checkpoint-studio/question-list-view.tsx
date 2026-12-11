@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { FolderOpen, Plus } from "lucide-react";
+import { FolderOpen, Play, Plus } from "lucide-react";
 import type { DbCaseCheckpoint } from "@/lib/types/database";
 import { getCheckpointIssues } from "@/lib/checkpoints/graph";
 import { getQuestionNumbers } from "@/lib/progress/question-flow";
@@ -22,11 +22,13 @@ export function QuestionListView({
   selectedId,
   onSelectCheckpoint,
   onCreateCheckpoint,
+  onPlaytest,
 }: {
   rows: DbCaseCheckpoint[];
   selectedId: string | null;
   onSelectCheckpoint: (row: DbCaseCheckpoint) => void;
   onCreateCheckpoint?: () => void;
+  onPlaytest?: (row: DbCaseCheckpoint) => void;
 }) {
   const numbers = useMemo(
     () => getQuestionNumbers(rows.map(toFlowCheckpoint)),
@@ -55,7 +57,7 @@ export function QuestionListView({
 
   const nameOf = (id: string) => {
     const n = numbers.get(id);
-    if (n) return `Câu ${n}`;
+    if (n) return n;
     return rows.find((r) => r.checkpoint_id === id)?.title || id;
   };
 
@@ -67,17 +69,15 @@ export function QuestionListView({
     );
     const dossier = (row.answer_config as { unlocksDossier?: unknown } | null)
       ?.unlocksDossier;
-    const hidden =
-      (row.board_config as { hidden?: boolean } | null)?.hidden === true;
     const issues = getCheckpointIssues(row, rows).map((i) => i.label);
 
     return (
-      <li key={row.checkpoint_id}>
+      <li key={row.checkpoint_id} className="flex items-stretch gap-2">
         <button
           type="button"
           onClick={() => onSelectCheckpoint(row)}
           className={cn(
-            "flex w-full min-h-11 items-center gap-3 rounded-md border px-3 py-2 text-left transition-colors",
+            "flex min-h-11 flex-1 items-center gap-3 rounded-md border px-3 py-2 text-left transition-colors",
             active
               ? "border-amber-400/70 bg-amber-400/10"
               : "border-white/10 bg-[#101016] hover:border-white/25",
@@ -102,19 +102,9 @@ export function QuestionListView({
                   {dossier.trim()}
                 </span>
               )}
-              {hidden && (
-                <span className="rounded border border-zinc-500/40 px-1 py-0.5 font-mono text-[9px] text-zinc-400">
-                  Ẩn
-                </span>
-              )}
             </span>
             <span className="mt-1 block truncate text-sm font-semibold text-zinc-100">
               {row.title || "Chưa đặt tiêu đề"}
-            </span>
-            <span className="block text-[11px] text-zinc-500">
-              {deps.length
-                ? `Mở sau: ${deps.map(nameOf).join(", ")}`
-                : "Mở ngay khi bắt đầu"}
             </span>
           </span>
           {issues.length > 0 && (
@@ -126,6 +116,17 @@ export function QuestionListView({
             </span>
           )}
         </button>
+        {onPlaytest && (
+          <button
+            type="button"
+            onClick={() => onPlaytest(row)}
+            title="Chơi thử câu này (dùng bản đang sửa, không cần Lưu)"
+            aria-label={`Chơi thử ${row.title || row.checkpoint_id}`}
+            className="flex min-h-11 w-11 shrink-0 items-center justify-center rounded-md border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 transition-colors hover:bg-emerald-500/20"
+          >
+            <Play className="size-4" />
+          </button>
+        )}
       </li>
     );
   };
@@ -135,7 +136,7 @@ export function QuestionListView({
       <div className="mx-auto flex max-w-2xl flex-col gap-4">
         <ol className="flex flex-col gap-2">
           {ordered.map((row) =>
-            renderRow(row, `Câu ${numbers.get(row.checkpoint_id)}`),
+            renderRow(row, numbers.get(row.checkpoint_id) ?? ""),
           )}
           {epilogues.map((row) => renderRow(row, "Hậu án"))}
         </ol>

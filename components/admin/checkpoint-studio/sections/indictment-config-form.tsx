@@ -39,7 +39,7 @@ export function IndictmentConfigForm({
           draft={draft}
           checkpoints={checkpoints}
           onChange={onChange}
-          className="rounded-md border border-white/5 bg-[#121216] px-2.5 py-1.5"
+          className="hidden rounded-md border border-white/5 bg-[#121216] px-2.5 py-1.5"
         />
       )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2, Eye, EyeOff, Bot, ChevronDown } from "lucide-react";
+import { Trash2, Bot, ChevronDown } from "lucide-react";
 import type {
   DbCaseCheckpoint,
   DbCaseDossier,
@@ -33,7 +33,6 @@ interface CheckpointEditorProps {
   onChange: (patch: Partial<CheckpointStudioDraft>) => void;
   onSave?: () => void;
   onDelete: () => void;
-  onPlaytest?: () => void;
   isSaving: boolean;
   isDirty: boolean;
 }
@@ -64,7 +63,6 @@ export function CheckpointEditor({
   onChange,
   onSave,
   onDelete,
-  onPlaytest,
   isSaving,
   isDirty,
 }: CheckpointEditorProps) {
@@ -83,7 +81,7 @@ export function CheckpointEditor({
   const rawKind = draft.kind || draft.type || "text";
   const effectiveKind =
     rawKind === "followup"
-      ? (draft.questionType || draft.type || "code")
+      ? draft.questionType || draft.type || "code"
       : rawKind === "time"
         ? "code"
         : rawKind === "evidence_picker" || rawKind === "suspect_interrogation"
@@ -130,39 +128,6 @@ export function CheckpointEditor({
         )}
 
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          {!isEpilogue && !isIndictment && (
-            <button
-              type="button"
-              onClick={() => {
-                onChange({
-                  boardConfig: {
-                    ...(draft.boardConfig || {}),
-                    hidden: !draft.boardConfig?.hidden,
-                  },
-                });
-              }}
-              className={cn(
-                "h-7 w-7 flex items-center justify-center rounded border transition-colors cursor-pointer",
-                !draft.boardConfig?.hidden
-                  ? "border-amber-500/30 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 hover:text-amber-300"
-                  : "border-white/10 bg-white/5 text-zinc-500 hover:bg-white/10 hover:text-zinc-300",
-              )}
-              title={
-                draft.boardConfig?.hidden
-                  ? "Câu hỏi đang ẩn khỏi màn chơi (bấm để hiện)"
-                  : "Câu hỏi đang hiện trên màn chơi (bấm để ẩn)"
-              }
-            >
-              {draft.boardConfig?.hidden ? (
-                <EyeOff className="size-3.5" />
-              ) : (
-                <Eye className="size-3.5" />
-              )}
-            </button>
-          )}
-
-
-
           {draft.id && !isEpilogue && !isIndictment && (
             <Button
               type="button"
@@ -244,7 +209,10 @@ export function CheckpointEditor({
                         <ChevronDown className="size-3.5 transition-transform group-open:rotate-180 text-zinc-500" />
                       </summary>
                       <div className="mt-2.5 pt-2 border-t border-white/5">
-                        <CheckpointAiCheckForm draft={draft} onChange={onChange} />
+                        <CheckpointAiCheckForm
+                          draft={draft}
+                          onChange={onChange}
+                        />
                       </div>
                     </details>
                   )}
@@ -288,7 +256,10 @@ export function CheckpointEditor({
                       <ChevronDown className="size-3.5 transition-transform group-open:rotate-180 text-zinc-500" />
                     </summary>
                     <div className="mt-2.5 pt-2 border-t border-white/5">
-                      <CheckpointAiCheckForm draft={draft} onChange={onChange} />
+                      <CheckpointAiCheckForm
+                        draft={draft}
+                        onChange={onChange}
+                      />
                     </div>
                   </details>
                   <CheckpointHintsForm
