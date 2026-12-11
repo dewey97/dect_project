@@ -37,7 +37,7 @@ function norm(value?: string | null): string {
 
 /**
  * Câu hỏi đã mở chưa. Tiền đề trỏ tới checkpoint không tồn tại được bỏ qua
- * (Studio linter cảnh báo) để người chơi không bị kẹt vĩnh viễn.
+ * để người chơi không bị kẹt vĩnh viễn.
  */
 export function isCheckpointOpen(
   checkpoint: FlowCheckpoint,
@@ -172,7 +172,7 @@ export function solvedSubjectKeys(
  * Bậc của một câu = 1 + bậc lớn nhất trong các tiền đề (câu không tiền đề là bậc 1).
  * Bậc chỉ có một câu hiện "N"; nhiều câu cùng bậc (mở song song, phải giải hết
  * mới sang bậc sau) hiện "N.1", "N.2" theo thứ tự trong danh sách.
- * Hậu án không đánh số. Câu nằm trong vòng lặp tiền đề không có số (linter báo lỗi).
+ * Hậu án không đánh số. Câu nằm trong vòng lặp tiền đề không có số.
  * Số không lưu trong DB: nối lại tiền đề trong Studio thì số tự đổi.
  */
 export function getQuestionNumbers(

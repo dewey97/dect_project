@@ -114,9 +114,15 @@ export function findSessionByCode(code: string): StoredRoomSession | undefined {
 }
 
 /** Link mời vào phòng (QR động, nút chia sẻ). */
-export function roomInviteUrl(caseId: string, code: string): string {
+export function roomInviteUrl(
+  caseId: string,
+  code: string,
+  ui?: "classic" | "new" | "new2",
+): string {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  return `${origin}/play/${encodeURIComponent(caseId)}?room=${encodeURIComponent(code)}`;
+  const uiParam =
+    ui === "new" ? "&ui=2.1" : ui === "new2" ? "&ui=2.2" : "";
+  return `${origin}/play/${encodeURIComponent(caseId)}?room=${encodeURIComponent(code)}${uiParam}`;
 }
 
 export interface RoomApiResult<T> {

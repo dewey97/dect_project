@@ -2,6 +2,16 @@
 
 All notable changes to the Detective Case System (dect_project) will be documented in this file.
 
+## [2026-12-11]
+
+### Checkpoint Studio: 2 chế độ, Chơi thử tại chỗ, bỏ Linter
+
+- Header có 2 chế độ riêng: **Câu hỏi** (câu hỏi, Kết luận, Hậu án) và **Bảng điều tra** (bảng toàn màn hình, Nhân vật). Bấm ghim nhân vật chỉ mở nhân vật, không nhảy sang câu hỏi.
+- Chơi thử nằm ngay trong tab **Danh sách**: nút ▶ trên từng câu mở popup người chơi, không khóa câu sau và chấm theo bản nháp đang sửa (admin gửi `draftCheckpoint`, không cần Lưu trước). Bỏ cột Chơi thử (`playtest-column.tsx`); bỏ `lib/checkpoints/case-playtest.ts`.
+- Bỏ hoàn toàn Linter (`case-linter.ts`, `case-lint-modal.tsx`) và chốt chặn xuất bản theo Linter trong `updateCase`.
+- Số câu trong Studio chỉ hiện "1, 2.1", bỏ chữ "Câu".
+- Phone: bỏ Selfie Camera Easter Egg (`selfie_url`); camera chỉ còn tiếng màn trập và nháy sáng.
+
 ## [2026-12-10]
 
 ### Flow câu hỏi đánh số, bảng điều tra chỉ còn hiển thị

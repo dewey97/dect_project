@@ -64,7 +64,6 @@ usePhoneData(tab, caseId)
 {
   "chassis": "iphone_classic",
   "wallpaper_url": "/images/cases/case_000/phone/clean_beach_wallpaper.png",
-  "selfie_url": "/images/cases/case_000/phone/monkey_selfie.png",
   "status_bar": {
     "time": "21:30",
     "battery": 15,
@@ -103,7 +102,7 @@ Giao diện quản trị 3 cột tại `app/(admin)/studio/phone/`:
    - Nút nạp template mặc định 15 apps iOS chuẩn.
 
 2. **Cột 2 — Editor Tabs chuyên biệt**:
-   - **Thiết bị**: Đổi chassis (`iphone_classic`, `iphone_modern`, `android_vintage`), ảnh nền, ảnh selfie, pin, sóng. Không có mã mở khóa: màn khóa mở bằng chạm, không lưu passcode (migration 50).
+   - **Thiết bị**: Đổi chassis (`iphone_classic`, `iphone_modern`, `android_vintage`), ảnh nền, pin, sóng. Không có mã mở khóa: màn khóa mở bằng chạm, không lưu passcode (migration 50).
    - **Launcher Apps**: Bật/tắt app, đổi tên, icon, toggle Dock, khóa app theo Checkpoint ID.
    - **Tin nhắn**: Quản lý thread hội thoại, chat bubble `me`/`them`, đính kèm ảnh, gắn thẻ manh mối.
    - **Cuộc gọi**: Lịch sử gọi, upload file ghi âm thoại `.mp3`/`.wav`.

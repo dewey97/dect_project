@@ -19,19 +19,19 @@ Thêm: thẩm tra nghi phạm rút từ 3 lớp còn **2 lớp** (Động cơ, M
 
 ## 2. Luồng dựng một vụ mới từ số 0
 
-| Bước | Studio                         | Tạo ra                                                                                              | Bảng DB                                                       |
-| ---- | ------------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| 1    | Cases → "Tạo vụ"               | Vụ trống với `slug`                                                                                 | `cases`                                                       |
-| 2    | Cases → chi tiết vụ            | Tiêu đề, tóm tắt, cốt truyện, ảnh bìa, ảnh 360                                                      | `cases`                                                       |
-| 3    | Checkpoints                    | Nhân vật (nạn nhân, nghi phạm, nhân chứng)                                                          | `case_characters`                                             |
-| 4    | Checkpoints                    | Checkpoint (câu hỏi, đáp án, gợi ý, lời dẫn, hậu án), quan hệ phụ thuộc                             | `case_checkpoints`                                            |
-| 5    | Checkpoints → Bảng điều tra    | Vị trí ghim, xoay, tỉ lệ, dây nối, node tự tạo                                                      | `boardgame_pins`, `boardgame_connections`, `case_board_nodes` |
-| 6    | Dossier                        | Bộ hồ sơ, tài liệu (lý lịch, lời khai), vật chứng, ảnh/PDF                                          | `case_dossiers`, `dossier_documents`, `case_evidence`         |
-| 7    | Dossier → Hiện Trường 360      | Ảnh 360, panorama, hotspot khám xét lại                                                             | `cases`, `reinvestigation_hotspots`                           |
-| 8    | Phone                          | Máy nạn nhân: thiết bị, ứng dụng, danh bạ, tin nhắn, cuộc gọi, ảnh, ghi chú, lịch sử web, giao dịch | `case_phone_apps`, `phone_*`, `case_characters.device`        |
-| 9    | Map                            | Địa điểm (POI) gắn `caseId` trên bản đồ thế giới chung                                              | `map_vectors`                                                 |
-| 10   | Checkpoints → Linter, Chơi thử | Kiểm logic, chơi thử từ một checkpoint                                                              | —                                                             |
-| 11   | Cases                          | Đổi trạng thái `DRAFT` → `PUBLISHED` (server từ chối khi Linter còn lỗi đỏ)                         | `cases.status`                                                |
+| Bước | Studio                      | Tạo ra                                                                                              | Bảng DB                                                       |
+| ---- | --------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| 1    | Cases → "Tạo vụ"            | Vụ trống với `slug`                                                                                 | `cases`                                                       |
+| 2    | Cases → chi tiết vụ         | Tiêu đề, tóm tắt, cốt truyện, ảnh bìa, ảnh 360                                                      | `cases`                                                       |
+| 3    | Checkpoints                 | Nhân vật (nạn nhân, nghi phạm, nhân chứng)                                                          | `case_characters`                                             |
+| 4    | Checkpoints                 | Checkpoint (câu hỏi, đáp án, gợi ý, lời dẫn, hậu án), quan hệ phụ thuộc                             | `case_checkpoints`                                            |
+| 5    | Checkpoints → Bảng điều tra | Vị trí ghim, xoay, tỉ lệ, dây nối, node tự tạo                                                      | `boardgame_pins`, `boardgame_connections`, `case_board_nodes` |
+| 6    | Dossier                     | Bộ hồ sơ, tài liệu (lý lịch, lời khai), vật chứng, ảnh/PDF                                          | `case_dossiers`, `dossier_documents`, `case_evidence`         |
+| 7    | Dossier → Hiện Trường 360   | Ảnh 360, panorama, hotspot khám xét lại                                                             | `cases`, `reinvestigation_hotspots`                           |
+| 8    | Phone                       | Máy nạn nhân: thiết bị, ứng dụng, danh bạ, tin nhắn, cuộc gọi, ảnh, ghi chú, lịch sử web, giao dịch | `case_phone_apps`, `phone_*`, `case_characters.device`        |
+| 9    | Map                         | Địa điểm (POI) gắn `caseId` trên bản đồ thế giới chung                                              | `map_vectors`                                                 |
+| 10   | Checkpoints → Chơi thử      | Bấm nút ▶ ở từng câu trong tab Danh sách; dùng luôn bản đang sửa, chưa cần Lưu                      | —                                                             |
+| 11   | Cases                       | Đổi trạng thái `DRAFT` → `PUBLISHED`                                                                | `cases.status`                                                |
 
 Có thể nhân bản cả vụ (gồm nhân vật, checkpoint, bảng, hotspot, metadata) để làm mẫu: nút "Duplicate" ở danh sách Cases (`ba30c99`, `cd2d979`).
 
@@ -59,7 +59,7 @@ Màn hình chính để dựng logic vụ án. Gồm 3 vùng:
 - **Giữa:** sơ đồ **Flow** (`?view=flow`, mặc định): mỗi checkpoint là một node, mũi tên `depends_on` dạng smoothstep. Kéo node để sắp xếp; vị trí lưu ở `case_checkpoints.flow_position`. Có thể chuyển sang **Bảng điều tra** (`?view=board`).
 - **Cột phải (inspector, bật/tắt được):** form của checkpoint hoặc nhân vật đang chọn.
 
-**Header:** Bảng điều tra (bật bảng nổi), Chơi thử, Linter, Lưu (`Ctrl+S`).
+**Header:** 2 chế độ **Câu hỏi** (câu hỏi, Kết luận, Hậu án) và **Bảng điều tra** (bảng toàn màn hình, Nhân vật; `?view=board`), Lưu (`Ctrl+S`).
 
 **Bảng điều tra nổi (`floating-board-panel.tsx`):** kéo di chuyển; phóng to/thu nhỏ từng 0,1×; xoay ghim ±2°; 2 chế độ: **Chỉnh sửa** (kéo ghim) và **Test bảng** (bấm ghim mở câu hỏi/hồ sơ như người chơi). Bật "Lớp logic" để vẽ và sửa quan hệ `depends_on` bằng mũi tên trực tiếp trên bảng.
 
@@ -115,10 +115,11 @@ Màn hình chính để dựng logic vụ án. Gồm 3 vùng:
 
 Chặn chọn bừa: khi người chơi chọn vật chứng, mọi mã đã chọn phải thuộc `bắt buộc + tùy chọn`, và phải đủ mã bắt buộc (`validateEvidenceSelection`, AGENTS.md §13).
 
-### 4.4. Linter và Chơi thử
+### 4.4. Chơi thử
 
-- **Linter** (`lib/checkpoints/case-linter.ts`, `case-lint-modal.tsx`): báo thiếu nhân vật nạn nhân; `depends_on` trỏ tới checkpoint không tồn tại (khi chơi tiền đề này bị bỏ qua nên câu mở sớm); chu trình phụ thuộc vòng; checkpoint không đi tới được từ checkpoint khởi đầu nào; cáo trạng hoặc hậu án không có tiền đề (mở ngay từ đầu, cảnh báo `opens_at_start`); trắc nghiệm dưới 2 phương án; câu hỏi phụ thiếu đáp án; tra cứu SĐT chưa có ô nhập hoặc có ô chưa có đáp án; thẩm tra chưa có mã chứng cứ động cơ/mâu thuẫn; cáo trạng thiếu bị can hoặc chứng cứ bắt buộc; mã chứng cứ (gồm cả mã tùy chọn) không có trong vụ. Nút "Kiểm tra lại". Lỗi đỏ (`error`) chặn chuyển case sang `PUBLISHED` (`updateCase` trong `lib/actions/case-actions.ts`); case đã `PUBLISHED` vẫn lưu được metadata. Server chấm (`server-grader.ts`) cũng chặn: tra SĐT hoặc cáo trạng thiếu đáp án thì trả sai, không cho qua.
-- **Chơi thử** (`lib/checkpoints/case-playtest.ts`): mở gameplay của vụ, có thể bắt đầu từ checkpoint đang chọn. Mọi tiền đề của checkpoint đó được ghi là đã giải (`solved_checkpoints`), nên checkpoint mục tiêu mở sẵn.
+- **Chơi thử** (nút ▶ trên từng dòng ở tab **Danh sách**): mở đúng popup người chơi thấy (`QuestionSheet`) cho câu đó. Không khóa câu sau, không cần giải tiền đề. Mọi dòng đều bấm được.
+- **Dùng bản đang sửa, không cần Lưu**: popup dựng từ draft hiện tại (kể cả thay đổi chưa lưu). Nút gửi kèm `draftCheckpoint` tới `/api/checkpoints/verify`; server chỉ áp bản ghi đè khi người gọi là admin, nên chấm đúng theo bản nháp mà không ghi DB. Chấm AI vẫn chạy bình thường.
+- Bấm đúng thì toast xác nhận và đóng popup; không đụng tiến độ chơi thật. Studio không còn Linter.
 
 ### 4.6. Flow câu hỏi khi chơi
 
@@ -126,10 +127,10 @@ Người chơi mở câu hỏi qua **dot** (UI 2.1/2.2) hoặc nút **"Câu hỏ
 
 - Câu **mở** khi mọi câu trong "Mở sau câu" (`depends_on`) đã giải (cổng AND). Không chọn câu nào thì mở ngay từ đầu.
 - **Số câu tự đánh** (`getQuestionNumbers`): bậc = 1 + bậc lớn nhất của tiền đề. Bậc có một câu hiện "Câu hỏi N"; nhiều câu cùng bậc hiện "N.1, N.2" (mở song song, phải giải hết mới sang bậc sau). Số không lưu trong DB, nối lại tiền đề thì số đổi theo. Studio hiện số trong tab **Danh sách** (mặc định) và trên **Sơ đồ**.
-- Muốn đi một đường thẳng: chỉ một câu không có tiền đề, mỗi câu sau chọn câu liền trước. Linter cảnh báo `multiple_starts` khi có nhiều câu mở đầu.
+- Muốn đi một đường thẳng: chỉ một câu không có tiền đề, mỗi câu sau chọn câu liền trước. Nhiều câu không có tiền đề sẽ mở cùng lúc từ đầu (hiện 1.1, 1.2).
 - Giải xong thì mở bộ hồ sơ trong "Mở khóa hồ sơ" (`unlocksDossier`). Đặt ở câu làm lộ tài liệu, **trước** câu cần dùng tài liệu đó.
 - Thẩm tra từng nghi phạm (`suspect_interrogation`) đã bỏ khỏi flow; Studio chỉ còn hiện loại này cho câu cũ chưa đổi.
-- Câu ẩn (nút mắt, `board_config.hidden = true`) không hiện dù đã mở. Hậu án (`epilogue`) không đánh số, không hiện.
+- Câu đã mở luôn hiện trên màn chơi (không còn nút ẩn). Hậu án (`epilogue`) không đánh số, không hiện.
 - Không có cổng OR và không rẽ nhánh theo đáp án.
 
 Mã nguồn: `lib/progress/question-flow.ts` (luật mở, đánh số), `components/admin/checkpoint-studio/question-list-view.tsx`, `sections/depends-on-picker.tsx` (Studio), `components/investigation/board/question-list-panel.tsx` (UI cũ), `components/investigation/physical/physical-play-screen.tsx` (dot).

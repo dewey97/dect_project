@@ -38,7 +38,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as Partial<CheckpointSubmission>;
+    const body = (await request.json()) as Partial<CheckpointSubmission> & {
+      draftCheckpoint?: DbCaseCheckpoint;
+    };
     const rawCaseId = body.caseId || "case_000";
     const checkpointId = body.checkpointId;
 
@@ -75,6 +77,17 @@ export async function POST(request: Request) {
       );
     }
 
+    // Studio chơi thử bản nháp: chỉ admin được ghi đè checkpoint bằng bản chưa Lưu.
+    let effectiveCheckpoint = checkpoint as DbCaseCheckpoint;
+    if (body.draftCheckpoint && (await checkIsAdmin())) {
+      effectiveCheckpoint = {
+        ...effectiveCheckpoint,
+        ...body.draftCheckpoint,
+        case_id: caseId,
+        checkpoint_id: checkpointId,
+      };
+    }
+
     const submission: CheckpointSubmission = {
       caseId,
       checkpointId,
@@ -92,7 +105,7 @@ export async function POST(request: Request) {
       (process.env.NODE_ENV !== "production" || (await checkIsAdmin()));
 
     // Câu hỏi chấm AI: siết giới hạn 10 lần/phút/IP để tránh spam đoán mò tốn phí.
-    if (checkpoint.kind === "ai_text" && !allowBypass) {
+    if (effectiveCheckpoint.kind === "ai_text" && !allowBypass) {
       const aiRate = checkRateLimit(`verify_ai:${ip}`, {
         limit: 10,
         windowMs: 60_000,
@@ -113,11 +126,9 @@ export async function POST(request: Request) {
       }
     }
 
-    const grade = await gradeCheckpointAsync(
-      checkpoint as DbCaseCheckpoint,
-      submission,
-      { allowBypass },
-    );
+    const grade = await gradeCheckpointAsync(effectiveCheckpoint, submission, {
+      allowBypass,
+    });
 
     const res = NextResponse.json({
       success: true,
@@ -129,6 +140,7 @@ export async function POST(request: Request) {
       unlocksDossier: grade.unlocksDossier,
       stageResults: grade.stageResults,
       fieldResults: grade.fieldResults,
+      narrative: effectiveCheckpoint.narrative || undefined,
     });
 
     res.headers.set("Cache-Control", "no-store, no-cache, must-revalidate");

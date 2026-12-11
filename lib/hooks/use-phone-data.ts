@@ -19,7 +19,13 @@ const inFlightPromises: Record<
   string,
   Promise<{ success?: boolean; data?: unknown[]; error?: string }>
 > = {};
-const CACHE_TTL_MS = 30_000; // 30 seconds fresh cache
+const CACHE_TTL_MS = 3_000; // 3 seconds fresh cache (instant update)
+
+/** Xóa cache sau khi Studio sửa dữ liệu, buộc lần mount lại gọi API. */
+export function invalidatePhoneDataCache(): void {
+  for (const key of Object.keys(memoryCache)) delete memoryCache[key];
+  for (const key of Object.keys(inFlightPromises)) delete inFlightPromises[key];
+}
 
 export function usePhoneData<T = any>(
   tab: string,

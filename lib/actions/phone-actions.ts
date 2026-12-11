@@ -401,6 +401,116 @@ export async function savePhoneMessagesBatch(
   }
 }
 
+export async function upsertPhoneMessage(
+  msg: Partial<DbPhoneMessage> & {
+    case_slug: string;
+    thread_key: string;
+    body: string;
+  },
+) {
+  try {
+    await requireAdminAuth();
+    const slug = normalizeCaseId(msg.case_slug);
+    const key = msg.thread_key.trim();
+    if (!key) throw new Error("thread_key không được để trống.");
+
+    const supabase = await createClient();
+    const resolvedName = msg.thread_name?.trim() || key;
+    const roleStr = String(msg.role || "")
+      .toLowerCase()
+      .trim();
+    const isSent =
+      roleStr === "sent" ||
+      roleStr === "me" ||
+      roleStr === "victim" ||
+      msg.sender === "Nạn nhân" ||
+      msg.sender === "Tôi";
+    const role = isSent ? "sent" : "received";
+    const sender = msg.sender?.trim() || (isSent ? "Nạn nhân" : resolvedName);
+    const now = new Date().toISOString();
+
+    if (msg.id) {
+      const { data, error } = await supabase
+        .from("phone_messages")
+        .update({
+          thread_key: key,
+          thread_name: resolvedName,
+          thread_phone: msg.thread_phone ?? null,
+          sender,
+          role,
+          body: msg.body,
+          timestamp: msg.timestamp?.trim() || null,
+          is_clue: Boolean(msg.is_clue),
+          clue_title: msg.clue_title?.trim() || null,
+          clue_analysis: msg.clue_analysis?.trim() || null,
+          updated_at: now,
+        })
+        .eq("id", msg.id)
+        .select()
+        .single();
+      if (error) throw error;
+      revalidatePath("/(admin)/studio/phone", "page");
+      return { success: true, data: data as DbPhoneMessage };
+    }
+
+    const { data: lastRow } = await supabase
+      .from("phone_messages")
+      .select("slot_index")
+      .eq("case_slug", slug)
+      .eq("thread_key", key)
+      .order("slot_index", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const nextSlot =
+      typeof lastRow?.slot_index === "number" ? lastRow.slot_index + 1 : 0;
+
+    const { data, error } = await supabase
+      .from("phone_messages")
+      .insert({
+        case_slug: slug,
+        thread_key: key,
+        thread_name: resolvedName,
+        thread_phone: msg.thread_phone ?? null,
+        sender,
+        role,
+        body: msg.body,
+        timestamp: msg.timestamp?.trim() || null,
+        is_clue: Boolean(msg.is_clue),
+        clue_title: msg.clue_title?.trim() || null,
+        clue_analysis: msg.clue_analysis?.trim() || null,
+        slot_index: nextSlot,
+        updated_at: now,
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+    revalidatePath("/(admin)/studio/phone", "page");
+    return { success: true, data: data as DbPhoneMessage };
+  } catch (error: unknown) {
+    const msgErr = error instanceof Error ? error.message : String(error);
+    return { success: false, error: msgErr };
+  }
+}
+
+export async function deletePhoneMessage(id: string) {
+  try {
+    await requireAdminAuth();
+    const supabase = await createClient();
+    const { error } = await supabase
+      .from("phone_messages")
+      .delete()
+      .eq("id", id);
+    if (error) throw error;
+    revalidatePath("/(admin)/studio/phone", "page");
+    return { success: true };
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    return { success: false, error: msg };
+  }
+}
+
 export async function deletePhoneThread(caseSlug: string, threadKey: string) {
   try {
     await requireAdminAuth();
@@ -882,7 +992,8 @@ export async function uploadPhoneAsset(formData: FormData) {
     const file = formData.get("file") as File | null;
     const folder = (formData.get("folder") as string) || "photos";
     const rawCaseSlug = formData.get("caseSlug") as string | null;
-    if (!rawCaseSlug) return { success: false, error: "Thiếu mã vụ án (caseSlug)." };
+    if (!rawCaseSlug)
+      return { success: false, error: "Thiếu mã vụ án (caseSlug)." };
     const caseSlug = normalizeCaseId(rawCaseSlug);
 
     if (!file || file.size === 0) {

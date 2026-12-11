@@ -22,7 +22,12 @@ export interface PublicAnswerConfig {
   unlocksDossier?: string;
   followupOf?: string;
   textMatchInputs?: { id: string; label: string; placeholder: string }[];
-  aiInputs?: { id: string; label: string; placeholder: string; required: boolean }[];
+  aiInputs?: {
+    id: string;
+    label: string;
+    placeholder: string;
+    required: boolean;
+  }[];
   placeholder?: string;
   nameLabel?: string;
   evidenceLabel?: string;
@@ -91,5 +96,5 @@ export function toPublicCheckpointRow(
       ).length > 0,
   };
 
-  return { ...rest, answer_config: publicConfig };
+  return { ...rest, narrative: row.narrative, answer_config: publicConfig };
 }

@@ -43,7 +43,7 @@ Mọi sửa đổi liên quan đến nội dung vụ án phải đảm bảo tí
 Nguồn dữ liệu duy nhất của vụ án là **Supabase**; nơi biên tập duy nhất là **Studio** (`/studio/*`). Google Sheets không còn là CMS.
 
 1. **Thứ tự dựng vụ**: Cases → Checkpoints (nhân vật, checkpoint, bảng điều tra) → Dossier (hồ sơ, vật chứng, hiện trường 360) → Phone → Map. Chi tiết trường nhập ↔ cột DB: [`docs/studio/authoring_guide.md`](docs/studio/authoring_guide.md).
-2. **Kiểm tra trước khi xuất bản**: chạy Linter và Chơi thử trong Checkpoint Studio, rồi chuyển `cases.status` sang `PUBLISHED`.
+2. **Kiểm tra trước khi xuất bản**: Chơi thử trong Checkpoint Studio, rồi chuyển `cases.status` sang `PUBLISHED`.
 3. **Không sửa dữ liệu vụ án bằng SQL tay** trừ khi chủ dự án duyệt (migration có backup).
 4. **PDF cũ của case_000**: `npm run export:docs-pdf` vẫn xuất PDF từ Master Google Doc vào `public/documents/case_000/<phase>/` khi cần; vụ mới dùng Dossier Studio.
 

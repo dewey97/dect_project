@@ -30,7 +30,6 @@ export interface EvidenceDevice {
   chassis?: "iphone_classic" | "iphone_modern" | "android_vintage";
   wallpaper_url?: string;
   lockscreen_url?: string;
-  selfie_url?: string;
   status_bar?: { time?: string; battery?: number; service_text?: string };
   lock_screen?: { time?: string; date?: string };
   settings_info?: Record<string, string>;

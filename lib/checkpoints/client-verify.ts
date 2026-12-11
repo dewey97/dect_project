@@ -8,6 +8,7 @@
  */
 
 import { unlockDossiers } from "@/lib/progress/case-progress";
+import type { DbCaseCheckpoint } from "@/lib/types/database";
 
 export const VERIFY_UNAVAILABLE_MESSAGE =
   "Không kết nối được máy chủ chấm điểm. Vui lòng thử lại sau giây lát.";
@@ -22,6 +23,11 @@ export interface VerifyCheckpointPayload {
   inputs?: Record<string, string>;
   suspect?: string;
   motive?: string;
+  /**
+   * Chỉ Studio gửi: checkpoint đang sửa (kể cả chưa Lưu). Server chỉ dùng khi
+   * người gọi là admin, để chơi thử phản ánh bản nháp mà không ghi DB.
+   */
+  draftCheckpoint?: DbCaseCheckpoint;
 }
 
 export interface VerifyCheckpointResult {

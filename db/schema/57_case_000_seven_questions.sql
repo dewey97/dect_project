@@ -47,7 +47,7 @@ INSERT INTO public.case_checkpoints
   (case_id, checkpoint_id, title, question, kind, type, question_type, depends_on, answer_config)
 VALUES
   ('case_000', 'cp-000-q1', 'Ai nói dối giờ gặp Khang',
-   'Ai đang nói dối về thời gian gặp Khang? (Hồ sơ GD0)',
+   'Ai đang nói dối về thời gian gặp Khang?',
    'text', 'text', 'text', '{}', '{}'::jsonb),
   ('case_000', 'cp-000-q3', 'Bức thư vô danh',
    'Bức thư vô danh tại hiện trường: những nhân vật nào liên quan đến nội dung bức thư?',

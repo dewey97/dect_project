@@ -6,7 +6,7 @@ Mở lần lượt, mỗi câu một dot. Khung dựng bằng `db/schema/57_case
 
 | Câu | Nội dung | Kiểu | Mở khi giải đúng |
 | --- | --- | --- | --- |
-| 1 | Ai đang nói dối về thời gian gặp Khang? (Hồ sơ GD0) | `text` | |
+| 1 | Ai đang nói dối về thời gian gặp Khang? | `text` | |
 | 2 | Danh tính của các SĐT | `phone_lookup` | Bộ A |
 | 3 | Bức thư vô danh: nhân vật liên quan (Tùng, Huy, Khang; Mai tùy chọn) | `name_list` | |
 | 4 | Mỗi nhân vật liên quan gì đến sự cố (mỗi người một ô, AI chấm) | `ai_text` | lời khai Tùng + cuống vé |
