@@ -182,15 +182,10 @@ Mọi tính năng, trang hoặc thành phần mới phải đảm bảo chạy �
 
 ---
 
-## ⚖️ 13. Quy Chuẩn Thẩm Tra Nghi Phạm 2 Lớp & Chặn Chọn Manh Mối Rác (2-Tier Interrogation & Valid Clue Pool Rule)
+## ⚖️ 13. Một Flow Câu Hỏi & Chặn Chọn Manh Mối Rác (Single Question Flow & Valid Clue Pool Rule)
 
-- **Một engine flow câu hỏi duy nhất**: bảng điều tra hiện checkpoint đã đủ tiền đề `depends_on`; thẩm tra nghi phạm là một kiểu câu hỏi (`kind: suspect_interrogation`), không dựng lại engine "thẩm tra từng người" riêng (code cũ: git tag `legacy-suspect-flow`). Luật: [`docs/studio/authoring_guide.md`](docs/studio/authoring_guide.md) mục 4.6.
-- **Mô hình Thẩm tra 2 lớp độc lập (`AddSuspectModal`)**:
-  - Giao diện thẩm tra đối tượng tình nghi phân chia thành 2 thẻ (Tiles) tương tác cốt lõi:
-    1. **Động cơ phạm tội (Motive)**: Cần các chứng cứ chứng minh lý do đối tượng có hiềm khích/lợi ích khi nạn nhân chết.
-    2. **Mâu thuẫn lời khai (Contradiction)**: Bắt thóp những điểm nói dối trắng trợn trong biên bản lấy lời khai (doc `14`, `08`, `12`...).
-  - _(Đã loại bỏ hoàn toàn tầng Xác minh ngoại phạm / Alibi theo quy chuẩn thiết kế tinh gọn)._
-  - Checkpoint CMS quản lý đáp án qua các nhóm key: `dong_co`/`tuy_chon_dong_co`, `mau_thuan` (`contradiction`)/`tuy_chon_mau_thuan`, và phân loại gợi ý đa cấp bằng tiêu đề block `[động cơ]`, `[mâu thuẫn]`.
+- **Một engine flow câu hỏi duy nhất**: bảng điều tra và màn chơi hiện checkpoint đã đủ tiền đề `depends_on`. Không dựng lại engine "thẩm tra từng người" riêng (code cũ: git tag `legacy-suspect-flow`). Luật: [`docs/studio/authoring_guide.md`](docs/studio/authoring_guide.md) mục 4.6.
+- **Đã bỏ hẳn (2026-12-12)**: loại câu `suspect_interrogation` (thẩm tra 2 lớp Động cơ/Mâu thuẫn, `AddSuspectModal`), `followup` (câu hỏi phụ, `FollowupQuestionModal`), `evidence_picker` trong Studio và modal lời khai `CulpritEpilogueModal`. Câu cũ loại `time`/`followup` mở trong Studio bằng form So khớp. Ghim nhân vật trên bảng chỉ để xem ảnh.
 - **Nguyên tắc Chặn Chọn Manh Mối Rác (`validateEvidenceSelection`)**:
   - Khi người chơi chọn bộ chứng cứ để giải đố, hệ thống áp dụng hàm thẩm tra hai chiều `validateEvidenceSelection`:
     1. Thỏa mãn đầy đủ tất cả manh mối bắt buộc (`targetCodes`).

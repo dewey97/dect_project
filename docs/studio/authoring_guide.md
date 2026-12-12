@@ -61,7 +61,7 @@ Màn hình chính để dựng logic vụ án. Gồm 3 vùng:
 
 **Header:** 2 chế độ **Câu hỏi** (câu hỏi, Kết luận, Hậu án) và **Bảng điều tra** (bảng toàn màn hình, Nhân vật; `?view=board`), Lưu (`Ctrl+S`).
 
-**Bảng điều tra nổi (`floating-board-panel.tsx`):** kéo di chuyển; phóng to/thu nhỏ từng 0,1×; xoay ghim ±2°; 2 chế độ: **Chỉnh sửa** (kéo ghim) và **Test bảng** (bấm ghim mở câu hỏi/hồ sơ như người chơi). Bật "Lớp logic" để vẽ và sửa quan hệ `depends_on` bằng mũi tên trực tiếp trên bảng.
+**Bảng điều tra nổi (`floating-board-panel.tsx`):** kéo di chuyển; phóng to/thu nhỏ từng 0,1×; xoay ghim ±2°. Bảng chỉ có chế độ chỉnh sửa (đã bỏ Test bảng; chơi thử câu hỏi bằng nút ▶ ở tab Câu hỏi). Ghim ảnh và ảnh đại diện nhân vật có nút **Tải lên**: ảnh tự nén WebP (cạnh dài ≤ 1920px) rồi lưu vào bucket `evidence-assets` (`cases/<case>/board/`, `cases/<case>/avatars/`), cache 1 năm. Bật "Lớp logic" để vẽ và sửa quan hệ `depends_on` bằng mũi tên trực tiếp trên bảng.
 
 **Lưu:** một nút lưu ghi theo thứ tự: checkpoint đã sửa → nhân vật → cấu hình thẩm tra gắn liền → bố cục bảng (ghim, xoay, tỉ lệ, dây nối). Gõ phím được debounce để bảng không giật.
 
@@ -101,8 +101,6 @@ Màn hình chính để dựng logic vụ án. Gồm 3 vùng:
 | `kind`                  | Dùng cho                       | Trường trong form                                                                                                                                                                             | `answer_config`                                                                                                                                                                                                                             |
 | ----------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `phone_lookup`          | Tra số điện thoại ra tên người | Danh sách ô: nhãn, các đáp án đúng dạng chip (nhập mọi cách gọi). Ô không có đáp án thì không ai qua được                                                                                     | `textMatchInputs[]`                                                                                                                                                                                                                         |
-| `suspect_interrogation` | Thẩm tra nghi phạm 2 lớp       | **Động cơ:** vật chứng bắt buộc, vật chứng tùy chọn, bối cảnh, mẫu đúng/sai, gợi ý riêng. **Mâu thuẫn:** tương tự                                                                             | `motiveEvidenceIds`, `optionalMotiveIds`, `motiveContext`, `motiveValidCases`, `motiveInvalidCases`, `contradictionEvidenceIds`, `optionalContradictionIds`, `contradictionContext`, `contradictionValidCases`, `contradictionInvalidCases` |
-| `followup`              | Câu hỏi phụ sau thẩm tra       | Loại câu hỏi phụ (giờ, trắc nghiệm, mã, chữ), phương án, đáp án, ảnh kèm                                                                                                                      | `questionType`, `options`, `correctAnswer`, `photoCodes`                                                                                                                                                                                    |
 | `indictment`            | Cáo trạng kết án               | Bị can đúng (mọi cách gọi, so khớp nguyên cụm), động cơ (trống = không chấm), chứng cứ bắt buộc, chứng cứ bổ trợ (gợi ý mã của vụ). Thiếu bị can hoặc chứng cứ bắt buộc thì không ai qua được | `validSuspects`, `validMotives`, `requiredEvidenceIds`, `optionalEvidenceIds`                                                                                                                                                               |
 | `epilogue`              | Hậu án                         | Danh sách phần: tiêu đề + độc thoại; thêm/xóa phần                                                                                                                                            | `epilogueStories[]`                                                                                                                                                                                                                         |
 | `choice`                | Trắc nghiệm                    | Phương án; tick một hoặc nhiều đáp án đúng (`correctAnswers`). Nhiều đáp án: người chơi phải chọn đủ, không thừa | `options`, `correctAnswers`                                                                                                                                                                                                                |
@@ -119,7 +117,7 @@ Chặn chọn bừa: khi người chơi chọn vật chứng, mọi mã đã ch�
 
 - **Chơi thử** (nút ▶ trên từng dòng ở tab **Danh sách**): mở đúng popup người chơi thấy (`QuestionSheet`) cho câu đó. Không khóa câu sau, không cần giải tiền đề. Mọi dòng đều bấm được.
 - **Dùng bản đang sửa, không cần Lưu**: popup dựng từ draft hiện tại (kể cả thay đổi chưa lưu). Nút gửi kèm `draftCheckpoint` tới `/api/checkpoints/verify`; server chỉ áp bản ghi đè khi người gọi là admin, nên chấm đúng theo bản nháp mà không ghi DB. Chấm AI vẫn chạy bình thường.
-- Bấm đúng thì toast xác nhận và đóng popup; không đụng tiến độ chơi thật. Studio không còn Linter.
+- Bấm đúng thì toast xác nhận và đóng popup; không đụng tiến độ chơi thật. Studio không còn Linter hay dấu cảnh báo "!" trên câu hỏi.
 
 ### 4.6. Flow câu hỏi khi chơi
 
@@ -127,9 +125,10 @@ Người chơi mở câu hỏi qua **dot** (UI 2.1/2.2) hoặc nút **"Câu hỏ
 
 - Câu **mở** khi mọi câu trong "Mở sau câu" (`depends_on`) đã giải (cổng AND). Không chọn câu nào thì mở ngay từ đầu.
 - **Số câu tự đánh** (`getQuestionNumbers`): bậc = 1 + bậc lớn nhất của tiền đề. Bậc có một câu hiện "Câu hỏi N"; nhiều câu cùng bậc hiện "N.1, N.2" (mở song song, phải giải hết mới sang bậc sau). Số không lưu trong DB, nối lại tiền đề thì số đổi theo. Studio hiện số trong tab **Danh sách** (mặc định) và trên **Sơ đồ**.
+- **Đổi thứ tự:** tab Danh sách có tay cầm kéo thả và nút ↑ ↓ ở mỗi câu. Thả xong, Studio nối lại `depends_on` thành đường thẳng (câu đầu không tiền đề, mỗi câu mở sau câu liền trước, Kết luận sau câu cuối, Hậu án sau Kết luận) và lưu ngay (`chainDependencies`). Vụ có câu song song thì hỏi xác nhận trước. Kết luận luôn đứng cuối, không kéo được.
 - Muốn đi một đường thẳng: chỉ một câu không có tiền đề, mỗi câu sau chọn câu liền trước. Nhiều câu không có tiền đề sẽ mở cùng lúc từ đầu (hiện 1.1, 1.2).
 - Giải xong thì mở bộ hồ sơ trong "Mở khóa hồ sơ" (`unlocksDossier`). Đặt ở câu làm lộ tài liệu, **trước** câu cần dùng tài liệu đó.
-- Thẩm tra từng nghi phạm (`suspect_interrogation`) đã bỏ khỏi flow; Studio chỉ còn hiện loại này cho câu cũ chưa đổi.
+- Loại `suspect_interrogation` (thẩm tra nghi phạm) và `followup` (câu hỏi phụ) đã bỏ hẳn khỏi code (2026-12-12). Câu cũ loại `time`/`followup` mở bằng form So khớp.
 - Câu đã mở luôn hiện trên màn chơi (không còn nút ẩn). Hậu án (`epilogue`) không đánh số, không hiện.
 - Không có cổng OR và không rẽ nhánh theo đáp án.
 

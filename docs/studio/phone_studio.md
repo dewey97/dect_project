@@ -110,7 +110,7 @@ Giao diện quản trị 3 cột tại `app/(admin)/studio/phone/`:
    - **Cuộc gọi**: Form thêm ở trên cùng: tên, số, loại Nhỡ/Đến/Đi, giờ, thời lượng (ẩn khi gọi nhỡ), ghi âm (tùy chọn). Không còn trường manh mối.
    - **Danh bạ**: Form thêm ở trên cùng: họ tên, tên lưu trên máy, số, nhóm, ghi chú. Liên hệ có tên luôn là đã lưu (`is_saved = true`); không còn avatar, cờ nghi vấn, điền nhanh từ hồ sơ.
    - **Thư viện Ảnh**: Upload hàng loạt ảnh vào bucket `phone-assets`, gắn cờ chứng cứ phá án.
-   - **Ghi chú & Khác**: Quản lý Notes, sao kê ngân hàng và lịch sử Safari.
+   - **Notes / LRPBANK / Safari**: mỗi mục một tab riêng trên sidebar. LRPBANK (tên ngân hàng trong ứng dụng `banking`): thêm, sửa (bút chì ở từng giao dịch), xóa giao dịch.
 
 3. **Cột 3 — PhoneSimulator Live Preview**:
    - Khung điện thoại tương tác 100% thời gian thực.

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * scripts/import-runtime-data.mjs
+ * scripts/ops/import-runtime-data.mjs
  *
  * Script một lần để đọc dữ liệu file hiện có trong data/ và sinh file SQL upsert
  * vào .tmp/import_runtime_data.sql (để chủ dự án kiểm tra và chạy thủ công lên Supabase).
  *
- * Usage: node scripts/import-runtime-data.mjs
+ * Usage: node scripts/ops/import-runtime-data.mjs
  */
 
 import fs from "fs";
@@ -14,7 +14,7 @@ import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const ROOT_DIR = path.resolve(__dirname, "..");
+const ROOT_DIR = path.resolve(__dirname, "..", "..");
 const DATA_DIR = path.join(ROOT_DIR, "data");
 const TMP_DIR = path.join(ROOT_DIR, ".tmp");
 const OUTPUT_FILE = path.join(TMP_DIR, "import_runtime_data.sql");

@@ -15,36 +15,47 @@ app/
   activate/ brand/ how-to-play/ login/ auth/   Trang công khai
   cases/ buy/ me/        Cửa hàng: danh sách vụ, trang vụ án, kết quả thanh toán, vụ án của tôi
 components/
-  admin/                 UI Studio: checkpoint-studio/, dossier-studio/ (+ evidence/), phone-studio/, map-studio/
+  admin/                 UI Studio: checkpoint-studio/, dossier-studio/ (+ evidence/), phone-studio/, map-studio/, scene-360-studio/ (hotspot hiện trường 360), shared/ (nút upload); admin-shell, sidebar, case-switcher
+  auth/                  Menu người dùng
   investigation/
-    board/               Bảng điều tra: main-investigation-canvas, canvas/ (state, model, pin-builder), renderer/ (Canvas 2D), modal giải đố
+    board/               Bảng điều tra: main-investigation-canvas, canvas/ (state, model, pin-builder, modal), renderer/ (Canvas 2D), modal giải đố
     evidence/            Khay hồ sơ, workspace single / canvas (+ canvas/: sidebar, cửa sổ nổi) / mobile, dossier-canvas/ (mặt bàn, toolbar, preset), trình đọc tài liệu, khám xét 360
+    physical/            Màn chơi bản hộp vật lý (UI 2.x): phiếu câu hỏi, sổ tay, màn lộ đáp án
+    viewers/             Header, metadata, khôi phục của trình xem thiết bị
     room/                Chơi nhóm: RoomSyncProvider, modal phòng, thông báo, presence
     contexts/            Context nhân vật, checkpoint, cài đặt
     modals/              Sổ tay, hậu truyện, gợi ý, góp ý, xem PDF
-  phone-engine/          Hệ điều hành điện thoại giả lập: apps/, chassis/, core/, system/
-  play/                  Màn vào game, phòng chờ, intro
-  store/                 Trang vụ án, badge sở hữu, cổng quyền chơi, kết quả thanh toán
+  phone-engine/          Hệ điều hành điện thoại giả lập: apps/, chassis/, core/, system/, studio/ (sửa tại chỗ trong Phone Studio)
+  play/                  Màn vào game, phòng chờ, intro, QR phòng; physical/ (quét QR)
+  store/                 Trang vụ án, danh sách vụ, cổng quyền chơi, kết quả thanh toán
   public/                Landing page (cách ly gameplay, AGENTS.md §9)
   ui/                    Primitive dùng chung
 lib/
   actions/               Server Action (ghi Supabase, yêu cầu admin)
   checkpoints/           Mô hình checkpoint, chấm điểm, runtime, đồ thị, linter, chơi thử
-  progress/              Tiến độ mở bộ hồ sơ
+  progress/              Tiến độ, luồng câu hỏi, mở bộ hồ sơ
   cases/                 Mã vụ án, nhân vật, mã chứng cứ, mã bypass
   hooks/                 Hook nạp dữ liệu (checkpoint, hồ sơ, vật chứng, điện thoại)
   maps/                  Engine bản đồ vector, type địa điểm (locations.ts)
   payments/              PayOS, mã hộp, quyền sở hữu
-  rooms/                 Chơi nhóm v3 (server + client)
+  rooms/                 Chơi nhóm v3 (server + client): mã phòng, Host, phase, xếp hạng
+  play/                  Đường dẫn /play (routes.ts), chọn giao diện UI 2.x
+  phone/                 Preset thiết bị, định dạng giờ tin nhắn
+  studio/                Vụ đang chọn trong Studio, route theo vụ
+  guides/                Nội dung hướng dẫn chơi, phím tắt, walkthrough
+  data/                  Nội dung tĩnh của landing page (không phải dữ liệu vụ án)
   investigation/         Lịch sử ghi chú, âm thanh, event bus, localStorage
   analytics/             Firebase Analytics
   utils/                 cn, xử lý chuỗi tiếng Việt (text.ts), preload ảnh
   http.ts                noStoreJson cho Route Handler
-  ai/                    Tiêu chí chấm lập luận AI (chỉ server)
+  ai/ google/            Chấm lập luận AI bằng Gemini (chỉ server), xác thực Google
   security/ supabase/ auth/   Rate limit, client Supabase, kiểm quyền admin
-  types/                 Nguồn type duy nhất
+  types/                 Nguồn type duy nhất (barrel index.ts)
 db/schema/               Migration SQL đánh số
 e2e/                     Playwright
+scripts/ops/             Script vận hành: chạy SQL, sinh mã hộp, smoke test phòng, webhook PayOS, cổng E2E
+case_factory/            Bộ công cụ viết vụ án mới (luật, khung, template); không thuộc runtime
+deploy/ deploy.sh        Caddy, systemd; deploy.sh chạy tay trên VPS khi CI hỏng
 ```
 
 ---

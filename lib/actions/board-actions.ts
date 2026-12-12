@@ -174,38 +174,6 @@ export async function saveBoardNodesBatch(
   }
 }
 
-/**
- * Cập nhật cấu hình board_config cho một checkpoint (admin only).
- */
-export async function updateCheckpointBoardConfig(
-  checkpointId: string,
-  boardConfig: BoardConfig,
-): Promise<BoardActionResult<{ id: string }>> {
-  try {
-    await requireAdminAuth();
-    const supabase = await createClient();
-    const { error } = await supabase
-      .from("case_checkpoints")
-      .update({
-        board_config: boardConfig,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", checkpointId);
-
-    if (error) throw error;
-
-    revalidatePath(STUDIO_PATH);
-    revalidatePath("/play/[caseId]/board", "page");
-    return { success: true, data: { id: checkpointId } };
-  } catch (error: unknown) {
-    console.error("Error updating checkpoint board config:", error);
-    return {
-      success: false,
-      error: errorMessage(error),
-    };
-  }
-}
-
 // ==============================================================================
 // Boardgame Pins & Connections (Legacy + Pin drag storage)
 // ==============================================================================

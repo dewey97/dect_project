@@ -53,14 +53,6 @@ export interface Character {
   role: string;
 }
 
-/** Case objectives */
-export interface Objective {
-  id: string;
-  caseId: string;
-  label: string;
-  completed: boolean;
-}
-
 /** An intelligence card collected during play ("Trace"). */
 export interface TraceCard {
   id: string;
@@ -76,36 +68,6 @@ export interface TraceCard {
 export interface Hint {
   level: 1 | 2 | 3;
   text: string;
-}
-
-/** Assistant prompt flow */
-export interface AssistantConversation {
-  caseId: string;
-  welcomeMessage: string;
-  initialChips: { label: string; action: string }[];
-  timelineInfo: {
-    title: string;
-    rows: { label: string; value: string }[];
-  };
-  recoveredMessageRef: {
-    evidenceId: string;
-    title: string;
-    previewText: string;
-  };
-  hints: Hint[];
-}
-
-/** Timeline Event sequencing choice */
-export interface TimelineEvent {
-  id: string;
-  text: string;
-}
-
-/** Final conclusion choice cards */
-export interface ConclusionOption {
-  id: string;
-  title: string;
-  desc: string;
 }
 
 /** Evaluation details for Victory screen */
@@ -124,30 +86,6 @@ export interface Evaluation {
     ignored: string[];
     critical: string[];
   };
-}
-
-/** Clearance rewards */
-export interface Reward {
-  caseId: string;
-  newRank: string;
-  unlockedTraceCards: string[];
-  codeFragment: string;
-  nextCaseId: string;
-}
-
-export interface FinalCodeFragment {
-  code: string;
-  cipherText: string;
-}
-
-/** The player's detective profile and career progress. */
-export interface DetectiveProfile {
-  codename: string;
-  rank: string;
-  badgeId: string;
-  casesSolved: number;
-  totalCases: number;
-  averageRating: DifficultyRating;
 }
 
 export interface CheckpointOptionItem {

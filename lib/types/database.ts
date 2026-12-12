@@ -22,26 +22,6 @@ export interface DbCase {
   updated_at: string;
 }
 
-/** Bảng profiles: Thông tin người dùng & quyền hạn */
-export interface DbProfile {
-  id: string;
-  display_name: string | null;
-  avatar_url: string | null;
-  role: UserRole;
-  created_at: string;
-}
-
-/** Bảng play_sessions: Phiên chơi game của tài khoản */
-export interface DbPlaySession {
-  id: string;
-  player_id: string;
-  case_id: string;
-  status: PlayStatus;
-  score: number;
-  started_at: string;
-  completed_at: string | null;
-}
-
 /** Bảng feedbacks: Góp ý, báo lỗi và đánh giá từ người chơi */
 export interface DbFeedback {
   id: string;
@@ -53,37 +33,6 @@ export interface DbFeedback {
   status: "NEW" | "IN_PROGRESS" | "RESOLVED" | "IGNORED";
   created_at: string;
   resolved_at?: string;
-}
-
-/** Bảng boardgame_pins: Layout ghim bảng điều tra do admin setup (id TEXT: c0-*, admin-*, custom-*) */
-export interface DbBoardgamePin {
-  id: string;
-  case_id: string;
-  position_x: number;
-  position_y: number;
-  mobile_x?: number | null;
-  mobile_y?: number | null;
-  label: string | null;
-  detail: string | null;
-  color: string | null;
-  note_color: string | null;
-  pin_color: string | null;
-  photo_url: string | null;
-  is_locked: boolean;
-  is_solved: boolean;
-  pulse_border: boolean;
-  rotation: number;
-  scale: number;
-  updated_at: string;
-}
-
-/** Bảng boardgame_connections: Dây chỉ đỏ admin nối giữa các ghim */
-export interface DbBoardgameConnection {
-  id: string;
-  case_id: string;
-  from_pin_id: string;
-  to_pin_id: string;
-  updated_at: string;
 }
 
 /** Bảng app_settings: Cấu hình thông báo toàn cục & trạng thái hệ thống */
@@ -195,29 +144,6 @@ export interface DbCaseCharacter {
   device: CaseCharacterDevice | null;
   created_at: string;
   updated_at: string;
-}
-
-/** Bảng map_vectors: Bản đồ vector thế giới mở rộng dùng chung */
-export interface DbMapVector {
-  id: string;
-  data: unknown;
-  updated_at: string;
-}
-
-/** Bảng reinvestigation_hotspots: Danh sách điểm khám xét lại theo từng vụ án */
-export interface DbReinvestigationHotspots {
-  case_slug: string;
-  hotspots: unknown;
-  updated_at: string;
-}
-
-/** Bảng waitlist_entries: Danh sách email đăng ký nhận thông tin vụ án mới */
-export interface DbWaitlistEntry {
-  id: string;
-  email: string;
-  source: string;
-  ip: string | null;
-  created_at: string;
 }
 
 /** Bảng case_phone_apps: App launcher per-case */

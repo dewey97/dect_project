@@ -2,11 +2,41 @@
 
 All notable changes to the Detective Case System (dect_project) will be documented in this file.
 
+## [2026-12-12]
+
+### Bản đồ: app Bản đồ không còn crash khi thiếu dữ liệu
+
+- `maps-app.tsx`: khi `/api/map-vector` lỗi hoặc bản đồ chưa có POI, hiện "Đang tải / Không tải được bản đồ" kèm nút Thử lại thay vì crash (`origin` undefined). Fetch dùng `no-store`.
+- `/api/map-vector`: `dynamic = 'force-dynamic'`, `Cache-Control: no-store`, bỏ cache trong tiến trình 10 phút để bản lưu từ Map Studio hiện ngay.
+- `scripts/ops/import-runtime-data.mjs`: sửa `ROOT_DIR` (script đã chuyển vào `scripts/ops/`, trước đó đọc nhầm `scripts/data/` và sinh SQL rỗng).
+- Dữ liệu: bảng `map_vectors` vẫn cần nạp dòng `world` bằng `.tmp/import_runtime_data.sql` (TECHDEBT #18).
+
+### Checkpoint Studio: kéo thả thứ tự câu hỏi
+
+- Tab Danh sách: kéo thả hoặc nút ↑ ↓ để đổi thứ tự câu; Studio nối lại `depends_on` thành đường thẳng và lưu ngay (`chainDependencies` trong `lib/progress/question-flow.ts`). Kết luận luôn cuối, Hậu án sau Kết luận.
+- Bỏ dropdown chọn checkpoint trong Inspector (chọn câu ở Danh sách/Sơ đồ).
+- Bỏ dấu cảnh báo "!" (chưa có đáp án, chưa có narrative, chưa có câu hỏi, thiếu tiền đề) ở Danh sách và Sơ đồ; xóa `getCheckpointIssues`. Server vẫn chặn chấm câu chưa cấu hình đáp án.
+
+### Bảng điều tra Studio: tải ảnh lên Supabase, bỏ Test bảng
+
+- Nút **Tải lên** cạnh ô URL của ghim ảnh và ô link ảnh đại diện nhân vật (`components/admin/shared/image-upload-button.tsx`). Ảnh nén WebP trong trình duyệt (cạnh dài ≤ 1920px) trước khi gửi.
+- `/api/admin/upload`: chỉ nhận ảnh/âm thanh/video ≤ 15 MB, làm sạch `subfolder`, đặt `cacheControl` 1 năm, không ghi đè tệp.
+- Bỏ chế độ Test bảng và các modal chơi thử trong `floating-board-panel.tsx`.
+
+### Dọn code các loại câu hỏi đã bỏ
+
+- Xóa thẩm tra nghi phạm (`suspect_interrogation`, `AddSuspectModal`, form Studio), câu hỏi phụ (`followup`, `FollowupQuestionModal` và các form con) và `CulpritEpilogueModal`.
+- Gỡ các kind này khỏi `CHECKPOINT_KINDS`, parser, validate, chấm server (`motiveCodes`/`contradictionCodes`/`stageResults`), ô nhập màn chơi và Studio (bỏ lựa chọn "Chọn tài liệu").
+- Ghim nhân vật trên bảng điều tra chỉ mở ảnh. Tiến độ cũ theo nghi phạm không còn được chuyển đổi (chỉ giữ Tra cứu SĐT và Kết luận).
+- Chưa đổi constraint `kind` trong DB; `time` vẫn chấm như cũ.
+
 ## [2026-12-11]
 
 ### Sửa lỗi lưu báo "[object Object]"
 
 - Lỗi Supabase là object thường, không phải `Error`, nên `String(error)` hiện "[object Object]". Thêm `errorMessage()` (`lib/utils/error-message.ts`) đọc `message`/`details`/`hint`/`code`; dùng cho mọi server action và route `app/api`.
+- Phone Studio: thêm tab LRPBANK trên sidebar (mở ứng dụng ngân hàng ở preview), sửa được giao dịch đã có; Notes/Safari mỗi tab chỉ hiện đúng mục của nó. Ứng dụng ngân hàng đổi tên thành LRPBANK.
+- Điện thoại: làm lại giao diện LRPBANK theo app ngân hàng thật: nền sáng, thẻ tài khoản (số dư ẩn mặc định), phím tắt Chuyển tiền/QR/Nạp ĐT/Hóa đơn (chế độ chỉ xem), lịch sử giao dịch nhóm theo ngày, mới nhất lên đầu, màn hình chi tiết giao dịch toàn màn hình. Số dư lấy theo `balance_after` của giao dịch mới nhất nếu có.
 - Phone Studio: lưu tin nhắn mới cùng tin cũ bị gửi `id = null`; `savePhoneMessagesBatch` cập nhật tin cũ theo `id`, chèn tin mới riêng, và chỉ xóa tin bị bỏ sau khi lưu xong (trước đây xóa trước, lưu lỗi là mất tin).
 - Các nút lưu/xóa (bảng điều tra, thứ tự hồ sơ, thứ tự ứng dụng, ghi chú, giao dịch, lịch sử web, ảnh) không còn báo thành công khi DB lỗi.
 - Điện thoại: cụm tin để trống giờ hiện giờ chung dưới tin cuối cụm, thay vì dưới tin đầu.

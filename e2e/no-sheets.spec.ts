@@ -129,7 +129,7 @@ test.describe("No Google Sheets Runtime (WT-6 / CMS Cutover)", () => {
     if (await bankAppBtn.isVisible().catch(() => false)) {
       await bankAppBtn.click();
       await expect(
-        activePhoneScreen.getByText("DIGIBANK PLUS").first(),
+        activePhoneScreen.getByText("LRPBANK").first(),
       ).toBeVisible({
         timeout: 5_000,
       });
