@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Plus, Key, User, X, Phone, Paperclip } from "lucide-react";
+import { Plus, User, X, Phone, Paperclip } from "lucide-react";
 import type { DbPhoneMessage } from "@/lib/types/database";
 import { slugifyVietnamese } from "@/lib/utils/text";
 import { effectiveTimestamps } from "@/lib/phone/message-time";
@@ -107,7 +107,6 @@ export function MessagesThreadList({
         ) : (
           threads.map((t) => {
             const isActive = t.thread_key === activeThreadKey;
-            const clueCount = t.messages.filter((m) => m.is_clue).length;
             const lastMsg = t.messages[t.messages.length - 1];
             const lastTime = effectiveTimestamps(
               t.messages.map((m) => m.timestamp),
@@ -143,11 +142,6 @@ export function MessagesThreadList({
                       {lastTime && (
                         <span className="text-[10px] text-zinc-500 font-mono">
                           {lastTime}
-                        </span>
-                      )}
-                      {clueCount > 0 && (
-                        <span className="flex items-center gap-0.5 text-[9px] font-bold text-amber-400 bg-amber-950/60 px-1 py-0.2 rounded border border-amber-700/60">
-                          <Key className="size-2.5" /> {clueCount}
                         </span>
                       )}
                     </div>

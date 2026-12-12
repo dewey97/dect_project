@@ -77,9 +77,6 @@ function parsePastedBlock(
             body: item.body || item.text || "",
             timestamp: item.timestamp || null,
             code: item.code || null,
-            is_clue: Boolean(item.is_clue || item.isClue),
-            clue_title: item.clue_title || item.clueTitle || null,
-            clue_analysis: item.clue_analysis || item.clueAnalysis || null,
             attachment_url: item.attachment_url || item.attachmentUrl || null,
             attachment_type: item.attachment_type || null,
             attachment_duration: item.attachment_duration || null,
@@ -172,7 +169,6 @@ function parsePastedBlock(
         attachment_url,
         attachment_type,
         attachment_duration,
-        is_clue: false,
       });
     }
   }
@@ -371,7 +367,6 @@ export function MessagesEditor({
         role: "received",
         body: "",
         timestamp: "20:00",
-        is_clue: false,
       },
     ]);
     setHasUnsavedChanges(true);
@@ -393,7 +388,6 @@ export function MessagesEditor({
       body: "",
       // Blank = same time as the message above; type a time when it changes.
       timestamp: at === 0 ? draftMessages[0]?.timestamp || "" : "",
-      is_clue: false,
     };
 
     record();
@@ -521,9 +515,6 @@ export function MessagesEditor({
           body: m.body,
           timestamp: m.timestamp,
           code: m.code,
-          is_clue: m.is_clue,
-          clue_title: m.clue_title,
-          clue_analysis: m.clue_analysis,
           attachment_type: m.attachment_type,
           attachment_url: m.attachment_url,
           attachment_duration: m.attachment_duration,

@@ -7,7 +7,6 @@ import {
   Trash2,
   Pencil,
   X,
-  Key,
   CheckCircle,
   AlertCircle,
   TrendingDown,
@@ -79,14 +78,12 @@ export function MiscEditors({
   const [txPartner, setTxPartner] = useState("");
   const [txNote, setTxNote] = useState("");
   const [txTime, setTxTime] = useState("2023-07-23 19:15");
-  const [txIsClue, setTxIsClue] = useState(false);
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
 
   // 3. Safari Form State
   const [safariTitle, setSafariTitle] = useState("");
   const [safariUrl, setSafariUrl] = useState("");
   const [safariTime, setSafariTime] = useState("2023-07-23 20:30");
-  const [safariIsClue, setSafariIsClue] = useState(false);
 
   // --- Handlers for Notes ---
   const handleAddNote = () => {
@@ -144,7 +141,6 @@ export function MiscEditors({
     setEditingTxId(null);
     setTxPartner("");
     setTxNote("");
-    setTxIsClue(false);
   };
 
   const handleEditBankTx = (b: DbPhoneBankTx) => {
@@ -154,7 +150,6 @@ export function MiscEditors({
     setTxPartner(b.counterparty);
     setTxNote(b.note || "");
     setTxTime(b.timestamp || "");
-    setTxIsClue(Boolean(b.is_clue));
   };
 
   const handleAddBankTx = () => {
@@ -181,7 +176,6 @@ export function MiscEditors({
         counterparty: txPartner.trim(),
         note: txNote.trim() || null,
         timestamp: txTime.trim() || null,
-        is_clue: txIsClue,
         slot_index: nextSlot,
       });
 
@@ -242,7 +236,6 @@ export function MiscEditors({
         title: safariTitle.trim() || safariUrl.trim(),
         url: safariUrl.trim(),
         visited_at: safariTime.trim() || null,
-        is_clue: safariIsClue,
         slot_index: nextSlot,
       });
 
@@ -252,7 +245,6 @@ export function MiscEditors({
         onHistoryChange(updated);
         setSafariTitle("");
         setSafariUrl("");
-        setSafariIsClue(false);
         setStatusMsg({ type: "success", text: "Đã thêm lịch sử duyệt web." });
         setTimeout(() => setStatusMsg({ type: "idle" }), 3000);
       } else {
@@ -321,11 +313,6 @@ export function MiscEditors({
                         {n.is_pinned && (
                           <span className="text-[10px] text-amber-400 bg-amber-950/80 px-1.5 py-0.2 rounded border border-amber-700/60">
                             Đã ghim
-                          </span>
-                        )}
-                        {n.is_clue && (
-                          <span className="text-[10px] text-red-400 bg-red-950/80 px-1.5 py-0.2 rounded border border-red-700/60">
-                            Manh mối
                           </span>
                         )}
                       </div>
@@ -509,18 +496,7 @@ export function MiscEditors({
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2">
-              <label className="flex items-center gap-1.5 text-xs text-amber-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={txIsClue}
-                  onChange={(e) => setTxIsClue(e.target.checked)}
-                  className="accent-amber-400 rounded"
-                />
-                <Key className="size-3.5 text-amber-400" />
-                Đánh dấu giao dịch này là Manh mối phá án
-              </label>
-
+            <div className="flex items-center justify-end pt-2">
               <button
                 type="button"
                 onClick={handleAddBankTx}
@@ -556,11 +532,7 @@ export function MiscEditors({
                   <div
                     key={b.id}
                     className={`p-3 flex items-center justify-between hover:bg-zinc-800/40 transition-colors ${
-                      editingTxId === b.id
-                        ? "bg-sky-950/30"
-                        : b.is_clue
-                          ? "bg-amber-950/20"
-                          : ""
+                      editingTxId === b.id ? "bg-sky-950/30" : ""
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -582,11 +554,6 @@ export function MiscEditors({
                           <span className="text-xs font-semibold text-zinc-100">
                             {b.counterparty}
                           </span>
-                          {b.is_clue && (
-                            <span className="flex items-center gap-0.5 text-[10px] font-bold text-amber-400 bg-amber-950/80 px-1.5 py-0.2 rounded border border-amber-600/60 font-mono">
-                              <Key className="size-2.5" /> MANH MỐI
-                            </span>
-                          )}
                         </div>
                         <div className="flex items-center gap-2 text-[11px] text-zinc-400 mt-0.5">
                           {b.note && <span>{b.note}</span>}
@@ -658,9 +625,7 @@ export function MiscEditors({
                 history.map((h) => (
                   <div
                     key={h.id}
-                    className={`p-3 flex items-center justify-between hover:bg-zinc-800/40 transition-colors ${
-                      h.is_clue ? "bg-amber-950/20" : ""
-                    }`}
+                    className="p-3 flex items-center justify-between hover:bg-zinc-800/40 transition-colors"
                   >
                     <div className="flex items-center gap-3">
                       <div className="size-9 rounded-lg bg-zinc-800/80 border border-zinc-700 flex items-center justify-center shrink-0 text-sky-400">
@@ -671,11 +636,6 @@ export function MiscEditors({
                           <span className="text-xs font-semibold text-zinc-100">
                             {h.title}
                           </span>
-                          {h.is_clue && (
-                            <span className="flex items-center gap-0.5 text-[10px] font-bold text-amber-400 bg-amber-950/80 px-1.5 py-0.2 rounded border border-amber-600/60 font-mono">
-                              <Key className="size-2.5" /> MANH MỐI
-                            </span>
-                          )}
                         </div>
                         <div className="flex items-center gap-2 text-[11px] text-zinc-400 mt-0.5 font-mono">
                           <span className="text-sky-400/90 truncate max-w-[280px]">
@@ -750,19 +710,6 @@ export function MiscEditors({
                   onChange={(e) => setSafariTime(e.target.value)}
                   className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 font-mono focus:outline-none focus:border-sky-500"
                 />
-              </div>
-
-              <div className="flex items-end pb-1.5">
-                <label className="flex items-center gap-1.5 text-xs text-amber-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={safariIsClue}
-                    onChange={(e) => setSafariIsClue(e.target.checked)}
-                    className="accent-amber-400 rounded"
-                  />
-                  <Key className="size-3.5 text-amber-400" />
-                  Đánh dấu là Lịch sử duyệt web nghi vấn
-                </label>
               </div>
             </div>
 

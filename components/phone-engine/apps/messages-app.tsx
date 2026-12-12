@@ -4,10 +4,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import {
   ChevronLeft,
   Search,
-  Info,
-  BookmarkCheck,
   X,
-  ShieldAlert,
   Loader2,
   Play,
   Pause,
@@ -18,9 +15,6 @@ import {
 import { cn, normalizeImageUrl, normalizeMediaUrl } from "@/lib/utils";
 import { usePhoneData } from "@/lib/hooks/use-phone-data";
 import { effectiveTimestamps, threadSortKey } from "@/lib/phone/message-time";
-import { getActiveCaseId } from "@/lib/cases/case-characters";
-import { caseStorageKey } from "@/lib/cases/case-id";
-import { getStorageJson, setStorageJson } from "@/lib/investigation/storage";
 import { EvidenceAnchorItem } from "../core/evidence-anchor-item";
 import { StudioEditableItem } from "../studio/studio-editable-item";
 
@@ -42,9 +36,6 @@ interface ParsedMessage {
   text: string;
   timestamp: string;
   attachment?: MessageAttachment;
-  isClue: boolean;
-  clueTitle: string;
-  clueAnalysis: string;
   code?: string;
 }
 
@@ -69,9 +60,6 @@ interface FlatMessageRow {
   body?: string;
   timestamp?: string;
   code?: string;
-  is_clue?: boolean | string;
-  clue_title?: string;
-  clue_analysis?: string;
   attachment_type?: string;
   attachment_url?: string;
   attachment_duration?: string;
@@ -86,13 +74,6 @@ export function MessagesApp({
     null,
   );
   const [searchQuery, setSearchQuery] = useState("");
-  const [inspectingClue, setInspectingClue] = useState<ParsedMessage | null>(
-    null,
-  );
-  const [pinnedClueIds, setPinnedClueIds] = useState<string[]>([]);
-  const [pinnedNotification, setPinnedNotification] = useState<string | null>(
-    null,
-  );
 
   // Audio Playback State
   const [activeAudioId, setActiveAudioId] = useState<string | null>(null);
@@ -215,11 +196,6 @@ export function MessagesApp({
         };
       }
 
-      const isClue =
-        row.is_clue === true ||
-        row.is_clue === "true" ||
-        row.is_clue === "TRUE";
-
       const parsed: ParsedMessage = {
         id: row.id || `msg-${key}-${i}`,
         sender: row.sender || (isSent ? "Nạn nhân" : threadName),
@@ -227,9 +203,6 @@ export function MessagesApp({
         text: row.body || "",
         timestamp: row.timestamp || "",
         attachment,
-        isClue,
-        clueTitle: row.clue_title || "",
-        clueAnalysis: row.clue_analysis || "",
         code: row.code || undefined,
       };
 
@@ -291,34 +264,6 @@ export function MessagesApp({
       setSelectedThread(match);
     }
   }, [initialThreadKey, threads]);
-
-  useEffect(() => {
-    setPinnedClueIds(
-      getStorageJson<string[]>(
-        caseStorageKey(getActiveCaseId(), "phone_pinned_clues"),
-        [],
-      ),
-    );
-  }, []);
-
-  const togglePinClue = (clueId: string, title?: string) => {
-    setPinnedClueIds((prev) => {
-      const next = prev.includes(clueId)
-        ? prev.filter((id) => id !== clueId)
-        : [...prev, clueId];
-      setStorageJson(
-        caseStorageKey(getActiveCaseId(), "phone_pinned_clues"),
-        next,
-      );
-      return next;
-    });
-    setPinnedNotification(
-      pinnedClueIds.includes(clueId)
-        ? "Đã gỡ manh mối"
-        : `Đã ghim: ${title || "Manh mối"}`,
-    );
-    setTimeout(() => setPinnedNotification(null), 2500);
-  };
 
   // Audio durations dynamically loaded from files (msgId -> mm:ss)
   const [loadedDurations, setLoadedDurations] = useState<
@@ -402,14 +347,6 @@ export function MessagesApp({
 
   return (
     <div className="flex flex-col h-full bg-[#FAF9FE] text-[#1A1B1F] select-none overflow-hidden font-sans relative">
-      {/* Pinned Clue Toast Notification */}
-      {pinnedNotification && (
-        <div className="absolute top-12 left-1/2 -translate-x-1/2 z-50 px-3 py-1.5 rounded-full bg-[#FFFFFF]/95 border border-[#0058BC]/30 shadow-lg text-[11px] text-[#0058BC] font-semibold flex items-center gap-1.5 animate-in fade-in slide-in-from-top-2">
-          <BookmarkCheck className="size-3.5 text-[#0058BC]" />
-          <span>{pinnedNotification}</span>
-        </div>
-      )}
-
       {/* ------------------------------------------------------------------ */}
       {/* 1. THREAD DETAIL VIEW (Conversation Messages)                      */}
       {/* ------------------------------------------------------------------ */}
@@ -440,18 +377,7 @@ export function MessagesApp({
               {selectedThread.name}
             </span>
 
-            <button
-              onClick={() => {
-                const firstClue = selectedThread.messages.find(
-                  (m: ParsedMessage) => m.isClue,
-                );
-                if (firstClue) setInspectingClue(firstClue);
-              }}
-              className="text-[#0058BC] hover:opacity-80 active:opacity-60 p-1 cursor-pointer"
-              title="Chi tiết manh mối"
-            >
-              <Info className="size-5 stroke-[1.75]" />
-            </button>
+            <span className="w-7" aria-hidden />
           </div>
 
           {/* Messages Bubble Stream */}
@@ -464,7 +390,6 @@ export function MessagesApp({
 
             {selectedThread.messages.map((msg: ParsedMessage, mIdx: number) => {
               const isMe = msg.role === "sent";
-              const isPinned = pinnedClueIds.includes(msg.id);
               const nextMsg = selectedThread.messages[mIdx + 1];
               const shownTime =
                 !nextMsg || nextMsg.timestamp?.trim() ? threadTimes[mIdx] : "";
@@ -479,9 +404,6 @@ export function MessagesApp({
                     body: msg.text,
                     role: msg.role,
                     timestamp: msg.timestamp,
-                    is_clue: msg.isClue,
-                    clue_title: msg.clueTitle,
-                    clue_analysis: msg.clueAnalysis,
                     thread_key: selectedThread.id,
                     thread_name: selectedThread.name,
                   }}
@@ -579,12 +501,6 @@ export function MessagesApp({
                               })}
                             </div>
                           </div>
-
-                          {isPinned && (
-                            <span className="absolute -top-1 -right-1 size-4 bg-[#FF3B30] rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-xs">
-                              ★
-                            </span>
-                          )}
                         </div>
                       )}
 
@@ -612,11 +528,6 @@ export function MessagesApp({
                           <div className="absolute bottom-1.5 right-1.5 bg-black/60 backdrop-blur-xs text-white p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity">
                             <Maximize2 className="size-3.5" />
                           </div>
-                          {isPinned && (
-                            <span className="absolute top-1.5 right-1.5 size-4 bg-[#FF3B30] rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-xs">
-                              ★
-                            </span>
-                          )}
                         </div>
                       )}
 
@@ -665,11 +576,6 @@ export function MessagesApp({
                           <span className="absolute bottom-1.5 left-2 text-[10px] text-white/90 font-medium flex items-center gap-1 bg-black/50 px-1.5 py-0.5 rounded backdrop-blur-xs">
                             <Film className="size-3" /> Video
                           </span>
-                          {isPinned && (
-                            <span className="absolute top-1.5 right-1.5 size-4 bg-[#FF3B30] rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-xs">
-                              ★
-                            </span>
-                          )}
                         </div>
                       )}
 
@@ -686,11 +592,6 @@ export function MessagesApp({
                           <p className="whitespace-pre-wrap break-words">
                             {msg.text}
                           </p>
-                          {isPinned && !attachment && (
-                            <span className="absolute -top-1 -right-1 size-4 bg-[#FF3B30] rounded-full flex items-center justify-center text-[9px] font-bold text-white shadow-xs">
-                              ★
-                            </span>
-                          )}
                         </div>
                       )}
 
@@ -791,55 +692,6 @@ export function MessagesApp({
         </div>
       )}
 
-      {/* Clue Inspector Modal */}
-      {inspectingClue && (
-        <div className="absolute inset-0 z-50 bg-black/50 backdrop-blur-xs p-4 flex flex-col justify-center items-center animate-in fade-in-50">
-          <div className="w-full max-w-[300px] rounded-2xl bg-[#FFFFFF] border border-[#E3E2E7] p-4 shadow-2xl space-y-3 text-[#1A1B1F]">
-            <div className="flex items-center justify-between pb-2 border-b border-[#E3E2E7]">
-              <span className="text-[12px] font-bold text-[#0058BC] flex items-center gap-1.5 uppercase tracking-wider">
-                <ShieldAlert className="size-4 text-[#0058BC]" /> Manh Mối Điều
-                Tra
-              </span>
-              <button
-                onClick={() => setInspectingClue(null)}
-                className="text-[#717786] hover:text-[#1A1B1F] p-1 cursor-pointer"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-            <div className="space-y-2 text-left">
-              <div className="text-[13px] font-bold text-[#1A1B1F]">
-                {inspectingClue.clueTitle || "Manh mối mấu chốt"}
-              </div>
-              <div className="p-2.5 rounded-lg bg-[#FAF9FE] border border-[#E3E2E7] text-[12px] text-[#414755] italic">
-                "{inspectingClue.text}"
-              </div>
-              <div className="text-[12px] text-[#717786] leading-relaxed">
-                {inspectingClue.clueAnalysis}
-              </div>
-            </div>
-            <div className="pt-2">
-              <button
-                onClick={() => {
-                  togglePinClue(inspectingClue.id, inspectingClue.clueTitle);
-                  setInspectingClue(null);
-                }}
-                className={cn(
-                  "w-full py-2.5 rounded-xl text-[12px] font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer",
-                  pinnedClueIds.includes(inspectingClue.id)
-                    ? "bg-[#E9E7ED] text-[#FF3B30] border border-[#FF3B30]/30"
-                    : "bg-[#0058BC] text-white hover:bg-[#004696]",
-                )}
-              >
-                <BookmarkCheck className="size-4" />
-                {pinnedClueIds.includes(inspectingClue.id)
-                  ? "Đã ghim vào sổ tay"
-                  : "Ghim vào sổ tay"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
       {/* Media Preview Modal (Image Lightbox / Video Player) */}
       {mediaPreview && (
         <div className="absolute inset-0 z-50 bg-black/90 backdrop-blur-sm p-4 flex flex-col justify-center items-center animate-in fade-in-50">

@@ -31,7 +31,6 @@ interface SafariItem {
   content_or_url?: string;
   timestamp?: string;
   category?: string;
-  is_clue?: boolean;
   [key: string]: unknown;
 }
 
@@ -139,7 +138,6 @@ export function SafariApp({ onBackToHome }: SafariAppProps) {
                       title,
                       url: content,
                       visited_at: timestamp,
-                      is_clue: Boolean(item.is_clue),
                     }}
                   >
                     <div

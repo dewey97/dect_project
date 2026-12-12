@@ -125,8 +125,6 @@ Bất kỳ item nào trong điện thoại (một tin nhắn đe dọa, một t�
 export interface DigitalClueLink {
   isClue?: boolean;                // true nếu là vật chứng phá án
   clueId?: string;                 // Mã chứng cứ trên canvas (vd: "CLUE_MSG_THREAT_01")
-  clueTitle?: string;              // Tiêu đề tóm tắt hiển thị trên thẻ Mindmap
-  clueAnalysis?: string;           // Ghi chú nghiệp vụ của điều tra viên
   leadsToCardId?: string;          // Mở khóa hoặc liên kết đến Card nào trên bảng
 }
 ```

@@ -22,10 +22,7 @@ export type PhoneDeviceModel =
 
 /** Base interface cho bất kỳ mục nào có thể đóng vai trò là Manh mối phá án */
 export interface DigitalClueLink {
-  isClue?: boolean;
   clueId?: string; // ID manh mối trên Bảng điều tra / Mindmap
-  clueTitle?: string; // Tên vắn tắt của chứng cứ
-  clueAnalysis?: string; // Nhận định nghiệp vụ điều tra
   leadsToCardId?: string; // Node tương ứng trên Mindmap canvas
 }
 

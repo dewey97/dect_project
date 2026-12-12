@@ -191,9 +191,6 @@ export interface DbPhoneCall {
   timestamp: string | null;
   duration: string | null;
   audio_url: string | null;
-  is_key_clue: boolean;
-  clue_title: string | null;
-  clue_analysis: string | null;
   slot_index: number;
   created_at: string;
   updated_at: string;
@@ -211,9 +208,6 @@ export interface DbPhoneMessage {
   body: string;
   timestamp: string | null;
   code: string | null;
-  is_clue: boolean;
-  clue_title: string | null;
-  clue_analysis: string | null;
   attachment_type: string | null;
   attachment_url: string | null;
   attachment_duration: string | null;
@@ -246,9 +240,6 @@ export interface DbPhoneNote {
   body: string;
   is_pinned: boolean;
   code: string | null;
-  is_clue: boolean;
-  clue_title: string | null;
-  clue_analysis: string | null;
   slot_index: number;
   created_at: string;
   updated_at: string;
@@ -264,9 +255,6 @@ export interface DbPhoneBankTx {
   note: string | null;
   timestamp: string | null;
   code: string | null;
-  is_clue: boolean;
-  clue_title: string | null;
-  clue_analysis: string | null;
   balance_after: number | null;
   slot_index: number;
   created_at: string;
@@ -282,8 +270,6 @@ export interface DbPhoneBrowserHistory {
   visited_at: string | null;
   favicon_url: string | null;
   code: string | null;
-  is_clue: boolean;
-  clue_title: string | null;
   slot_index: number;
   created_at: string;
   updated_at: string;

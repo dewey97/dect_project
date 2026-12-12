@@ -51,12 +51,14 @@ usePhoneData(tab, caseId)
 
 1. `case_phone_apps`: Cấu hình 15 ứng dụng launcher (tên, icon, dock, locked, checkpoint_id).
 2. `phone_contacts`: Danh bạ điện thoại, avatar, phân loại, cờ nghi vấn (`is_suspicious`).
-3. `phone_calls`: Lịch sử cuộc gọi (đến/đi/nhỡ), file audio ghi âm thoại (`audio_url`), cờ manh mối.
-4. `phone_messages`: Tin nhắn SMS / Chat iMessage theo thread (`thread_key`), file đính kèm ảnh, manh mối.
+3. `phone_calls`: Lịch sử cuộc gọi (đến/đi/nhỡ), file audio ghi âm thoại (`audio_url`).
+4. `phone_messages`: Tin nhắn SMS / Chat iMessage theo thread (`thread_key`), file đính kèm ảnh/âm thanh.
 5. `phone_photos`: Album ảnh thư viện, EXIF JSON (tọa độ, thiết bị), cờ bằng chứng (`is_evidence`).
-6. `phone_notes`: Ứng dụng ghi chú, cờ ghim (`is_pinned`), nội dung (`body`), cờ manh mối.
-7. `phone_bank_transactions`: Sao kê ngân hàng, loại giao dịch (`in`/`out`), số tiền, đối tác, cờ manh mối.
-8. `phone_browser_history`: Lịch sử duyệt web Safari, URL, thời gian truy cập, cờ manh mối.
+6. `phone_notes`: Ứng dụng ghi chú, cờ ghim (`is_pinned`), nội dung (`body`).
+7. `phone_bank_transactions`: Sao kê ngân hàng, loại giao dịch (`in`/`out`), số tiền, đối tác.
+8. `phone_browser_history`: Lịch sử duyệt web Safari, URL, thời gian truy cập.
+
+Các cột manh mối (`is_clue`, `is_key_clue`, `clue_title`, `clue_analysis`) đã bỏ khỏi Studio và ứng dụng điện thoại; migration `db/schema/58_drop_phone_clue_columns.sql` xóa chúng khỏi DB.
 
 ### 3.2. Cấu hình thiết bị trong `case_characters.device`:
 

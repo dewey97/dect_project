@@ -275,9 +275,6 @@ export interface BatchMessageItemInput {
   body: string;
   timestamp?: string | null;
   code?: string | null;
-  is_clue?: boolean;
-  clue_title?: string | null;
-  clue_analysis?: string | null;
   attachment_type?: string | null;
   attachment_url?: string | null;
   attachment_duration?: string | null;
@@ -342,9 +339,6 @@ export async function savePhoneMessagesBatch(
         body: m.body || "",
         timestamp: m.timestamp?.trim() || null,
         code: m.code?.trim() || null,
-        is_clue: Boolean(m.is_clue),
-        clue_title: m.clue_title?.trim() || null,
-        clue_analysis: m.clue_analysis?.trim() || null,
         attachment_type: m.attachment_type || null,
         attachment_url: m.attachment_url?.trim() || null,
         attachment_duration: m.attachment_duration?.trim() || null,
@@ -446,9 +440,6 @@ export async function upsertPhoneMessage(
           role,
           body: msg.body,
           timestamp: msg.timestamp?.trim() || null,
-          is_clue: Boolean(msg.is_clue),
-          clue_title: msg.clue_title?.trim() || null,
-          clue_analysis: msg.clue_analysis?.trim() || null,
           updated_at: now,
         })
         .eq("id", msg.id)
@@ -482,9 +473,6 @@ export async function upsertPhoneMessage(
         role,
         body: msg.body,
         timestamp: msg.timestamp?.trim() || null,
-        is_clue: Boolean(msg.is_clue),
-        clue_title: msg.clue_title?.trim() || null,
-        clue_analysis: msg.clue_analysis?.trim() || null,
         slot_index: nextSlot,
         updated_at: now,
       })

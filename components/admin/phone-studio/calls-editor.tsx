@@ -82,9 +82,6 @@ export function CallsEditor({
         timestamp: timestamp.trim() || null,
         duration: callType === "missed" ? null : duration.trim() || null,
         audio_url: audioUrl.trim() || null,
-        is_key_clue: false,
-        clue_title: null,
-        clue_analysis: null,
         slot_index: nextSlot,
       });
 

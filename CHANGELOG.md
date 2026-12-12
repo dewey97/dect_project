@@ -36,6 +36,7 @@ All notable changes to the Detective Case System (dect_project) will be document
 
 - Lỗi Supabase là object thường, không phải `Error`, nên `String(error)` hiện "[object Object]". Thêm `errorMessage()` (`lib/utils/error-message.ts`) đọc `message`/`details`/`hint`/`code`; dùng cho mọi server action và route `app/api`.
 - Phone Studio: thêm tab LRPBANK trên sidebar (mở ứng dụng ngân hàng ở preview), sửa được giao dịch đã có; Notes/Safari mỗi tab chỉ hiện đúng mục của nó. Ứng dụng ngân hàng đổi tên thành LRPBANK.
+- Bỏ trường manh mối của dữ liệu điện thoại (`is_clue`, `is_key_clue`, `clue_title`, `clue_analysis`): không còn ô nhập trong Phone Studio, không còn nút (i) "Manh mối điều tra" và ghim ★ trong app Tin nhắn. Migration `58_drop_phone_clue_columns.sql` xóa các cột này (chạy sau khi deploy code).
 - Điện thoại: làm lại giao diện LRPBANK theo app ngân hàng thật: nền sáng, thẻ tài khoản (số dư ẩn mặc định), phím tắt Chuyển tiền/QR/Nạp ĐT/Hóa đơn (chế độ chỉ xem), lịch sử giao dịch nhóm theo ngày, mới nhất lên đầu, màn hình chi tiết giao dịch toàn màn hình. Số dư lấy theo `balance_after` của giao dịch mới nhất nếu có.
 - Phone Studio: lưu tin nhắn mới cùng tin cũ bị gửi `id = null`; `savePhoneMessagesBatch` cập nhật tin cũ theo `id`, chèn tin mới riêng, và chỉ xóa tin bị bỏ sau khi lưu xong (trước đây xóa trước, lưu lỗi là mất tin).
 - Các nút lưu/xóa (bảng điều tra, thứ tự hồ sơ, thứ tự ứng dụng, ghi chú, giao dịch, lịch sử web, ảnh) không còn báo thành công khi DB lỗi.
