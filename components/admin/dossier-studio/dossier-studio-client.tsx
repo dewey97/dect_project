@@ -26,6 +26,7 @@ import type {
 } from "@/lib/types/database";
 import {
   deleteCaseDossier,
+  saveCaseDossier,
   type AvailableDocumentItem,
 } from "@/lib/actions/dossier-config-actions";
 import {
@@ -188,6 +189,26 @@ export function DossierStudioClient({
       return [...prev, saved];
     });
   }, []);
+
+  const handleRenameDossier = useCallback(
+    async (d: DbCaseDossier, newTitle: string) => {
+      const title = newTitle.trim();
+      if (!title || title === d.title) return;
+      const res = await saveCaseDossier(caseId, {
+        dossierKey: d.dossier_key,
+        title,
+        description: d.description || "",
+        documentCodes: d.document_codes || [],
+        flowPosition: d.flow_position,
+      });
+      if (res.ok && res.dossier) {
+        handleDossierSaved(res.dossier);
+      } else {
+        toast.error(res.error || "Không đổi được tên bộ hồ sơ");
+      }
+    },
+    [caseId, handleDossierSaved],
+  );
 
   // Tag code được chọn hiện tại
   const [selectedTagCode, setSelectedTagCode] = useState<string>(
@@ -1134,6 +1155,7 @@ export function DossierStudioClient({
           dossiers={dossiers}
           caseId={caseId}
           onEditDossier={handleEditDossier}
+          onRenameDossier={handleRenameDossier}
           onCreateDossier={handleCreateDossier}
           onDeleteDossier={handleDeleteDossier}
           activeDossierKey={activeDossierFilterKey}

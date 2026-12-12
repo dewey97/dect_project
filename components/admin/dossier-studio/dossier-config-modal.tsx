@@ -1,14 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import {
-  FolderOpen,
-  X,
-  Search,
-  Check,
-  Plus,
-  Loader2,
-} from "lucide-react";
+import { FolderOpen, X, Search, Check, Plus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -154,7 +147,6 @@ export function DossierConfigModal({
               <h2 className="text-base font-bold text-zinc-100">
                 {title ? `Bộ Hồ Sơ: ${title}` : "Tạo Bộ Hồ Sơ Mới"}
               </h2>
-              
             </div>
           </div>
           <button
@@ -182,18 +174,7 @@ export function DossierConfigModal({
                     setDossierKey(slugifyVietnamese(e.target.value));
                   }
                 }}
-                placeholder="VD: Bộ A, Hồ Sơ Hiện Trường..."
-                className="border-white/10 bg-[#16161c] text-zinc-100 placeholder:text-zinc-600 focus:border-amber-400"
-              />
-            </div>
-            <div className="sm:col-span-3">
-              <label className="mb-1 block text-xs font-semibold text-zinc-300">
-                Ghi chú nội dung (tuỳ chọn)
-              </label>
-              <Input
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Mô tả tóm tắt nội dung..."
+                placeholder="VD: A"
                 className="border-white/10 bg-[#16161c] text-zinc-100 placeholder:text-zinc-600 focus:border-amber-400"
               />
             </div>

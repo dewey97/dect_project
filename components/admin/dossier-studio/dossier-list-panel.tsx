@@ -1,7 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Folder, FolderOpen, Plus, Settings2, Trash2, FileText, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  Folder,
+  FolderOpen,
+  Plus,
+  Settings2,
+  Trash2,
+  FileText,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { DbCaseDossier } from "@/lib/types/database";
 import { cn } from "@/lib/utils";
@@ -10,22 +19,41 @@ interface DossierListPanelProps {
   dossiers: DbCaseDossier[];
   caseId: string;
   onEditDossier: (dossier: DbCaseDossier) => void;
+  onRenameDossier?: (dossier: DbCaseDossier, title: string) => void;
   onCreateDossier: () => void;
   onDeleteDossier: (dossierKey: string) => void;
   activeDossierKey?: string | null;
   onSelectDossier?: (dossier: DbCaseDossier) => void;
 }
 
+/** "Bộ A - Hiện trường" → "A". */
+function shortDossierLabel(raw: string): string {
+  return (
+    raw
+      .replace(/^bộ\s+/i, "")
+      .replace(/\s*[-–—:].*$/, "")
+      .trim() || raw
+  );
+}
+
 export function DossierListPanel({
   dossiers,
   caseId,
   onEditDossier,
+  onRenameDossier,
   onCreateDossier,
   onDeleteDossier,
   activeDossierKey,
   onSelectDossier,
 }: DossierListPanelProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [renamingKey, setRenamingKey] = useState<string | null>(null);
+
+  const commitRename = (d: DbCaseDossier, label: string, value: string) => {
+    setRenamingKey(null);
+    const next = value.trim();
+    if (next && next !== label) onRenameDossier?.(d, next);
+  };
 
   if (isCollapsed) {
     return (
@@ -98,6 +126,7 @@ export function DossierListPanel({
           dossiers.map((d) => {
             const isActive = activeDossierKey === d.dossier_key;
             const docCount = d.document_codes?.length || 0;
+            const label = shortDossierLabel(d.title || d.dossier_key);
 
             return (
               <div
@@ -114,22 +143,42 @@ export function DossierListPanel({
                 <div className="flex items-start justify-between gap-1">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <Folder className="size-3.5 text-amber-400/80 shrink-0" />
-                    <span className="font-semibold text-neutral-200 text-xs truncate">
-                      {d.title || d.dossier_key}
-                    </span>
+                    {renamingKey === d.dossier_key ? (
+                      <input
+                        autoFocus
+                        defaultValue={label}
+                        onClick={(e) => e.stopPropagation()}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onBlur={(e) =>
+                          commitRename(d, label, e.currentTarget.value)
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") e.currentTarget.blur();
+                          if (e.key === "Escape") setRenamingKey(null);
+                        }}
+                        aria-label="Tên bộ hồ sơ"
+                        className="min-w-0 flex-1 rounded border border-amber-500/60 bg-black/40 px-1.5 py-0.5 text-xs font-semibold text-neutral-100 outline-none"
+                      />
+                    ) : (
+                      <span
+                        onDoubleClick={(e) => {
+                          e.stopPropagation();
+                          setRenamingKey(d.dossier_key);
+                        }}
+                        title="Nhấp đúp để đổi tên"
+                        className="font-semibold text-neutral-200 text-xs truncate cursor-text"
+                      >
+                        {label}
+                      </span>
+                    )}
                   </div>
                 </div>
 
-                {/* Description */}
-                {d.description && (
-                  <p className="text-[11px] text-neutral-400 line-clamp-1 mt-1">
-                    {d.description}
-                  </p>
-                )}
-
-                {/* Document Codes Chips */}
                 <div className="mt-2 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-[11px] text-neutral-400" title={`${docCount} mục`}>
+                  <div
+                    className="flex items-center gap-1.5 text-[11px] text-neutral-400"
+                    title={`${docCount} mục`}
+                  >
                     <FileText className="size-3 text-amber-400/70" />
                     <span className="font-mono font-medium">{docCount}</span>
                   </div>
@@ -166,25 +215,6 @@ export function DossierListPanel({
                     </button>
                   </div>
                 </div>
-
-                {/* Preview codes */}
-                {docCount > 0 && (
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {d.document_codes.slice(0, 5).map((code) => (
-                      <span
-                        key={code}
-                        className="px-1 py-0.5 rounded bg-black/40 border border-white/5 font-mono text-[9px] text-neutral-400"
-                      >
-                        {code}
-                      </span>
-                    ))}
-                    {docCount > 5 && (
-                      <span className="text-[9px] text-neutral-500">
-                        +{docCount - 5}
-                      </span>
-                    )}
-                  </div>
-                )}
               </div>
             );
           })
