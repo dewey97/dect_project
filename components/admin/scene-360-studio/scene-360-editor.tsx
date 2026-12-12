@@ -2,10 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Upload, RefreshCw, Save, ImageIcon } from "lucide-react";
-import {
-  updateCase360Config,
-  uploadEvidenceAsset,
-} from "@/lib/actions/evidence-actions";
+import { updateCase360Config } from "@/lib/actions/evidence-actions";
 import { toast } from "@/components/ui/toast";
 
 interface Scene360EditorProps {
@@ -44,7 +41,11 @@ export function Scene360Editor({
       formData.append("file", file);
       formData.append("caseId", caseId);
       formData.append("subfolder", "scene360");
-      const res = await uploadEvidenceAsset(formData);
+      const resp = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const res = await resp.json();
       if (res.success && res.url) {
         setScene360Url(res.url);
         toast.success(`Tải lên ${file.name}`);

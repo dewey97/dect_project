@@ -24,8 +24,6 @@ import { DossierCanvasBoard } from "@/components/investigation/evidence/dossier-
 import { DossierTray } from "@/components/investigation/evidence/dossier-tray";
 import { PhoneSimulator } from "@/components/phone-engine/phone-simulator";
 import { useInvestigationEvent, emitInvestigationEvent } from "@/lib/investigation/investigation-events";
-import { AddSuspectModal } from "@/components/investigation/board/add-suspect-modal";
-import { FollowupQuestionModal } from "@/components/investigation/board/followup-question-modal";
 import { CustomPinModal } from "@/components/investigation/board/custom-pin-modal";
 import { DetectiveNotebookModal } from "@/components/investigation/modals/detective-notebook-modal";
 import type { PinPoint } from "@/components/investigation/board/renderer/hero-interactive";
@@ -142,8 +140,6 @@ export function CanvasInvestigationWorkspace({
   };
 
   type InspectorItem =
-    | { type: "suspect"; data: any; label: string; pinId?: string }
-    | { type: "followup"; data: string | null; label: string; pinId?: string }
     | { type: "custom_pin"; data: PinPoint; label: string; pinId?: string }
     | null;
 
@@ -179,24 +175,6 @@ export function CanvasInvestigationWorkspace({
     } catch {}
   };
 
-  const handleOpenSuspectInspector = (suspect: any, pinId?: string) => {
-    setActiveInspector({
-      type: "suspect",
-      data: suspect,
-      label: suspect?.name ? `Nghi phạm: ${suspect.name}` : "Nghi phạm",
-      pinId,
-    });
-  };
-
-  const handleOpenFollowupInspector = (culprit: string | null, pinId?: string) => {
-    setActiveInspector({
-      type: "followup",
-      data: culprit,
-      label: culprit ? `Nghi vấn: ${culprit}` : "Nghi vấn",
-      pinId,
-    });
-  };
-
   const handleOpenPinInspector = (pin: PinPoint, pinId?: string) => {
     setActiveInspector({
       type: "custom_pin",
@@ -221,87 +199,6 @@ export function CanvasInvestigationWorkspace({
 
   const renderInspectorContent = () => {
     if (!activeInspector) return null;
-
-    if (activeInspector.type === "suspect") {
-      return (
-        <AddSuspectModal
-          key={`inspector-suspect-${activeInspector.data?.id || "new"}`}
-          caseId={caseId}
-          isOpen={true}
-          embedded={true}
-          editingSuspect={activeInspector.data}
-          onClose={handleCloseInspector}
-          onSave={(savedSuspect) => {
-            const sKey = (k: string) => caseStorageKey(caseId, k);
-            const { canonicalId, canonicalName } = getCanonicalSuspectKey(savedSuspect);
-            if (!isVictimReference(canonicalId)) {
-              const rawSuspects = getStorageJson<any[]>(sKey("canvas_suspects"), []);
-              const normalizedItem = {
-                ...savedSuspect,
-                id: canonicalId,
-                name: canonicalName || savedSuspect.name,
-              };
-              const existingIndex = rawSuspects.findIndex(
-                (s) => s.id === canonicalId || s.id === savedSuspect.id
-              );
-              let updated: any[];
-              if (existingIndex >= 0) {
-                updated = [...rawSuspects];
-                updated[existingIndex] = normalizedItem;
-              } else {
-                updated = [...rawSuspects, normalizedItem];
-              }
-              setStorageItem(sKey("canvas_suspects"), JSON.stringify(updated));
-              emitInvestigationEvent("REFRESH_CANVAS_STATE");
-              toast.success("Đã lưu hồ sơ nghi phạm!");
-            }
-          }}
-          onDelete={(id) => {
-            const sKey = (k: string) => caseStorageKey(caseId, k);
-            const rawSuspects = getStorageJson<any[]>(sKey("canvas_suspects"), []);
-            const updated = rawSuspects.filter((s) => s.id !== id);
-            setStorageItem(sKey("canvas_suspects"), JSON.stringify(updated));
-            emitInvestigationEvent("REFRESH_CANVAS_STATE");
-            handleCloseInspector();
-          }}
-          onSubmitConclusion={(culprit) => {
-            detectiveAudio.playStampSound();
-            detectiveAudio.playUnlockJingle();
-            const sKey = (k: string) => caseStorageKey(caseId, k);
-            const prev = getStorageJson<string[]>(sKey("investigated_suspects"), []);
-            const next = Array.from(new Set([...prev, culprit]));
-            setStorageItem(sKey("investigated_suspects"), JSON.stringify(next));
-            emitInvestigationEvent("REFRESH_CANVAS_STATE");
-            setActiveModal("epilogue");
-          }}
-        />
-      );
-    }
-
-    if (activeInspector.type === "followup") {
-      return (
-        <FollowupQuestionModal
-          key={`inspector-followup-${activeInspector.data}`}
-          caseId={caseId}
-          isOpen={true}
-          embedded={true}
-          subjectKey={activeInspector.data}
-          culprit={activeInspector.data}
-          onClose={handleCloseInspector}
-          onSuccess={(culprit, choice) => {
-            const sKey = (k: string) => caseStorageKey(caseId, k);
-            const prev = getStorageJson<string[]>(sKey("solved_followups"), []);
-            const next = Array.from(new Set([...prev, culprit]));
-            setStorageItem(sKey("solved_followups"), JSON.stringify(next));
-            setStorageItem(sKey(`followup_${culprit}`), "true");
-            if (choice) {
-              setStorageItem(sKey(`followup_${culprit}_choice`), choice);
-            }
-            emitInvestigationEvent("REFRESH_CANVAS_STATE");
-          }}
-        />
-      );
-    }
 
     if (activeInspector.type === "custom_pin") {
       return (
@@ -609,12 +506,6 @@ export function CanvasInvestigationWorkspace({
   const boardActivePinId = useMemo(() => {
     if (activeInspector) {
       if (activeInspector.pinId) return activeInspector.pinId;
-      if (activeInspector.type === "suspect") {
-        return activeInspector.data?.id || activeInspector.data?.subjectKey || null;
-      }
-      if (activeInspector.type === "followup") {
-        return activeInspector.data || null;
-      }
       if (activeInspector.type === "custom_pin") {
         return activeInspector.data?.id || null;
       }
@@ -722,8 +613,6 @@ export function CanvasInvestigationWorkspace({
   caseId={caseId}
   boardActivePinId={boardActivePinId}
   setActiveModal={setActiveModal}
-  handleOpenSuspectInspector={handleOpenSuspectInspector}
-  handleOpenFollowupInspector={handleOpenFollowupInspector}
   handleOpenPinInspector={handleOpenPinInspector}
   onBoardReady={onBoardReady}
   handleResizeStart={handleResizeStart}
@@ -792,8 +681,6 @@ export function CanvasInvestigationWorkspace({
               onOpenPhoneSimulator={() => setActiveModal("phone")}
               onOpenReinvestigation={() => setActiveModal("reinvestigate")}
               onOpenEpilogue={() => setActiveModal("epilogue")}
-              onSelectSuspectInspector={handleOpenSuspectInspector}
-              onSelectFollowupInspector={handleOpenFollowupInspector}
               onSelectPinInspector={handleOpenPinInspector}
               onBoardReady={onBoardReady}
             />

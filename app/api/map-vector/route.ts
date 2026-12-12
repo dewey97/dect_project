@@ -1,25 +1,13 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import type { MapVectorData } from "@/lib/types/map-vector";
 import { createClient } from "@/lib/supabase/server";
 
-// Module-level in-process cache: avoids re-reading from database on every request (TTL: 10 minutes)
-let _mapCache: { data: MapVectorData; cachedAt: number } | null = null;
+// Live table edited in Map Studio: always read fresh (AGENTS.md §10.5).
+// The phone Maps app keeps its own client-side copy after the first load.
+export const dynamic = "force-dynamic";
 
-export async function GET(_req: NextRequest) {
+export async function GET() {
   try {
-    const now = Date.now();
-    if (_mapCache && now - _mapCache.cachedAt < 10 * 60 * 1000) {
-      return NextResponse.json(
-        { success: true, data: _mapCache.data, source: "cache" },
-        {
-          headers: {
-            "Cache-Control":
-              "public, s-maxage=3600, stale-while-revalidate=86400",
-          },
-        },
-      );
-    }
-
     const supabase = await createClient();
     const { data: row, error: dbError } = await supabase
       .from("map_vectors")
@@ -42,17 +30,9 @@ export async function GET(_req: NextRequest) {
       );
     }
 
-    const parsedData = row.data as MapVectorData;
-    _mapCache = { data: parsedData, cachedAt: now };
-
     return NextResponse.json(
-      { success: true, data: parsedData, source: "database" },
-      {
-        headers: {
-          "Cache-Control":
-            "public, s-maxage=3600, stale-while-revalidate=86400",
-        },
-      },
+      { success: true, data: row.data as MapVectorData, source: "database" },
+      { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error: unknown) {
     console.error("[API /api/map-vector] GET error:", error);
@@ -61,10 +41,7 @@ export async function GET(_req: NextRequest) {
         ? error.message
         : "Failed to fetch map vector data";
     return NextResponse.json(
-      {
-        success: false,
-        error: errorMsg,
-      },
+      { success: false, error: errorMsg },
       { status: 500 },
     );
   }

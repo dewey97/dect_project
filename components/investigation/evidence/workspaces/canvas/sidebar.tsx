@@ -16,7 +16,6 @@ import { BrandMark } from "@/components/investigation/brand-mark";
 import { UserNav } from "@/components/auth/user-nav";
 import { cn } from "@/lib/utils";
 import { emitInvestigationEvent } from "@/lib/investigation/investigation-events";
-import { FollowupQuestionModal } from "@/components/investigation/board/followup-question-modal";
 import { CustomPinModal } from "@/components/investigation/board/custom-pin-modal";
 import { DetectiveNotebookModal } from "@/components/investigation/modals/detective-notebook-modal";
 import type { PinPoint } from "@/components/investigation/board/renderer/hero-interactive";

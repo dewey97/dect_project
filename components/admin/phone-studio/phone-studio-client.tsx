@@ -11,6 +11,7 @@ import {
   Edit3,
   Sliders,
   Globe,
+  Landmark,
 } from "lucide-react";
 import type {
   DbCase,
@@ -47,6 +48,7 @@ type StudioTab =
   | "contacts"
   | "photos"
   | "notes"
+  | "bank"
   | "safari";
 
 const APP_TABS: {
@@ -65,6 +67,7 @@ const APP_TABS: {
   { id: "contacts", icon: Users, label: "Contacts", phoneApp: "contacts" },
   { id: "photos", icon: ImageIcon, label: "Photos", phoneApp: "photos" },
   { id: "notes", icon: Edit3, label: "Notes", phoneApp: "notes" },
+  { id: "bank", icon: Landmark, label: "LRPBANK", phoneApp: "banking" },
   { id: "safari", icon: Globe, label: "Safari", phoneApp: "safari" },
 ];
 
@@ -209,7 +212,6 @@ export function PhoneStudioClient({
         <div className="flex-1 min-h-0 flex overflow-hidden">
           {/* Sidebar */}
           <div className="w-48 border-r border-zinc-800 bg-zinc-900/60 p-3 shrink-0 hidden md:flex flex-col space-y-3 overflow-y-auto">
-
             <div className="space-y-0.5 flex-1">
               <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider px-2 pb-1 block">
                 Config
@@ -268,7 +270,10 @@ export function PhoneStudioClient({
                 <MessagesEditor
                   caseId={caseId}
                   initialMessages={messages}
-                  onMessagesChange={(v) => { setMessages(v); handleDataChanged(); }}
+                  onMessagesChange={(v) => {
+                    setMessages(v);
+                    handleDataChanged();
+                  }}
                   onBusyChange={setIsBusy}
                   onThreadSelect={handleThreadSelect}
                   onDraftChange={setMessageDraft}
@@ -278,7 +283,10 @@ export function PhoneStudioClient({
                 <CallsEditor
                   caseId={caseId}
                   initialCalls={calls}
-                  onCallsChange={(v) => { setCalls(v); handleDataChanged(); }}
+                  onCallsChange={(v) => {
+                    setCalls(v);
+                    handleDataChanged();
+                  }}
                   onBusyChange={setIsBusy}
                 />
               )}
@@ -286,7 +294,10 @@ export function PhoneStudioClient({
                 <ContactsEditor
                   caseId={caseId}
                   initialContacts={contacts}
-                  onContactsChange={(v) => { setContacts(v); handleDataChanged(); }}
+                  onContactsChange={(v) => {
+                    setContacts(v);
+                    handleDataChanged();
+                  }}
                   onBusyChange={setIsBusy}
                 />
               )}
@@ -294,19 +305,35 @@ export function PhoneStudioClient({
                 <PhotosEditor
                   caseId={caseId}
                   initialPhotos={photos}
-                  onPhotosChange={(v) => { setPhotos(v); handleDataChanged(); }}
+                  onPhotosChange={(v) => {
+                    setPhotos(v);
+                    handleDataChanged();
+                  }}
                   onBusyChange={setIsBusy}
                 />
               )}
-              {(activeTab === "notes" || activeTab === "safari") && (
+              {(activeTab === "notes" ||
+                activeTab === "bank" ||
+                activeTab === "safari") && (
                 <MiscEditors
+                  key={activeTab}
+                  section={activeTab}
                   caseId={caseId}
                   initialNotes={notes}
                   initialBankTxs={bankTxs}
                   initialHistory={history}
-                  onNotesChange={(v) => { setNotes(v); handleDataChanged(); }}
-                  onBankChange={(v) => { setBankTxs(v); handleDataChanged(); }}
-                  onHistoryChange={(v) => { setHistory(v); handleDataChanged(); }}
+                  onNotesChange={(v) => {
+                    setNotes(v);
+                    handleDataChanged();
+                  }}
+                  onBankChange={(v) => {
+                    setBankTxs(v);
+                    handleDataChanged();
+                  }}
+                  onHistoryChange={(v) => {
+                    setHistory(v);
+                    handleDataChanged();
+                  }}
                   onBusyChange={setIsBusy}
                 />
               )}
@@ -332,7 +359,6 @@ export function PhoneStudioClient({
           </div>
         </div>
       </div>
-
     </>
   );
 }

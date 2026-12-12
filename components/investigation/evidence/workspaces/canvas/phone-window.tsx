@@ -18,8 +18,6 @@ import { DossierCanvasBoard } from "@/components/investigation/evidence/dossier-
 import { DossierTray } from "@/components/investigation/evidence/dossier-tray";
 import { PhoneSimulator } from "@/components/phone-engine/phone-simulator";
 import { useInvestigationEvent, emitInvestigationEvent } from "@/lib/investigation/investigation-events";
-import { AddSuspectModal } from "@/components/investigation/board/add-suspect-modal";
-import { FollowupQuestionModal } from "@/components/investigation/board/followup-question-modal";
 import { CustomPinModal } from "@/components/investigation/board/custom-pin-modal";
 import { DetectiveNotebookModal } from "@/components/investigation/modals/detective-notebook-modal";
 import type { PinPoint } from "@/components/investigation/board/renderer/hero-interactive";

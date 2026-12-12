@@ -32,9 +32,6 @@ import type {
 } from "@/lib/types/map-vector";
 import { POI_CATEGORY_CONFIG } from "./map-features";
 
-export type FeatureType =
-  "water" | "zone" | "building" | "road" | "railway" | "label" | "poi" | string;
-
 export type FeatureLayerItem =
   | { type: "water"; item: WaterFeature }
   | { type: "zone"; item: ZoneFeature }

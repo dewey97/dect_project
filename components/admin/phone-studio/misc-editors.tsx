@@ -2,11 +2,11 @@
 
 import { useState, useEffect, useTransition } from "react";
 import {
-  FileText,
-  CreditCard,
   Globe,
   Plus,
   Trash2,
+  Pencil,
+  X,
   Key,
   CheckCircle,
   AlertCircle,
@@ -28,6 +28,7 @@ import {
 } from "@/lib/actions/phone-actions";
 
 interface MiscEditorsProps {
+  section: "notes" | "bank" | "safari";
   caseId: string;
   initialNotes: DbPhoneNote[];
   initialBankTxs: DbPhoneBankTx[];
@@ -39,6 +40,7 @@ interface MiscEditorsProps {
 }
 
 export function MiscEditors({
+  section,
   caseId,
   initialNotes,
   initialBankTxs,
@@ -48,7 +50,7 @@ export function MiscEditors({
   onHistoryChange,
   onBusyChange,
 }: MiscEditorsProps) {
-  const [subTab, setSubTab] = useState<"notes" | "bank" | "safari">("notes");
+  const subTab = section;
   const [notes, setNotes] = useState<DbPhoneNote[]>(initialNotes);
   const [bankTxs, setBankTxs] = useState<DbPhoneBankTx[]>(initialBankTxs);
   const [history, setHistory] =
@@ -78,6 +80,7 @@ export function MiscEditors({
   const [txNote, setTxNote] = useState("");
   const [txTime, setTxTime] = useState("2023-07-23 19:15");
   const [txIsClue, setTxIsClue] = useState(false);
+  const [editingTxId, setEditingTxId] = useState<string | null>(null);
 
   // 3. Safari Form State
   const [safariTitle, setSafariTitle] = useState("");
@@ -137,19 +140,41 @@ export function MiscEditors({
   };
 
   // --- Handlers for Bank Txs ---
+  const resetBankForm = () => {
+    setEditingTxId(null);
+    setTxPartner("");
+    setTxNote("");
+    setTxIsClue(false);
+  };
+
+  const handleEditBankTx = (b: DbPhoneBankTx) => {
+    setEditingTxId(b.id);
+    setTxType(b.tx_type === "in" ? "in" : "out");
+    setTxAmount(Number(b.amount) || 0);
+    setTxPartner(b.counterparty);
+    setTxNote(b.note || "");
+    setTxTime(b.timestamp || "");
+    setTxIsClue(Boolean(b.is_clue));
+  };
+
   const handleAddBankTx = () => {
     if (!txPartner.trim()) {
       alert("Vui lòng nhập đối tác giao dịch");
       return;
     }
 
-    const nextSlot =
-      bankTxs.length > 0
+    const editing = editingTxId
+      ? bankTxs.find((b) => b.id === editingTxId)
+      : undefined;
+    const nextSlot = editing
+      ? editing.slot_index
+      : bankTxs.length > 0
         ? Math.max(...bankTxs.map((b) => b.slot_index)) + 1
         : 0;
 
     startTransition(async () => {
       const res = await upsertPhoneBankTransaction({
+        ...(editing ? { id: editing.id } : {}),
         case_slug: caseId,
         tx_type: txType,
         amount: Number(txAmount) || 0,
@@ -161,13 +186,17 @@ export function MiscEditors({
       });
 
       if (res.success && res.data) {
-        const updated = [...bankTxs, res.data];
+        const saved = res.data;
+        const updated = editing
+          ? bankTxs.map((b) => (b.id === editing.id ? saved : b))
+          : [...bankTxs, saved];
         setBankTxs(updated);
         onBankChange(updated);
-        setTxPartner("");
-        setTxNote("");
-        setTxIsClue(false);
-        setStatusMsg({ type: "success", text: "Đã thêm giao dịch ngân hàng." });
+        resetBankForm();
+        setStatusMsg({
+          type: "success",
+          text: editing ? "Đã lưu giao dịch." : "Đã thêm giao dịch ngân hàng.",
+        });
         setTimeout(() => setStatusMsg({ type: "idle" }), 3000);
       } else {
         setStatusMsg({
@@ -180,6 +209,7 @@ export function MiscEditors({
 
   const handleDeleteBankTx = (id: string) => {
     if (!confirm("Bạn có chắc chắn muốn xóa giao dịch này?")) return;
+    if (editingTxId === id) resetBankForm();
     const filtered = bankTxs.filter((b) => b.id !== id);
     setBankTxs(filtered);
     onBankChange(filtered);
@@ -249,45 +279,6 @@ export function MiscEditors({
 
   return (
     <div className="space-y-4 text-sm">
-      {/* Sub-tab Navigation */}
-      <div className="flex items-center gap-2 pb-3 border-b border-zinc-800">
-        <button
-          type="button"
-          onClick={() => setSubTab("notes")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-            subTab === "notes"
-              ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-              : "bg-zinc-800/80 text-zinc-400 hover:text-zinc-200 border border-transparent"
-          }`}
-        >
-          <FileText className="size-3.5" /> Ghi chú ({notes.length})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSubTab("bank")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-            subTab === "bank"
-              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-              : "bg-zinc-800/80 text-zinc-400 hover:text-zinc-200 border border-transparent"
-          }`}
-        >
-          <CreditCard className="size-3.5" /> Ngân hàng ({bankTxs.length})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSubTab("safari")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-            subTab === "safari"
-              ? "bg-sky-500/20 text-sky-300 border border-sky-500/40"
-              : "bg-zinc-800/80 text-zinc-400 hover:text-zinc-200 border border-transparent"
-          }`}
-        >
-          <Globe className="size-3.5" /> Safari ({history.length})
-        </button>
-      </div>
-
       {statusMsg.type === "success" && (
         <div className="p-3 rounded-lg bg-emerald-950/60 border border-emerald-700/60 text-emerald-300 text-xs flex items-center gap-2">
           <CheckCircle className="size-4 shrink-0" />
@@ -431,97 +422,22 @@ export function MiscEditors({
       {/* ────────────────── SUB-TAB 2: BANK ────────────────── */}
       {subTab === "bank" && (
         <div className="space-y-4">
-          <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl overflow-hidden">
-            <div className="p-3 border-b border-zinc-800 flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                Lịch sử biến động số dư ({bankTxs.length})
-              </h3>
-            </div>
-
-            <div className="divide-y divide-zinc-800/80">
-              {bankTxs.length === 0 ? (
-                <div className="p-6 text-center text-zinc-500 text-xs">
-                  Chưa có giao dịch ngân hàng nào.
-                </div>
-              ) : (
-                bankTxs.map((b) => (
-                  <div
-                    key={b.id}
-                    className={`p-3 flex items-center justify-between hover:bg-zinc-800/40 transition-colors ${
-                      b.is_clue ? "bg-amber-950/20" : ""
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`size-9 rounded-full flex items-center justify-center shrink-0 border ${
-                          b.tx_type === "in"
-                            ? "bg-emerald-950/60 border-emerald-600/60 text-emerald-400"
-                            : "bg-red-950/60 border-red-600/60 text-red-400"
-                        }`}
-                      >
-                        {b.tx_type === "in" ? (
-                          <TrendingUp className="size-4" />
-                        ) : (
-                          <TrendingDown className="size-4" />
-                        )}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-semibold text-zinc-100">
-                            {b.counterparty}
-                          </span>
-                          {b.is_clue && (
-                            <span className="flex items-center gap-0.5 text-[10px] font-bold text-amber-400 bg-amber-950/80 px-1.5 py-0.2 rounded border border-amber-600/60 font-mono">
-                              <Key className="size-2.5" /> MANH MỐI
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 text-[11px] text-zinc-400 mt-0.5">
-                          {b.note && <span>{b.note}</span>}
-                          {b.timestamp && (
-                            <span className="text-zinc-500 font-mono">
-                              • {b.timestamp}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`text-xs font-bold font-mono ${
-                          b.tx_type === "in"
-                            ? "text-emerald-400"
-                            : "text-zinc-100"
-                        }`}
-                      >
-                        {b.tx_type === "in" ? "+" : "-"}
-                        {new Intl.NumberFormat("vi-VN", {
-                          style: "currency",
-                          currency: "VND",
-                        }).format(Number(b.amount) || 0)}
-                      </span>
-
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteBankTx(b.id)}
-                        className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
-                        title="Xóa giao dịch"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
           {/* Add Bank Tx Form */}
           <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4 space-y-3">
-            <h3 className="text-xs font-semibold text-zinc-300">
-              Thêm giao dịch ngân hàng mới
-            </h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold text-zinc-300">
+                {editingTxId ? "Sửa giao dịch" : "Thêm giao dịch ngân hàng mới"}
+              </h3>
+              {editingTxId && (
+                <button
+                  type="button"
+                  onClick={resetBankForm}
+                  className="flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                >
+                  <X className="size-3.5" /> Hủy sửa
+                </button>
+              )}
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
@@ -611,8 +527,113 @@ export function MiscEditors({
                 disabled={isPending || !txPartner.trim()}
                 className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-medium text-xs flex items-center gap-1.5 cursor-pointer"
               >
-                <Plus className="size-4" /> Thêm giao dịch
+                {editingTxId ? (
+                  <>
+                    <CheckCircle className="size-4" /> Lưu giao dịch
+                  </>
+                ) : (
+                  <>
+                    <Plus className="size-4" /> Thêm giao dịch
+                  </>
+                )}
               </button>
+            </div>
+          </div>
+          <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl overflow-hidden">
+            <div className="p-3 border-b border-zinc-800 flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                Lịch sử biến động số dư ({bankTxs.length})
+              </h3>
+            </div>
+
+            <div className="divide-y divide-zinc-800/80">
+              {bankTxs.length === 0 ? (
+                <div className="p-6 text-center text-zinc-500 text-xs">
+                  Chưa có giao dịch ngân hàng nào.
+                </div>
+              ) : (
+                bankTxs.map((b) => (
+                  <div
+                    key={b.id}
+                    className={`p-3 flex items-center justify-between hover:bg-zinc-800/40 transition-colors ${
+                      editingTxId === b.id
+                        ? "bg-sky-950/30"
+                        : b.is_clue
+                          ? "bg-amber-950/20"
+                          : ""
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`size-9 rounded-full flex items-center justify-center shrink-0 border ${
+                          b.tx_type === "in"
+                            ? "bg-emerald-950/60 border-emerald-600/60 text-emerald-400"
+                            : "bg-red-950/60 border-red-600/60 text-red-400"
+                        }`}
+                      >
+                        {b.tx_type === "in" ? (
+                          <TrendingUp className="size-4" />
+                        ) : (
+                          <TrendingDown className="size-4" />
+                        )}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-zinc-100">
+                            {b.counterparty}
+                          </span>
+                          {b.is_clue && (
+                            <span className="flex items-center gap-0.5 text-[10px] font-bold text-amber-400 bg-amber-950/80 px-1.5 py-0.2 rounded border border-amber-600/60 font-mono">
+                              <Key className="size-2.5" /> MANH MỐI
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px] text-zinc-400 mt-0.5">
+                          {b.note && <span>{b.note}</span>}
+                          {b.timestamp && (
+                            <span className="text-zinc-500 font-mono">
+                              • {b.timestamp}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`text-xs font-bold font-mono ${
+                          b.tx_type === "in"
+                            ? "text-emerald-400"
+                            : "text-zinc-100"
+                        }`}
+                      >
+                        {b.tx_type === "in" ? "+" : "-"}
+                        {new Intl.NumberFormat("vi-VN", {
+                          style: "currency",
+                          currency: "VND",
+                        }).format(Number(b.amount) || 0)}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => handleEditBankTx(b)}
+                        className="p-1.5 text-zinc-500 hover:text-sky-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                        title="Sửa giao dịch"
+                      >
+                        <Pencil className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteBankTx(b.id)}
+                        className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                        title="Xóa giao dịch"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>

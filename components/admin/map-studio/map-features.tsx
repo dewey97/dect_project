@@ -245,30 +245,6 @@ export const RoadSurfaceItem = React.memo(function RoadSurfaceItem({
   )
 })
 
-export const MemoRoadFeature = React.memo(function RoadFeatureItem({
-  feature,
-  isSelected,
-  onSelect,
-  onStartDrag
-}: {
-  feature: RoadFeature
-  isSelected: boolean
-  onSelect: (id: string) => void
-  onStartDrag?: (e: React.MouseEvent, id: string) => void
-}) {
-  return (
-    <g>
-      <RoadCasingItem feature={feature} isSelected={isSelected} />
-      <RoadSurfaceItem
-        feature={feature}
-        isSelected={isSelected}
-        onSelect={onSelect}
-        onStartDrag={onStartDrag}
-      />
-    </g>
-  )
-})
-
 export const MemoRailwayFeature = React.memo(function RailwayFeatureItem({
   feature,
   isSelected,

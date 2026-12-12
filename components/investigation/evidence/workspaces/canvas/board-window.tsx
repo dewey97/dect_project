@@ -16,8 +16,6 @@ import { DossierCanvasBoard } from "@/components/investigation/evidence/dossier-
 import { DossierTray } from "@/components/investigation/evidence/dossier-tray";
 import { PhoneSimulator } from "@/components/phone-engine/phone-simulator";
 import { useInvestigationEvent, emitInvestigationEvent } from "@/lib/investigation/investigation-events";
-import { AddSuspectModal } from "@/components/investigation/board/add-suspect-modal";
-import { FollowupQuestionModal } from "@/components/investigation/board/followup-question-modal";
 import { CustomPinModal } from "@/components/investigation/board/custom-pin-modal";
 import { DetectiveNotebookModal } from "@/components/investigation/modals/detective-notebook-modal";
 import type { PinPoint } from "@/components/investigation/board/renderer/hero-interactive";
@@ -47,8 +45,6 @@ export interface CanvasBoardWindowProps {
   caseId: string;
   boardActivePinId: any;
   setActiveModal: (modal: InvestigationActiveModal) => void;
-  handleOpenSuspectInspector: (suspect: any, pinId?: string) => void;
-  handleOpenFollowupInspector: (culprit: string | null, pinId?: string) => void;
   handleOpenPinInspector: (pin: PinPoint, pinId?: string) => void;
   onBoardReady: (() => void) | undefined;
   handleResizeStart: (e: React.MouseEvent) => void;
@@ -62,8 +58,6 @@ export function CanvasBoardWindow({
   caseId,
   boardActivePinId,
   setActiveModal,
-  handleOpenSuspectInspector,
-  handleOpenFollowupInspector,
   handleOpenPinInspector,
   onBoardReady,
   handleResizeStart,
@@ -141,8 +135,6 @@ export function CanvasBoardWindow({
               onOpenPhoneSimulator={() => setActiveModal("phone")}
               onOpenReinvestigation={() => setActiveModal("reinvestigate")}
               onOpenEpilogue={() => setActiveModal("epilogue")}
-              onSelectSuspectInspector={handleOpenSuspectInspector}
-              onSelectFollowupInspector={handleOpenFollowupInspector}
               onSelectPinInspector={handleOpenPinInspector}
               onBoardReady={onBoardReady}
             />

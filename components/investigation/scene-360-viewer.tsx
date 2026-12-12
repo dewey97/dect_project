@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import * as THREE from "three";
-import { ZoomIn, ZoomOut, RotateCcw, Play, Pause } from "lucide-react";
+import { ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
 
 export interface HotspotItem {
   id: string;
@@ -62,7 +62,6 @@ export function Scene360Viewer({
   const [, setFov] = useState(70);
   const [heading, setHeading] = useState(0); // 0 - 360 for compass
   const [isLoading, setIsLoading] = useState(true);
-  const [autoRotate, setAutoRotate] = useState(false);
 
   // References for Three.js state
   const stateRef = useRef({
@@ -90,9 +89,9 @@ export function Scene360Viewer({
       const phi = THREE.MathUtils.degToRad(90 - pitchDeg);
       const theta = THREE.MathUtils.degToRad(yawDeg);
 
-      const x = radius * Math.sin(phi) * Math.sin(theta);
+      const x = radius * Math.sin(phi) * Math.cos(theta);
       const y = radius * Math.cos(phi);
-      const z = radius * Math.sin(phi) * Math.cos(theta);
+      const z = radius * Math.sin(phi) * Math.sin(theta);
       return new THREE.Vector3(x, y, z);
     },
     [],
@@ -100,8 +99,7 @@ export function Scene360Viewer({
 
   // Resolve (yaw, pitch) from spot
   const getSpotAngles = useCallback((spot: HotspotItem) => {
-    const yaw =
-      typeof spot.yaw === "number" ? spot.yaw : (spot.x / 100) * 360 - 180;
+    const yaw = typeof spot.yaw === "number" ? spot.yaw : (spot.x / 100) * 360;
     const pitch =
       typeof spot.pitch === "number" ? spot.pitch : 90 - (spot.y / 100) * 180;
     return { yaw, pitch };
@@ -185,10 +183,6 @@ export function Scene360Viewer({
 
     // 4. ANIMATION LOOP & HOTSPOT PROJECTION
     const renderLoop = () => {
-      if (autoRotate && !state.isUserInteracting) {
-        state.targetLon += 0.08;
-      }
-
       state.lat = THREE.MathUtils.lerp(state.lat, state.targetLat, 0.15);
       state.lon = THREE.MathUtils.lerp(state.lon, state.targetLon, 0.15);
       state.lat = Math.max(-85, Math.min(85, state.lat));
@@ -285,7 +279,6 @@ export function Scene360Viewer({
     hotspots,
     getVectorFromYawPitch,
     getSpotAngles,
-    autoRotate,
   ]);
 
   // MOUSE & TOUCH EVENT HANDLERS
@@ -390,12 +383,6 @@ export function Scene360Viewer({
     }
   };
 
-  // Compass cardinal text
-  let dirName = "BẮC";
-  if (heading >= 45 && heading < 135) dirName = "ĐÔNG";
-  else if (heading >= 135 && heading < 225) dirName = "NAM";
-  else if (heading >= 225 && heading < 315) dirName = "TÂY";
-
   if (!imageUrl && !fallbackImageUrl) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center bg-[#060402] text-[#a89078] p-6 text-center select-none">
@@ -459,26 +446,56 @@ export function Scene360Viewer({
                 e.stopPropagation();
                 onSelectSpot?.(spot);
               }}
-              className="group relative flex items-center justify-center cursor-pointer focus:outline-none p-2"
+              className="group relative flex items-center justify-center cursor-pointer focus:outline-none p-1"
               aria-label={`Điểm khám xét #${spot.num} - ${spot.title || ""}`}
             >
-              {/* Radar pulse effect behind pin */}
-              <div className="absolute size-8 sm:size-9 rounded-full border border-red-500/60 animate-ping pointer-events-none" />
-
-              {/* Numbered Solid Red Pin */}
-              <div
-                className={`size-7 sm:size-8 rounded-full text-white font-bold text-xs sm:text-[13px] font-mono flex items-center justify-center shadow-2xl transition-transform duration-150 group-hover:scale-125 border ${
-                  isSelected
-                    ? "bg-amber-500 border-amber-200 text-neutral-950 ring-2 ring-amber-400/80 scale-125"
-                    : "bg-[#cc1818] group-hover:bg-[#ee2222] border-[#ffe4e4]/80"
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 14 14"
+                className={`transition-transform duration-150 group-hover:scale-150 ${
+                  isSelected ? "scale-150" : ""
                 }`}
               >
-                {spot.num}
-              </div>
-
-              {/* Tooltip Title on Hover */}
+                <defs>
+                  <filter id={`grunge-${spot.id}`}>
+                    <feTurbulence
+                      type="fractalNoise"
+                      baseFrequency="0.65"
+                      numOctaves="3"
+                      seed={spot.num * 7}
+                      result="noise"
+                    />
+                    <feDisplacementMap
+                      in="SourceGraphic"
+                      in2="noise"
+                      scale="3"
+                      xChannelSelector="R"
+                      yChannelSelector="G"
+                    />
+                  </filter>
+                </defs>
+                <circle
+                  cx="7"
+                  cy="7"
+                  r="5"
+                  fill={isSelected ? "#d97706" : "#7f1d1d"}
+                  filter={`url(#grunge-${spot.id})`}
+                />
+                {isSelected && (
+                  <circle
+                    cx="7"
+                    cy="7"
+                    r="6.5"
+                    fill="none"
+                    stroke="#fbbf24"
+                    strokeWidth="1"
+                    opacity="0.8"
+                  />
+                )}
+              </svg>
               {spot.title && (
-                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1.5 px-2 py-0.5 rounded bg-black/90 border border-amber-500/40 text-[11px] text-amber-200 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-lg font-sans">
+                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1 px-2 py-0.5 rounded bg-black/90 border border-amber-500/40 text-[11px] text-amber-200 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-lg font-sans">
                   {spot.title}
                 </div>
               )}
@@ -487,47 +504,29 @@ export function Scene360Viewer({
         );
       })}
 
-      {/* TOP-LEFT COMPASS HUD */}
+      {/* COMPASS NEEDLE */}
       {!hideCompass && (
-        <div className="absolute top-3 left-3 z-20 pointer-events-none flex items-center gap-2 bg-black/75 border border-[#8c5e35]/50 px-3 py-1.5 rounded backdrop-blur-md shadow-lg select-none">
-          <div
-            className="relative size-6 flex items-center justify-center transition-transform duration-75 ease-out"
-            style={{ transform: `rotate(${-heading}deg)` }}
-          >
-            <div className="absolute -top-0.5 w-0 h-0 border-x-[3px] border-x-transparent border-b-[10px] border-b-[#ef4444]" />
-            <div className="absolute -bottom-0.5 w-0 h-0 border-x-[3px] border-x-transparent border-t-[10px] border-t-[#cbd5e1]" />
-            <div className="relative size-1 rounded-full bg-white" />
-          </div>
-          <div className="font-mono text-[11px] text-[#e5c07b] font-bold">
-            HƯỚNG: {dirName} ({heading}°)
-          </div>
-        </div>
+        <svg
+          className="absolute top-3 left-3 z-20 pointer-events-none select-none drop-shadow-lg transition-transform duration-75 ease-out"
+          style={{ transform: `rotate(${-heading}deg)` }}
+          width="36"
+          height="36"
+          viewBox="0 0 28 28"
+        >
+          <path
+            d="M14 2 L18 14 L14 26 L10 14 Z"
+            fill="#1a1a1a"
+            stroke="#555"
+            strokeWidth="0.5"
+          />
+          <path d="M14 2 L18 14 L10 14 Z" fill="#ef4444" />
+          <circle cx="14" cy="14" r="2.5" fill="#fff" />
+        </svg>
       )}
 
       {/* BOTTOM-RIGHT FLOATING CONTROLS */}
       {!hideControls && (
         <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5 bg-black/85 border border-[#593c26] p-1.5 rounded-lg backdrop-blur-sm shadow-xl pointer-events-auto">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setAutoRotate((prev) => !prev);
-            }}
-            className={`p-1.5 rounded transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-mono ${
-              autoRotate
-                ? "bg-amber-600/80 text-white"
-                : "text-[#d9a066] hover:text-white hover:bg-[#382314]"
-            }`}
-            title={autoRotate ? "Dừng tự động xoay" : "Bật tự động xoay 360°"}
-          >
-            {autoRotate ? (
-              <Pause className="size-3.5" />
-            ) : (
-              <Play className="size-3.5" />
-            )}
-            <span className="hidden sm:inline">Tự xoay</span>
-          </button>
-          <div className="w-px h-4 bg-[#593c26]" />
           <button
             type="button"
             onClick={(e) => {
