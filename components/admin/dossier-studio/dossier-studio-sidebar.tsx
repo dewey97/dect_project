@@ -84,16 +84,15 @@ export function DossierStudioSidebar({
   const [dragOverIndex, setDragOverIndex] = React.useState<number | null>(null);
 
   const [isCollapsed, setIsCollapsed] = React.useState(false);
-  const [collapsedGroups, setCollapsedGroups] = React.useState<
-    Record<string, boolean>
-  >({
-    ly_lich: false,
-    loi_khai: false,
-    evidence: false,
-  });
+  const [openGroup, setOpenGroup] = React.useState<string | null>(null);
+  const collapsedGroups = {
+    ly_lich: openGroup !== "ly_lich",
+    loi_khai: openGroup !== "loi_khai",
+    evidence: openGroup !== "evidence",
+  };
 
   const toggleGroup = (key: string) => {
-    setCollapsedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+    setOpenGroup((prev) => (prev === key ? null : key));
   };
 
   const renderDocList = (docs: DbDossierDocument[], listMode: DossierMode) => {
@@ -233,11 +232,7 @@ export function DossierStudioSidebar({
           <ChevronRight className="size-3.5" />
         </button>
         <span className="flex-1 min-w-0 font-semibold text-neutral-300 uppercase tracking-wider text-[11px] truncate">
-          {activeSectionType === "evidence"
-            ? "📂 Khác"
-            : activeSectionType === "ly_lich"
-              ? "📋 Lý Lịch"
-              : "📝 Lời Khai"}
+          Tài liệu
         </span>
         <div className="flex items-center gap-1 shrink-0">
           {onCreateNewDocument && (
