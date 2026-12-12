@@ -79,7 +79,7 @@ Dữ liệu vụ án nằm trong Supabase và được biên tập qua Studio (`
 
 ## 🔒 6. Bảo Mật & Xác Thực Lập Luận (Anti-Spoiler)
 
-* **Chấm điểm chỉ ở server**: `/api/checkpoints` lọc bỏ đáp án trước khi gửi client; bài giải chấm tại `/api/checkpoints/verify`, lập luận AI tại `/api/scan-answer`. Chi tiết: [`codebase_architecture.md`](codebase_architecture.md) mục 4.2.
+* **Chấm điểm chỉ ở server**: `/api/checkpoints` lọc bỏ đáp án trước khi gửi client; bài giải chấm tại `/api/checkpoints/verify`, lập luận AI (`ai_text`) chấm cùng route đó bằng Gemini. Chi tiết: [`codebase_architecture.md`](codebase_architecture.md) mục 4.2.
 * **Supabase Row Level Security (RLS)**: Mọi bảng dữ liệu người chơi, phiên lưu trữ và phản hồi được bảo vệ bằng chính sách RLS theo từng `auth.uid()`.
 * **Tra cứu cấu trúc CSDL chi tiết**: Xem tại [`docs/architecture/database_schema.md`](database_schema.md) và các file DDL tại `db/schema/`.
 

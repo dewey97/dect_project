@@ -6,7 +6,7 @@ import { asString, asStringArray } from "@/lib/utils/text";
  *
  * Allowlist: chỉ giữ dữ liệu hiển thị. Đáp án (`correctAnswer`, `validAnswers`,
  * `validSuspects`, `validMotives`, các mã chứng cứ đúng) và cột `ai_*` ở lại
- * server; chấm điểm qua `/api/checkpoints/verify` và `/api/scan-answer`.
+ * server; chấm điểm qua `/api/checkpoints/verify`.
  */
 export type PublicCheckpointRow = Omit<
   DbCaseCheckpoint,
@@ -33,9 +33,6 @@ export interface PublicAnswerConfig {
   evidenceLabel?: string;
   availableEvidences?: unknown[];
   epilogueStories?: unknown[];
-  /** Thẩm tra 2 lớp: lớp nào có yêu cầu mã chứng cứ. */
-  hasMotive?: boolean;
-  hasContradiction?: boolean;
   /** Trắc nghiệm có từ 2 đáp án đúng: popup cho chọn nhiều. */
   multiSelect?: boolean;
 }
@@ -89,13 +86,6 @@ export function toPublicCheckpointRow(
     epilogueStories: Array.isArray(cfg.epilogueStories)
       ? cfg.epilogueStories
       : undefined,
-    hasMotive:
-      asStringArray(cfg.motiveEvidenceIds || cfg.motive_evidence_ids).length >
-      0,
-    hasContradiction:
-      asStringArray(
-        cfg.contradictionEvidenceIds || cfg.contradiction_evidence_ids,
-      ).length > 0,
     multiSelect:
       asStringArray(cfg.correctAnswers || cfg.correct_answers).filter((a) =>
         a.trim(),

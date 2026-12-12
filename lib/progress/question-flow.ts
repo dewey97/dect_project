@@ -180,10 +180,6 @@ export function questionLabel(
   return n ? `Câu hỏi ${n}` : "Câu hỏi";
 }
 
-export function isAnswerFlowKind(kind?: string | null): boolean {
-  return ANSWER_KINDS.has(norm(kind));
-}
-
 /**
  * Nối lại `depends_on` thành một đường thẳng theo thứ tự câu hỏi mới
  * (Studio kéo thả). Câu đầu không có tiền đề, mỗi câu sau mở sau câu liền

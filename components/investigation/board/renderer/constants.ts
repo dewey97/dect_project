@@ -187,7 +187,6 @@ export const CASES_LIST: CaseData[] = [
   },
 ];
 
-export const ZOOM_SCALE = 2.2;
 export const MAX_DEVICE_PIXEL_RATIO = 2;
 
 export const DRAG_THRESHOLD = 5;

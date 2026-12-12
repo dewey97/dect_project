@@ -88,7 +88,7 @@ function resolveQuestionType(row: PublicCheckpointRow): string | undefined {
   }
   if (cfg.textMatchInputs?.length) return "text_match_3";
   if (cfg.options?.length) return "choice";
-  if (cfg.availableEvidences?.length || cfg.hasMotive || cfg.hasContradiction) {
+  if (cfg.availableEvidences?.length) {
     return "evidence_picker";
   }
   return type || undefined;
@@ -129,13 +129,7 @@ export function toRuntimeCheckpoint(row: PublicCheckpointRow): Checkpoint {
     inputPlaceholder: cfg.placeholder,
     multiSelect: Boolean(cfg.multiSelect),
     pickerConfig:
-      availableEvidences.length > 0 || cfg.hasMotive || cfg.hasContradiction
-        ? {
-            ...(availableEvidences.length > 0 ? { availableEvidences } : {}),
-            hasMotive: Boolean(cfg.hasMotive),
-            hasContradiction: Boolean(cfg.hasContradiction),
-          }
-        : undefined,
+      availableEvidences.length > 0 ? { availableEvidences } : undefined,
     epilogueStories: parseEpilogueStories(cfg.epilogueStories),
     storyConfig: narrative
       ? {

@@ -66,7 +66,6 @@ deploy/ deploy.sh        Caddy, systemd; deploy.sh chạy tay trên VPS khi CI h
 | :------------------------------------------------------------------------------------------------------ | :------------------------ | :---------------------------------------------------------------- |
 | `GET /api/checkpoints?caseId=`                                                                          | Công khai                 | Checkpoint đã lọc đáp án (service role + allowlist)               |
 | `POST /api/checkpoints/verify`                                                                          | Công khai, 30 lần/phút/IP | Chấm một bài giải                                                 |
-| `POST /api/scan-answer`                                                                                 | Công khai, 10 lần/phút/IP | Chấm lập luận bằng Gemini; tiêu chí đọc ở server                  |
 | `GET /api/characters`, `/api/case-dossiers`, `/api/board-nodes`, `/api/phone-data/*`, `/api/map-vector` | Công khai                 | Dữ liệu vụ án đọc từ Supabase                                     |
 | `GET /api/phone-data/apps`                                                                              | Công khai                 | Danh sách app trên điện thoại của vụ                              |
 | `POST /api/admin/map-vector`                                                                            | Admin                     | Lưu bản đồ                                                        |

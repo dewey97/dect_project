@@ -165,7 +165,7 @@ Sau khi hoàn thành Giai đoạn 0, người chơi có thể tự do chọn 1 t
 ---
 
 - 🧩 **CÂU HỎI 2A (Thẩm tra Lê Quang Vũ):**
-  - **Hình thức trả lời (Giao diện Thẩm vấn 2 lớp — AddSuspectModal):**
+  - **Hình thức trả lời (bản cũ: thẩm tra 2 lớp đã bỏ khỏi code 2026-12-12, flow hiện hành ở mục 0):**
     - **Bước 1 (Chọn đối tượng):** bấm ghim ảnh `Lê Quang Vũ` trên bảng. Người chơi không gõ tên.
     - **Bước 2 (Chất vấn 2 lớp bằng chứng):**
       - 🎯 _Tile 1 — Động cơ phạm tội:_ `Sổ tay ghi nợ 300M của Khang` (`05`), `Ảnh chân dung Vũ` (`p6`).
@@ -195,7 +195,7 @@ Sau khi hoàn thành Giai đoạn 0, người chơi có thể tự do chọn 1 t
 ---
 
 - 🧩 **CÂU HỎI 2B (Thẩm tra Nguyễn Thanh Tùng):**
-  - **Hình thức trả lời (Giao diện Thẩm vấn 2 lớp — AddSuspectModal):**
+  - **Hình thức trả lời (bản cũ: thẩm tra 2 lớp đã bỏ khỏi code 2026-12-12, flow hiện hành ở mục 0):**
     - **Bước 1 (Chọn đối tượng):** bấm ghim ảnh `Nguyễn Thanh Tùng` trên bảng. Người chơi không gõ tên.
     - **Bước 2 (Chất vấn 2 lớp bằng chứng):**
       - 🎯 _Tile 1 — Động cơ phạm tội:_ `Mảnh báo cũ xé vụn` (`p5`), `Ảnh kỷ niệm 1996` (`p4`).

@@ -104,8 +104,6 @@ export interface CaseConnection {
   isDependency?: boolean;
 }
 
-export type BoardMode = "zoom" | "pin";
-
 export interface UserPin {
   id: string;
   x: number; // Ratio 0-1 relative to case inner board bounds
@@ -127,13 +125,6 @@ export interface CaseData {
   bgImage: string; // Cases maps
   pins: PinPoint[];
   connections: CaseConnection[];
-}
-
-export interface TooltipState {
-  pinIndex: number;
-  isUserPin: boolean;
-  x: number;
-  y: number;
 }
 
 export interface HeroInteractiveProps {

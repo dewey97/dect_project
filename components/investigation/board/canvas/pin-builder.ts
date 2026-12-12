@@ -742,34 +742,6 @@ export function applyLayoutOverrides(
 }
 
 /**
- * Trích xuất mã đối tượng tình nghi từ id hoặc detail ghim Nghi vấn.
- */
-export function findFollowupCulprit(
-  pinId: string,
-  detail?: string,
-  subjectKey?: string,
-): string {
-  if (subjectKey) return subjectKey;
-  const id = pinId || "";
-
-  // Chuẩn ID mới: case_slug:followup:key
-  const parts = id.split(":");
-  if (parts.length >= 3 && parts[1] === "followup") {
-    return parts[2];
-  }
-
-  if (id.startsWith("followup-")) {
-    return id.replace("followup-", "");
-  }
-
-  if (detail) {
-    const d = detail.toLowerCase().trim();
-    return d || id;
-  }
-  return id;
-}
-
-/**
  * Xác định ID Checkpoint tương ứng của một Ghim.
  */
 export function detectCheckpointForPin(pin?: PinPoint): string | null {

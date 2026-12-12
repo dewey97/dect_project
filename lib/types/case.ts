@@ -152,9 +152,6 @@ export interface Checkpoint {
   photoCodes?: string[];
   pickerConfig?: {
     availableEvidences?: CheckpointOptionItem[];
-    /** Thẩm tra 2 lớp: lớp nào có yêu cầu mã chứng cứ. */
-    hasMotive?: boolean;
-    hasContradiction?: boolean;
   };
   boardConfig?: BoardConfig;
   board_config?: BoardConfig;

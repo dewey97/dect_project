@@ -17,13 +17,6 @@ export const ADMIN_BYPASS_CODES = [
   'ADMIN',
 ]
 
-export const ADMIN_MASTER_EVIDENCE_ID = 'doc_000'
-export const ADMIN_MASTER_EVIDENCE = {
-  id: ADMIN_MASTER_EVIDENCE_ID,
-  label: 'Tài liệu số 000 (Admin Master Key)',
-  code: '000',
-}
-
 /**
  * Checks if a string input is an admin bypass / cheat code
  */
@@ -50,16 +43,4 @@ export function isAdminBypassCode(input?: string | null): boolean {
   }
 
   return false
-}
-
-/**
- * Checks if an array of selected IDs or codes contains any admin bypass code
- */
-export function hasAdminBypassInArray(arr?: (string | null | undefined)[]): boolean {
-  if (!arr || !Array.isArray(arr) || arr.length === 0) return false
-  return arr.some((item) => {
-    if (!item) return false
-    if (item === ADMIN_MASTER_EVIDENCE_ID) return true
-    return isAdminBypassCode(item) || item.includes('000') || item.includes('doc_00') || item === '00' || item === '0'
-  })
 }

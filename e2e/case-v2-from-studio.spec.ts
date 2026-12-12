@@ -534,12 +534,6 @@ test.describe("B19-1: Nghiệm thu toàn trình Trốn Tìm v2 (Studio UI & Game
       // BƯỚC 8: Chơi thử trực tiếp từ /play/<slug>/board đến KÝ SỰ HẬU ÁN
       // ----------------------------------------------------------------------
       await test.step("8. Chơi thử trực tiếp tại /play/<slug>/board", async () => {
-        await page.route("**/api/scan-answer", (route) =>
-          route.fulfill({
-            json: { isCorrect: true, confidenceScore: 95, feedback: "E2E mock" },
-          }),
-        );
-
         await page.addInitScript((slug) => {
           localStorage.setItem("intro_seen", "true");
           localStorage.setItem(`${slug}:intro_seen`, "true");
