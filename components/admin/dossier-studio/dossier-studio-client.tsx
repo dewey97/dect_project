@@ -792,38 +792,6 @@ export function DossierStudioClient({
     focusOnDossier(item.code);
   };
 
-  // Tạo vật chứng mới
-  const handleCreateNewEvidence = useCallback(() => {
-    const existingCodes = evidenceList.map((e) => e.code);
-    let newCode = "VC-NEW";
-    let counter = 1;
-    while (existingCodes.includes(newCode)) {
-      newCode = `VC-${String(counter).padStart(2, "0")}`;
-      counter++;
-    }
-    const newId = `temp-ev-${Date.now()}`;
-    const newEv: DbCaseEvidence = {
-      id: newId,
-      case_slug: caseId,
-      code: newCode,
-      title: "Vật chứng mới",
-      kind: "photo",
-      description: "",
-      file_url: "",
-      thumb_url: "",
-      metadata: {},
-      phase: 1,
-      slot_index: evidenceList.length,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-    setEvidenceList((prev) => [...prev, newEv]);
-    setSelectedEvidenceId(newId);
-    setSelectedTagCode(newCode);
-    setActiveSectionType("evidence");
-    setTimeout(() => focusOnDossier(newCode), 100);
-  }, [evidenceList, caseId, focusOnDossier]);
-
   // Bulk Import: upload nhiều file cùng lúc, tạo evidence record cho mỗi file
   const [isBulkImporting, setIsBulkImporting] = useState(false);
   const [bulkProgress, setBulkProgress] = useState<{
@@ -1194,7 +1162,6 @@ export function DossierStudioClient({
           lkData={lkData}
           setLkData={setLkData}
           updateMatrixLkDocument={updateMatrixLkDocument}
-          handleCreateNewEvidence={handleCreateNewEvidence}
           onBulkImport={handleBulkImportEvidence}
           isBulkImporting={isBulkImporting}
           bulkImportProgress={bulkProgress}
@@ -1215,7 +1182,6 @@ export function DossierStudioClient({
           onSelectDossier={handleSelectDossier}
           onSelectEvidence={handleSelectEvidence}
           onCreateNewDocument={handleCreateNewDocument}
-          onCreateNewEvidence={handleCreateNewEvidence}
           onEvidenceChange={handleEvidenceChange}
           onSaveEvidence={handleSaveEvidence}
           onDeleteEvidence={handleDeleteEvidence}

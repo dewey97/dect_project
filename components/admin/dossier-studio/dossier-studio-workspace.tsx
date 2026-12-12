@@ -12,7 +12,6 @@ import {
   UserCheck,
   FileText,
   Camera,
-  Plus,
   X,
   Upload,
   RefreshCw,
@@ -57,7 +56,6 @@ export interface DossierStudioWorkspaceProps {
     tagCode: string,
     updater: (prev: LoiKhaiData) => LoiKhaiData,
   ) => void;
-  handleCreateNewEvidence: () => void;
   onBulkImport: (files: FileList) => Promise<void>;
   isBulkImporting: boolean;
   bulkImportProgress: { done: number; total: number } | null;
@@ -93,7 +91,6 @@ export function DossierStudioWorkspace({
   lkData,
   setLkData,
   updateMatrixLkDocument,
-  handleCreateNewEvidence,
   onBulkImport,
   isBulkImporting,
   bulkImportProgress,
@@ -254,13 +251,6 @@ export function DossierStudioWorkspace({
               )}
             </div>
             <div className="flex items-center gap-3 ml-2">
-              <button
-                type="button"
-                onClick={handleCreateNewEvidence}
-                className="flex items-center gap-1 text-[11px] font-bold text-amber-400 hover:text-amber-300"
-              >
-                <Plus className="size-3" /> Thêm
-              </button>
               <label
                 className={cn(
                   "flex items-center gap-1 text-[11px] font-bold cursor-pointer transition-colors",

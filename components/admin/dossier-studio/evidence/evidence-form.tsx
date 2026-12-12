@@ -87,11 +87,6 @@ export function EvidenceForm({
     notifyChange({ description: val });
   };
 
-  const handleFileUrlChange = (val: string) => {
-    setFileUrl(val);
-    notifyChange({ file_url: val, thumb_url: kind === "photo" ? val : undefined });
-  };
-
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -211,9 +206,7 @@ export function EvidenceForm({
 
       {/* 4. Mô tả */}
       <div>
-        <label className="text-neutral-400 mb-1 block font-medium">
-          Mô tả
-        </label>
+        <label className="text-neutral-400 mb-1 block font-medium">Mô tả</label>
         <AutoGrowTextarea
           value={description}
           onChange={(e) => handleDescriptionChange(e.target.value)}
@@ -222,34 +215,39 @@ export function EvidenceForm({
         />
       </div>
 
-      {/* 5. URL tệp tin & Upload */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <label className="text-neutral-400 font-medium">
-            URL
-          </label>
-          <label className="px-2 py-0.5 text-[11px] font-mono rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 flex items-center gap-1 cursor-pointer transition-colors active:scale-95">
-            {isUploadingFile ? (
-              <RefreshCw className="size-3 animate-spin" />
-            ) : (
-              <Upload className="size-3" />
-            )}
-            <span>Tải lên</span>
-            <input
-              type="file"
-              onChange={handleFileUpload}
-              className="hidden"
-              accept={kind === "pdf" ? ".pdf" : "image/*"}
-            />
-          </label>
-        </div>
-        <input
-          type="text"
-          value={fileUrl}
-          onChange={(e) => handleFileUrlChange(e.target.value)}
-          placeholder="https://... hoặc /documents/... hoặc /images/..."
-          className="w-full bg-black/40 border border-white/10 rounded px-2.5 py-1.5 text-xs text-neutral-200 font-mono focus:outline-none focus:border-amber-500"
-        />
+      {/* 5. Tệp (chỉ tải lên Supabase Storage) */}
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className="min-w-0 truncate font-mono text-[11px] text-neutral-400"
+          title={fileUrl}
+        >
+          {fileUrl
+            ? decodeURIComponent(fileUrl.split("/").pop() || "").replace(
+                /^\d+_/,
+                "",
+              )
+            : "Chưa có tệp"}
+        </span>
+        <label
+          className={cn(
+            "shrink-0 px-2 py-0.5 text-[11px] rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 flex items-center gap-1 cursor-pointer transition-colors",
+            isUploadingFile && "pointer-events-none opacity-70",
+          )}
+        >
+          {isUploadingFile ? (
+            <RefreshCw className="size-3 animate-spin" />
+          ) : (
+            <Upload className="size-3" />
+          )}
+          <span>{fileUrl ? "Thay tệp" : "Tải lên"}</span>
+          <input
+            type="file"
+            onChange={handleFileUpload}
+            disabled={isUploadingFile}
+            className="hidden"
+            accept={kind === "pdf" ? ".pdf" : "image/*"}
+          />
+        </label>
       </div>
 
       {/* 6. Nút Xóa (nếu đang chỉnh sửa chứng cứ đã có) */}
