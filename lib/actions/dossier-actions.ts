@@ -112,6 +112,22 @@ export async function saveDossierDocumentsBatch(
   }
 }
 
+export async function deleteDossierDocument(id: string) {
+  try {
+    await requireAdminAuth();
+    const supabase = await createClient();
+    const { error } = await supabase
+      .from("dossier_documents")
+      .delete()
+      .eq("id", id);
+    if (error) throw error;
+    revalidatePath("/studio/dossier");
+    return { success: true };
+  } catch (error: unknown) {
+    return { success: false, error: errorMessage(error) };
+  }
+}
+
 /** Lưu thứ tự danh sách hồ sơ sau khi bấm nút Đẩy Trái / Đẩy Phải */
 export async function reorderDossierDocuments(
   orderedDocIds: {

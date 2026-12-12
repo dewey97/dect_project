@@ -15,6 +15,7 @@ import type {
   LyLichData,
 } from "@/lib/types/dossier";
 import {
+  deleteDossierDocument,
   reorderDossierDocuments,
   saveDossierDocumentsBatch,
   type DbDossierDocument,
@@ -927,7 +928,9 @@ export function DossierStudioClient({
   // Xóa vật chứng
   const handleDeleteEvidence = async (id: string) => {
     try {
-      const res = await deleteCaseEvidence(id);
+      const res = id.startsWith("temp-")
+        ? { success: true as const, error: undefined }
+        : await deleteCaseEvidence(id);
       if (res.success) {
         setEvidenceList((prev) => prev.filter((e) => e.id !== id));
         setSelectedEvidenceId(null);
@@ -938,6 +941,19 @@ export function DossierStudioClient({
     } catch (err) {
       console.error("Failed to delete evidence:", err);
     }
+  };
+
+  const handleDeleteDocument = async (doc: DbDossierDocument) => {
+    if (!doc.id.startsWith("temp-")) {
+      const res = await deleteDossierDocument(doc.id);
+      if (!res.success) {
+        toast.error("Lỗi khi xóa: " + (res.error || ""));
+        return;
+      }
+    }
+    const setDocs = doc.mode === "ly_lich" ? setHsDocuments : setLkDocuments;
+    setDocs((prev) => prev.filter((d) => d.id !== doc.id));
+    toast.success(`Đã xóa ${doc.tag_code}`);
   };
 
   // Tạo văn bản mới
@@ -1204,6 +1220,7 @@ export function DossierStudioClient({
           onEvidenceChange={handleEvidenceChange}
           onSaveEvidence={handleSaveEvidence}
           onDeleteEvidence={handleDeleteEvidence}
+          onDeleteDocument={handleDeleteDocument}
           onReorderDocuments={handleReorderDocuments}
           lkData={lkData}
           setLkData={setLkData}

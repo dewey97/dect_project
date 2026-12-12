@@ -80,3 +80,10 @@ Dossier Studio hỗ trợ lưu trữ trạng thái hai chiều:
 1. **Lưu nhanh vào LocalStorage**: Tự động lưu tiến độ chỉnh sửa của GM chống mất dữ liệu khi vô tình reload trang.
 2. **Xuất file JSON kịch bản**: Tải file cấu trúc dữ liệu `.json` của toàn bộ hồ sơ để chia sẻ trong đội ngũ biên kịch.
 3. **Nạp file JSON**: Khôi phục lại trạng thái thiết kế từ bản sao lưu chỉ với 1 click.
+
+### 5.1. Tệp vật chứng và ảnh chân dung (Supabase Storage)
+
+- Vật chứng chỉ tạo bằng nút **Import** ở phân khu Vật chứng: chọn nhiều ảnh/PDF, mỗi tệp tải lên bucket `evidence-assets` (`cases/<slug>/photos|pdfs/`) và thành một bản ghi `case_evidence` mã `VC-NNN`. Không nhập URL tay.
+- Loại vật chứng (`kind`) suy từ tệp: ảnh → `photo`, còn lại → `pdf`. Form vật chứng chỉ có nút **Thay tệp**, không có nút chọn loại.
+- Ảnh chân dung 3x4 của lý lịch: bấm khung ảnh trên tờ lý lịch để tải lên `cases/<slug>/portraits/`, rồi bấm **Lưu** để ghi `photoUrl` vào `dossier_documents.content`.
+- Xóa lý lịch, lời khai, vật chứng: rê chuột vào dòng trong sidebar **Tài liệu**, bấm thùng rác. Server action `deleteDossierDocument(id)` (bảng `dossier_documents`) và `deleteCaseEvidence(id)` (bảng `case_evidence`). Không xóa tệp trong Storage.

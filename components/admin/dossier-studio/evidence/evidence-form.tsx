@@ -1,13 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-  Trash2,
-  Upload,
-  RefreshCw,
-  FileText,
-  Image as ImageIcon,
-} from "lucide-react";
+import { Trash2, Upload, RefreshCw } from "lucide-react";
 import type { DbCaseEvidence } from "@/lib/types/database";
 import {
   deleteCaseEvidence,
@@ -77,11 +71,6 @@ export function EvidenceForm({
     notifyChange({ title: val });
   };
 
-  const handleKindChange = (newKind: "photo" | "pdf") => {
-    setKind(newKind);
-    notifyChange({ kind: newKind });
-  };
-
   const handleDescriptionChange = (val: string) => {
     setDescription(val);
     notifyChange({ description: val });
@@ -91,19 +80,24 @@ export function EvidenceForm({
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const isImage = file.type.startsWith("image/");
+    const fileKind: DbCaseEvidence["kind"] = isImage ? "photo" : "pdf";
+
     setIsUploadingFile(true);
     try {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("caseId", caseId);
-      formData.append("subfolder", kind === "pdf" ? "pdfs" : "photos");
+      formData.append("subfolder", isImage ? "photos" : "pdfs");
 
       const res = await uploadEvidenceAsset(formData);
       if (res.success && res.url) {
         setFileUrl(res.url);
+        setKind(fileKind);
         notifyChange({
+          kind: fileKind,
           file_url: res.url,
-          thumb_url: kind === "photo" ? res.url : undefined,
+          thumb_url: isImage ? res.url : "",
         });
         toast.success(`Tải lên tệp ${file.name} thành công`);
       } else {
@@ -169,41 +163,6 @@ export function EvidenceForm({
         />
       </div>
 
-      {/* 3. Loại chứng cứ */}
-      <div>
-        <label className="text-neutral-400 mb-1 block font-medium">
-          Loại chứng cứ
-        </label>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => handleKindChange("photo")}
-            className={cn(
-              "flex items-center justify-center py-1.5 px-2 rounded border text-xs gap-1.5 transition-all font-medium",
-              kind === "photo" || kind === "image"
-                ? "bg-amber-500/20 border-amber-500 text-amber-300 shadow-sm font-semibold"
-                : "bg-black/40 border-white/10 text-neutral-400 hover:text-white",
-            )}
-          >
-            <ImageIcon className="size-3.5" />
-            <span>Ảnh</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleKindChange("pdf")}
-            className={cn(
-              "flex items-center justify-center py-1.5 px-2 rounded border text-xs gap-1.5 transition-all font-medium",
-              kind === "pdf"
-                ? "bg-amber-500/20 border-amber-500 text-amber-300 shadow-sm font-semibold"
-                : "bg-black/40 border-white/10 text-neutral-400 hover:text-white",
-            )}
-          >
-            <FileText className="size-3.5" />
-            <span>PDF</span>
-          </button>
-        </div>
-      </div>
-
       {/* 4. Mô tả */}
       <div>
         <label className="text-neutral-400 mb-1 block font-medium">Mô tả</label>
@@ -245,7 +204,7 @@ export function EvidenceForm({
             onChange={handleFileUpload}
             disabled={isUploadingFile}
             className="hidden"
-            accept={kind === "pdf" ? ".pdf" : "image/*"}
+            accept="image/*,.pdf"
           />
         </label>
       </div>

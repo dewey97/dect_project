@@ -17,6 +17,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FolderArchive,
+  Trash2,
 } from "lucide-react";
 import { EvidenceForm } from "@/components/admin/dossier-studio/evidence/evidence-form";
 
@@ -34,6 +35,7 @@ interface DossierStudioSidebarProps {
   onEvidenceChange?: (updated: Partial<DbCaseEvidence>) => void;
   onSaveEvidence?: (saved: DbCaseEvidence) => void;
   onDeleteEvidence?: (id: string) => void;
+  onDeleteDocument?: (doc: DbDossierDocument) => void;
   onReorderDocuments?: (
     mode: DossierMode,
     sourceIndex: number,
@@ -67,6 +69,7 @@ export function DossierStudioSidebar({
   onEvidenceChange,
   onSaveEvidence,
   onDeleteEvidence,
+  onDeleteDocument,
   onReorderDocuments,
   lkData,
   setLkData,
@@ -94,6 +97,21 @@ export function DossierStudioSidebar({
   const toggleGroup = (key: string) => {
     setOpenGroup((prev) => (prev === key ? null : key));
   };
+
+  const renderDeleteButton = (label: string, onDelete: () => void) => (
+    <button
+      type="button"
+      draggable={false}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (confirm(`Xóa ${label.trim()}? Không khôi phục được.`)) onDelete();
+      }}
+      className="hidden group-hover/row:flex shrink-0 p-0.5 rounded text-neutral-500 hover:text-red-400 hover:bg-red-500/10"
+      title="Xóa"
+    >
+      <Trash2 className="size-3.5" />
+    </button>
+  );
 
   const renderDocList = (docs: DbDossierDocument[], listMode: DossierMode) => {
     return (
@@ -153,7 +171,7 @@ export function DossierStudioSidebar({
               }}
               onClick={() => onSelectDossier(d.tag_code)}
               className={cn(
-                "w-full text-left px-2.5 py-1.5 transition-colors flex items-center justify-between text-xs cursor-grab active:cursor-grabbing select-none border-l-2",
+                "group/row w-full text-left px-2.5 py-1.5 transition-colors flex items-center justify-between text-xs cursor-grab active:cursor-grabbing select-none border-l-2",
                 isDragging && "opacity-40 bg-amber-500/10",
                 isDragOver &&
                   !isDragging &&
@@ -173,7 +191,7 @@ export function DossierStudioSidebar({
               </div>
               <span
                 className={cn(
-                  "font-mono text-[10px] px-1.5 py-0.5 rounded flex-shrink-0 transition-colors",
+                  "font-mono text-[10px] px-1.5 py-0.5 rounded flex-shrink-0 transition-colors group-hover/row:hidden",
                   isSelected
                     ? "bg-amber-400/20 text-amber-300 font-bold"
                     : "bg-white/5 text-neutral-400",
@@ -181,6 +199,9 @@ export function DossierStudioSidebar({
               >
                 {d.tag_code}
               </span>
+              {renderDeleteButton(`${d.tag_code} ${d.subject_name || ""}`, () =>
+                onDeleteDocument?.(d),
+              )}
             </div>
           );
         })}
@@ -362,7 +383,7 @@ export function DossierStudioSidebar({
                       key={item.id}
                       onClick={() => onSelectEvidence(item)}
                       className={cn(
-                        "w-full text-left px-2.5 py-1.5 transition-colors flex items-center justify-between text-xs cursor-pointer select-none border-l-2",
+                        "group/row w-full text-left px-2.5 py-1.5 transition-colors flex items-center justify-between text-xs cursor-pointer select-none border-l-2",
                         isSelected
                           ? "bg-amber-500/15 border-l-amber-400 text-amber-300 font-medium"
                           : "border-l-transparent text-neutral-300 hover:bg-white/[0.04] hover:text-white",
@@ -376,7 +397,7 @@ export function DossierStudioSidebar({
                       </div>
                       <span
                         className={cn(
-                          "font-mono text-[10px] px-1.5 py-0.5 rounded shrink-0 transition-colors",
+                          "font-mono text-[10px] px-1.5 py-0.5 rounded shrink-0 transition-colors group-hover/row:hidden",
                           isSelected
                             ? "bg-amber-400/20 text-amber-300 font-bold"
                             : "bg-white/5 text-neutral-400",
@@ -384,6 +405,10 @@ export function DossierStudioSidebar({
                       >
                         {item.code}
                       </span>
+                      {renderDeleteButton(
+                        `${item.code} ${item.title || ""}`,
+                        () => onDeleteEvidence?.(item.id),
+                      )}
                     </div>
                   );
                 })}
