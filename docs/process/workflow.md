@@ -9,7 +9,7 @@
 ## 1. Quy ước bắt buộc
 
 - Tiếng Việt cho tài liệu và trao đổi.
-- **Không tự `git push`.** Conventional Commits (`feat:`, `fix:`, `refactor:`, `perf:`, `test:`, `docs:`, `chore:`).
+- Git: tự commit khi xong task đã kiểm tra, chỉ stage đúng file của task, **không tự `git push`** ([`AGENTS.md`](../../AGENTS.md) mục 0 "Ngoại lệ Git").
 - Chỉ dùng **pnpm**.
 - Không `next/font/google` (§11); `import type` cho type (§12); không `autoFocus` / `.focus()` khi mở modal (§3).
 - Không sửa dữ liệu vụ án bằng SQL tay; dùng Studio.
@@ -55,7 +55,7 @@
 4. Diff tối thiểu; không đổi hành vi ngoài phạm vi.
 5. Đổi UI người chơi thấy → kiểm trên trình duyệt (1440×900 và 375×812).
 6. Cập nhật tài liệu theo ma trận Code-Doc Sync (`AGENTS.md` global §5) và `CHANGELOG.md`.
-7. Commit, không push. Báo cáo theo mẫu mục 8.
+7. Commit theo AGENTS.md mục 0 (stage từng file, không push). Báo cáo theo mẫu mục 8.
 
 ---
 

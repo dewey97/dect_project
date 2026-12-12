@@ -1,7 +1,17 @@
 # Detective Case System (dect_project) — Workspace Agent Guidelines
 
 > **Dự án: dect_project** — Hệ thống game trinh thám điều tra tương tác, hồ sơ chứng cứ vụ án, dữ liệu trên Supabase và biên tập qua Studio.
-> _Kế thừa toàn bộ quy tắc Global từ `D:\code_world\AGENTS.md` (Strict Git Commit, Proposal-First, Code-Doc Sync)._
+> _Kế thừa toàn bộ quy tắc Global từ `D:\code_world\AGENTS.md` (Proposal-First, Code-Doc Sync), trừ phần commit: dự án này dùng mục "Ngoại lệ Git" ngay dưới._
+
+---
+
+## 🔀 0. Ngoại lệ Git (đè lên Global §1 cho riêng dect_project, chốt 2026-12-12)
+
+- **Được tự commit** khi xong trọn một task có ý nghĩa và đã kiểm tra: `pnpm lint` sạch, spec/unit test liên quan pass. Không commit lắt nhắt (từng dòng, typo, file nháp).
+- **Chỉ stage file của task mình, ghi rõ từng đường dẫn** (`git add <file>`, `git rm`, `git mv`). Cấm `git add -A`, `git add .`, `git add -A <thư mục>`: nhiều session và chủ dự án sửa song song trong cùng checkout. Trước khi commit: `git status --short`, rồi `git diff --cached --stat` để chắc commit không lẫn file người khác.
+- File mình sửa mà session khác cũng đang sửa: không commit file đó, ghi trong báo cáo.
+- **Không bao giờ tự `git push`.** Chỉ push khi chủ dự án ra lệnh.
+- Message theo Conventional Commits (`feat:`, `fix:`, `refactor:`, `perf:`, `test:`, `docs:`, `chore:`).
 
 ---
 
@@ -29,23 +39,23 @@ Chỉ mục đầy đủ: [`docs/README.md`](docs/README.md). Trạng thái và 
 
 Việc chỉ "done" khi tài liệu ở cột phải khớp code. Chỉ sửa đúng file bị ảnh hưởng, không viết lại cả file.
 
-| Khi code thay đổi | Cập nhật |
-| :--- | :--- |
-| Thêm / xóa / đổi thư mục, file lớn | Cây thư mục: `docs/architecture/codebase_architecture.md` §1 |
-| Thêm / xóa / đổi quyền Route Handler (`app/api/**`) | Bảng route: `codebase_architecture.md` §2 |
-| Migration `db/schema/NN_*.sql`, bảng, RLS | `docs/architecture/database_schema.md`; type ở `lib/types/` |
-| Kind checkpoint, chấm điểm, `answer_config` | `codebase_architecture.md` §4, `docs/studio/authoring_guide.md`, `docs/studio/checkpoint_studio.md`; AGENTS.md §13 nếu đổi luật |
-| Tiến độ, mở bộ hồ sơ, key `localStorage` | `codebase_architecture.md` §5 |
-| Trường nhập trong Studio | Tài liệu Studio tương ứng trong `docs/studio/` |
-| Chơi nhóm, điện thoại, bản đồ | `group_play_realtime.md`, `phone_engine.md`, `vector_map_engine.md` |
-| Asset trong `public/` | `docs/cases/case_000/02_photos/ASSET_CATALOG.md` |
-| Biến môi trường | `.env.example`, `docs/architecture/technical_guide.md` |
-| CI/CD, Docker, VPS | `docs/ops/cicd_deployment.md` |
-| Font, màu, token UI | `docs/design/design_system.md` |
-| Bug khó / bài học | Bảng bài học `docs/process/workflow.md` §5.1 |
-| Nợ kỹ thuật mới hoặc đã trả | `docs/TECHDEBT.md` (mã #ID bất biến) |
-| Xong một việc trong ROADMAP / plan | `docs/ROADMAP.md`; plan xong thì `git mv` từ `docs/plans/` sang `docs/history/` và sửa link |
-| Mọi thay đổi người dùng thấy | `CHANGELOG.md` |
+| Khi code thay đổi                                   | Cập nhật                                                                                                                        |
+| :-------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------ |
+| Thêm / xóa / đổi thư mục, file lớn                  | Cây thư mục: `docs/architecture/codebase_architecture.md` §1                                                                    |
+| Thêm / xóa / đổi quyền Route Handler (`app/api/**`) | Bảng route: `codebase_architecture.md` §2                                                                                       |
+| Migration `db/schema/NN_*.sql`, bảng, RLS           | `docs/architecture/database_schema.md`; type ở `lib/types/`                                                                     |
+| Kind checkpoint, chấm điểm, `answer_config`         | `codebase_architecture.md` §4, `docs/studio/authoring_guide.md`, `docs/studio/checkpoint_studio.md`; AGENTS.md §13 nếu đổi luật |
+| Tiến độ, mở bộ hồ sơ, key `localStorage`            | `codebase_architecture.md` §5                                                                                                   |
+| Trường nhập trong Studio                            | Tài liệu Studio tương ứng trong `docs/studio/`                                                                                  |
+| Chơi nhóm, điện thoại, bản đồ                       | `group_play_realtime.md`, `phone_engine.md`, `vector_map_engine.md`                                                             |
+| Asset trong `public/`                               | `docs/cases/case_000/02_photos/ASSET_CATALOG.md`                                                                                |
+| Biến môi trường                                     | `.env.example`, `docs/architecture/technical_guide.md`                                                                          |
+| CI/CD, Docker, VPS                                  | `docs/ops/cicd_deployment.md`                                                                                                   |
+| Font, màu, token UI                                 | `docs/design/design_system.md`                                                                                                  |
+| Bug khó / bài học                                   | Bảng bài học `docs/process/workflow.md` §5.1                                                                                    |
+| Nợ kỹ thuật mới hoặc đã trả                         | `docs/TECHDEBT.md` (mã #ID bất biến)                                                                                            |
+| Xong một việc trong ROADMAP / plan                  | `docs/ROADMAP.md`; plan xong thì `git mv` từ `docs/plans/` sang `docs/history/` và sửa link                                     |
+| Mọi thay đổi người dùng thấy                        | `CHANGELOG.md`                                                                                                                  |
 
 Xóa code: xác nhận bằng đồ thị import từ route entry (`app/**/page|layout|route`), không bằng grep tên; rồi `grep` tên component/file trong `docs/`, `AGENTS.md`, `case_factory/` để gỡ mô tả cũ.
 
