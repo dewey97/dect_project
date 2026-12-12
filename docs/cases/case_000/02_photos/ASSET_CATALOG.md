@@ -22,7 +22,7 @@ public/
 │   ├── phone/                      # Tài nguyên giao diện điện thoại dùng chung (icons/)
 │   │   └── icons/
 │   └── pins/                       # Ghim các màu (pin-blue, pin-red, pin-brass...)
-├── models/                         # Mô hình 3D (.glb) phục vụ phòng điều tra 3D
+├── magnifier.glb                   # Mô hình kính lúp 3D của landing page (`landing-magnifier-model.tsx`)
 ├── textures/                       # Textures giấy kraft
 └── audio/                          # Âm thanh hiệu ứng & Voice thoại
 ```
@@ -82,10 +82,10 @@ public/
 | `corkboard_vertical_empty.jpg`          | Mặt bảng gỗ bần dọc trống để cắm ghim              | Bảng ghim án Boardgame (`/play/case_000/box`)                  |
 | `crime_scene_outline_bg.jpg`            | Hình nền hiện trường kẻ vệt phấn                   | Background màn hình phân tích hiện trường                      |
 | `mobile_evidence_board_bg.jpg`          | Hình nền tối ưu cho giao diện di động              | Bảng điều tra Mobile View                                      |
-| `ios7_wallpaper.jpg`                    | Hình nền màn hình khóa điện thoại tang vật         | Trình giả lập iPhone (`components/investigation/iphone`)       |
-| `detective_desk_ambient_vertical.jpg`   | Bàn điều tra góc dọc với ánh sáng đèn chụp ambient | Thử nghiệm bảng án khổ dọc (`app/(investigation)/board-stage`) |
-| `pure_cork_texture_vertical.jpg`        | Texture gỗ bần nguyên chất liền mạch khổ dọc       | Thử nghiệm bảng án khổ dọc (`app/(investigation)/board-stage`) |
-| `vintage_framed_corkboard_vertical.jpg` | Khung bảng gỗ bần viền gỗ vintage cổ điển khổ dọc  | Thử nghiệm bảng án khổ dọc (`app/(investigation)/board-stage`) |
+| `ios7_wallpaper.jpg`                    | Hình nền màn hình khóa điện thoại tang vật         | Chưa dùng trong code (điện thoại giả lập: `components/phone-engine/`)|
+| `detective_desk_ambient_vertical.jpg`   | Bàn điều tra góc dọc với ánh sáng đèn chụp ambient | Chưa dùng (trang thử nghiệm `board-stage` đã xóa) |
+| `pure_cork_texture_vertical.jpg`        | Texture gỗ bần nguyên chất liền mạch khổ dọc       | Chưa dùng (trang thử nghiệm `board-stage` đã xóa) |
+| `vintage_framed_corkboard_vertical.jpg` | Khung bảng gỗ bần viền gỗ vintage cổ điển khổ dọc  | Chưa dùng (trang thử nghiệm `board-stage` đã xóa) |
 
 ---
 

@@ -57,7 +57,7 @@ Không có lớp **Ngoại phạm** trong thẩm tra (đã bỏ). Minh oan một
 
 ## Chữ hiển thị theo vụ (cần dev)
 
-Hiện chữ "Thẩm tra", "Động cơ", "Mâu thuẫn", "Lời khai", "Kết luận" viết cứng trong giao diện (`components/investigation/board/add-suspect-modal.tsx` và 6 file khác). Bible khai báo `meta.ui_labels` cho từng vụ; khi dev xong, Studio đọc trường này. Trước đó, vụ dùng chữ khác vẫn thiết kế bình thường, ghi `needs_dev: ui_labels`.
+Hiện chữ "Động cơ", "Mâu thuẫn", "Lời khai", "Kết luận" viết cứng trong giao diện (`indictment-modal.tsx`, `diegetic-document-reader.tsx`, `dossier-canvas/surface.tsx` và form Studio). Loại câu thẩm tra nghi phạm đã bỏ 2026-12-12. Bible khai báo `meta.ui_labels` cho từng vụ; khi dev xong, Studio đọc trường này. Trước đó, vụ dùng chữ khác vẫn thiết kế bình thường, ghi `needs_dev: ui_labels`.
 
 ## Văn hóa và bối cảnh
 

@@ -65,7 +65,7 @@ Không thêm kiểu chữ mới ngoài bảng này; nội dung không nhỏ hơn
 
 ## 📱 4. Cấu Trúc Khung Thiết Bị & Điện Thoại Thu Giữ
 
-### Các Ứng Dụng Điện Thoại Mô Phỏng (`components/investigation/iphone/apps/`):
+### Các Ứng Dụng Điện Thoại Mô Phỏng (`components/phone-engine/apps/`):
 
 - **`PhoneApp` (`phone-app.tsx`):** Nhật ký cuộc gọi (`Recents` - Frame `22:582`) với đánh dấu cuộc gọi nhỡ màu đỏ (`#BA1A1A`) & Bàn phím số bấm gọi (`Keypad` - Frame `22:453`) nút tròn 75px, âm phím DTMF & nút gọi xanh (`#34C759`).
 - **`MessagesApp` (`messages-app.tsx`):** Danh sách hội thoại SMS (Frame `22:755`), parse tin nhắn đa dòng kèm tag `[CLUE: Tiêu đề | Phân tích]`, avatar tròn kèm badge chưa đọc.
@@ -127,7 +127,7 @@ Không thêm kiểu chữ mới ngoài bảng này; nội dung không nhỏ hơn
 Áp dụng trong `app/globals.css`:
 
 - **Dark Mode Workspace Scrollbar**: Thanh cuộn siêu mảnh ($6\text{ px}$), không nút bấm, nền trong suốt hoàn toàn, thanh trượt màu hổ phách mờ (`rgba(180, 130, 80, 0.35)`) và sáng lên khi hover.
-- **Paper Scrollbar (`.paper-scrollbar`, `[data-paper-modal]`)**: Dành riêng cho các modal tài liệu giấy cũ (`AddSuspectModal`, `FollowupQuestionModal`), sử dụng tông màu nâu gỗ đất cổ điển (`rgba(92, 64, 38, 0.3)`), hài hòa 100% với nền giấy kraft vàng.
+- **Paper Scrollbar (`.paper-scrollbar`, `[data-paper-modal]`)**: Dành cho modal nền giấy (hiện dùng ở `gameplay-guide-modal.tsx`), sử dụng tông màu nâu gỗ đất cổ điển (`rgba(92, 64, 38, 0.3)`), hài hòa 100% với nền giấy kraft vàng.
 
 ### 4. Hiệu Ứng Nhìn Qua Ổ Khoá — Landing 360 (`LandingScene360Showcase` + `LandingKeyholeModel`):
 

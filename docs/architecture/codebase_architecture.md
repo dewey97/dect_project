@@ -1,6 +1,6 @@
 # Kiến trúc codebase
 
-> Trạng thái code trên `main` sau đợt refactor SPEC-22 (2026-10-29). Kế hoạch và nhật ký đợt đó: [`history/2026-10-28_spec22_refactor_plan.md`](../history/2026-10-28_spec22_refactor_plan.md).
+> Trạng thái code trên `main`, rà lại 2026-12-12. Đợt refactor SPEC-22: [`history/2026-10-28_spec22_refactor_plan.md`](../history/2026-10-28_spec22_refactor_plan.md).
 > Setup, lệnh, quy ước: [`technical_guide.md`](technical_guide.md), [`../process/workflow.md`](../process/workflow.md). Bảng DB: [`database_schema.md`](database_schema.md).
 
 ---
@@ -19,7 +19,7 @@ components/
   auth/                  Menu người dùng
   investigation/
     board/               Bảng điều tra: main-investigation-canvas, canvas/ (state, model, pin-builder, modal), renderer/ (Canvas 2D), modal giải đố
-    evidence/            Khay hồ sơ, workspace single / canvas (+ canvas/: sidebar, cửa sổ nổi) / mobile, dossier-canvas/ (mặt bàn, toolbar, preset), trình đọc tài liệu, khám xét 360
+    evidence/            Khay hồ sơ, workspace canvas (+ canvas/: sidebar, cửa sổ nổi, reader panel) / mobile, dossier-canvas/ (mặt bàn, toolbar, preset), trình đọc tài liệu, khám xét 360
     physical/            Màn chơi bản hộp vật lý (UI 2.x): phiếu câu hỏi, sổ tay, màn lộ đáp án
     viewers/             Header, metadata, khôi phục của trình xem thiết bị
     room/                Chơi nhóm: RoomSyncProvider, modal phòng, thông báo, presence
@@ -62,14 +62,19 @@ deploy/ deploy.sh        Caddy, systemd; deploy.sh chạy tay trên VPS khi CI h
 
 ## 2. Route API
 
-| Route                                                                                                   | Quyền                     | Vai trò                                             |
-| :------------------------------------------------------------------------------------------------------ | :------------------------ | :-------------------------------------------------- |
-| `GET /api/checkpoints?caseId=`                                                                          | Công khai                 | Checkpoint đã lọc đáp án (service role + allowlist) |
-| `POST /api/checkpoints/verify`                                                                          | Công khai, 30 lần/phút/IP | Chấm một bài giải                                   |
-| `POST /api/scan-answer`                                                                                 | Công khai, 10 lần/phút/IP | Chấm lập luận bằng Gemini; tiêu chí đọc ở server    |
-| `GET /api/characters`, `/api/case-dossiers`, `/api/board-nodes`, `/api/phone-data/*`, `/api/map-vector` | Công khai                 | Dữ liệu vụ án đọc từ Supabase                       |
-| `POST /api/admin/map-vector`                                                                            | Admin                     | Lưu bản đồ                                          |
-| `/api/reinvestigation`, `/api/waitlist`, `/api/image-proxy`, `/api/audio-proxy`, `/api/health`          | Công khai                 | Khám xét 360, waitlist, proxy media, healthcheck    |
+| Route                                                                                                   | Quyền                     | Vai trò                                                           |
+| :------------------------------------------------------------------------------------------------------ | :------------------------ | :---------------------------------------------------------------- |
+| `GET /api/checkpoints?caseId=`                                                                          | Công khai                 | Checkpoint đã lọc đáp án (service role + allowlist)               |
+| `POST /api/checkpoints/verify`                                                                          | Công khai, 30 lần/phút/IP | Chấm một bài giải                                                 |
+| `POST /api/scan-answer`                                                                                 | Công khai, 10 lần/phút/IP | Chấm lập luận bằng Gemini; tiêu chí đọc ở server                  |
+| `GET /api/characters`, `/api/case-dossiers`, `/api/board-nodes`, `/api/phone-data/*`, `/api/map-vector` | Công khai                 | Dữ liệu vụ án đọc từ Supabase                                     |
+| `GET /api/phone-data/apps`                                                                              | Công khai                 | Danh sách app trên điện thoại của vụ                              |
+| `POST /api/admin/map-vector`                                                                            | Admin                     | Lưu bản đồ                                                        |
+| `POST /api/admin/upload`                                                                                | Admin                     | Upload ảnh/âm thanh/video lên Supabase Storage                    |
+| `/api/rooms/{create,join,enter,reconnect,leave,host,phase,progress,conclusion,state}`                   | Token người chơi, giới hạn nhập sai theo IP | Chơi nhóm v3 ([`group_play_realtime.md`](group_play_realtime.md)) |
+| `POST /api/checkout`, `GET /api/orders/[orderCode]`, `GET /api/ownership`, `POST /api/box/redeem`       | Đăng nhập                 | Mua bản online (PayOS), trạng thái đơn, quyền sở hữu, đổi mã hộp  |
+| `POST /api/payments/payos/webhook`                                                                      | PayOS (ký checksum)       | Xác nhận thanh toán                                               |
+| `/api/reinvestigation`, `/api/waitlist`, `/api/image-proxy`, `/api/audio-proxy`, `/api/health`          | Công khai                 | Khám xét 360, waitlist, proxy media, healthcheck                  |
 
 ---
 
@@ -94,7 +99,7 @@ Gameplay ◄── /api/* (Route Handler) ◄───────────�
 
 - Bảng `case_checkpoints`; `kind` quyết định shape của `answer_config` (JSONB).
 - Parser duy nhất: `parseCheckpointConfig()` trong [`lib/checkpoints/kinds.ts`](../../lib/checkpoints/kinds.ts). Studio validate, server chấm đều dùng parser này.
-- Kind: `phone_lookup`, `suspect_interrogation` (2 lớp: động cơ, mâu thuẫn), `indictment`, `epilogue`, và nhóm câu hỏi một đáp án `followup | choice | code | time | text` (`isAnswerKind()`).
+- Kind (`CHECKPOINT_KINDS`): `phone_lookup`, `indictment`, `epilogue`, và nhóm câu hỏi `choice | code | time | text | name_list | ai_text | name_evidence` (`isAnswerKind()`). `suspect_interrogation` và `followup` đã bỏ 2026-12-12 (AGENTS.md §13); constraint `kind` trong DB chưa đổi.
 - Model runtime phía client: `Checkpoint` (`lib/types/case.ts`), tạo bởi `toRuntimeCheckpoint()` (`lib/checkpoints/runtime.ts`). Model này **không có đáp án**.
 
 ### 4.2. Chấm điểm (chỉ server)
@@ -105,16 +110,10 @@ Modal ──verifyCheckpointOnServer()──► POST /api/checkpoints/verify ─
   └── lỗi mạng: báo "thử lại", không tự chấm
 ```
 
-- `/api/checkpoints` lọc `answer_config` theo allowlist (`lib/checkpoints/public-checkpoint.ts`): giữ `options`, nhãn ô nhập, `availableEvidences`, `epilogueStories`, `unlocksDossier`, `photoCodes`, cờ `hasMotive` / `hasContradiction`. Bỏ mọi đáp án và cột `ai_*`.
-- Thẩm tra nghi phạm gửi từng lớp (`motiveCodes` hoặc `contradictionCodes`); server chỉ chấm lớp được gửi.
+- `/api/checkpoints` lọc `answer_config` theo allowlist (`lib/checkpoints/public-checkpoint.ts`): giữ `options`, nhãn ô nhập, `availableEvidences`, `epilogueStories`, `unlocksDossier`, `photoCodes`. Bỏ mọi đáp án và cột `ai_*`.
 - Mã chứng cứ: phải đủ mã bắt buộc và không có mã ngoài tập `bắt buộc + bổ trợ` (AGENTS.md §13).
 - So khớp tên tiếng Việt: một hàm `isVietnameseTextMatch()` (`lib/checkpoints/name-match.ts`).
-- Lập luận AI: client gửi `{ caseId, checkpointId, category, suspect, answer }`; server dựng tiêu chí ở `lib/ai/suspect-interrogation-context.ts`:
-  - Bối cảnh: `motiveContext` / `contradictionContext` theo hạng mục, nếu trống thì `ai_context`.
-  - Ví dụ đạt/trượt: `answer_config.motiveValidCases` / `motiveInvalidCases` / `contradictionValidCases` / `contradictionInvalidCases`. Hạng mục chưa có ví dụ riêng thì dùng `ai_valid_cases` / `ai_invalid_cases` cũ dùng chung.
-  - Bỏ trống lập luận: trượt nếu checkpoint có bối cảnh do GM biên soạn, đạt nếu không có.
-  - Chỉ dẫn chấm gửi qua `systemInstruction`; câu trả lời đi riêng trong `contents`, bọc trong `<cau_tra_loi>`, prompt coi đó là dữ liệu, không phải lệnh.
-  - Client chỉ cho qua khi server lỗi 5xx (Gemini hết quota, mạng). Lỗi 429 hoặc 4xx đều tính là trượt.
+- Lập luận AI (`ai_text`): server chấm bằng Gemini qua `lib/ai/checkpoint-ai-grader.ts`, tiêu chí đọc ở server. Chỉ dẫn chấm gửi qua `systemInstruction`; câu trả lời bọc trong `<cau_tra_loi>`, coi là dữ liệu, không phải lệnh.
 - Mã bypass (`0`, `000`, `admin`, `doc_000`...): chỉ có hiệu lực khi `NODE_ENV !== "production"` hoặc người gửi có session admin.
 - Migration 48 bỏ quyền `anon` đọc bảng gốc `case_checkpoints`. Chạy sau khi deploy code này.
 
@@ -124,10 +123,9 @@ Modal ──verifyCheckpointOnServer()──► POST /api/checkpoints/verify ─
 
 - Lưu ở `localStorage` qua `caseStorageKey(caseId, key)`. `case_000` giữ key không tiền tố; vụ khác `<slug>::<key>`. Reset: `clearCaseProgress()`.
 - Nguồn tiến trình: `solved_checkpoints` (mảng `checkpoint_id` đã giải). Câu hỏi đang mở suy ra từ mảng này cộng `depends_on` ([`lib/progress/question-flow.ts`](../../lib/progress/question-flow.ts), cổng AND, tiền đề không tồn tại bị bỏ qua). Phòng chơi nhóm dùng `RoomInvestigationState.completedCheckpoints`.
-- Key khác: `canvas_suspects` (bản nháp chứng cứ đã chọn), `followup_<nghi phạm>`, `indictment_culprit`, `unlocked_dossiers`.
-- Key kiểu cũ `phone_solved`, `investigated_suspects`, `solved_followups`, `indictment_solved` (và trường phòng `phoneSolved`, `investigatedSuspects`, `solvedFollowups`, `indictmentSolved`) vẫn được một số modal ghi và đọc. `useInvestigationState` gộp một chiều chúng vào `solved_checkpoints` khi tải (`migrateLegacyProgress`), nên tiến độ của người chơi cũ không mất.
-- Chơi nhóm (hiện trạng): `RoomSyncProvider` (`components/investigation/room/room-sync-context.tsx`) đồng bộ `RoomInvestigationState`. Kênh `room:<mã>`: presence (key = `deviceId`), broadcast `STATE_PATCH` và `DETECTIVE_PING`, cộng `postgres_changes` trên `game_rooms`. Mã phòng sinh ở client (`room-modal.tsx`). Client tự đọc, tạo và ghi `game_rooms`; chưa có Route Handler, phase, Host hay phòng chờ.
-- Chơi nhóm (kế hoạch đã chốt 2026-11-05): QR chung → Tạo/Vào phòng → phòng chờ → intro đồng bộ → điều tra → kết luận. Spec và danh sách chỗ code lệch spec: [`group_play_realtime.md`](group_play_realtime.md) Phần 8.2.
+- Key khác: `indictment_culprit`, `unlocked_dossiers`. Danh sách key xóa khi reset: `lib/investigation/storage.ts`.
+- Key kiểu cũ `phone_solved`, `indictment_solved` (và trường phòng `phoneSolved`, `indictmentSolved`): `useInvestigationState` gộp một chiều vào `solved_checkpoints` khi tải (`migrateLegacyProgress`). Tiến độ cũ theo nghi phạm / câu hỏi phụ không còn được chuyển đổi.
+- Chơi nhóm v3: phòng tạo và quản lý ở server qua `/api/rooms/*` (`lib/rooms/server.ts`, mã phòng sinh ở server, token người chơi băm lưu DB). `RoomSyncProvider` (`components/investigation/room/room-sync-context.tsx`) giữ `RoomInvestigationState` phía client. Luồng: QR chung → Tạo/Vào phòng → phòng chờ → intro đồng bộ → điều tra → kết luận. Spec: [`group_play_realtime.md`](group_play_realtime.md).
 
 ### 5.1. Mở bộ hồ sơ
 
@@ -137,7 +135,7 @@ Nguồn: [`lib/progress/case-progress.ts`](../../lib/progress/case-progress.ts).
 2. Server chấm đúng một checkpoint có `unlocksDossier` → `client-verify.ts` gọi `unlockDossiers()`. Giá trị khớp `dossier_key` hoặc `title` (không dấu, không phân biệt hoa thường).
 3. Cáo trạng đúng → mở mọi bộ còn lại.
 4. Phase = slot lớn nhất đang mở (`getUnlockedPhase()`). Khay hồ sơ web và app Ảnh dùng chung.
-5. Phòng chơi nhóm đồng bộ `unlockedDossiers`. Tiến độ cũ dựng lại từ câu hỏi phụ / tra SĐT đã giải (`use-investigation-state.ts`).
+5. Phòng chơi nhóm đồng bộ `unlockedDossiers`.
 
 ---
 
@@ -147,7 +145,7 @@ Nguồn: [`lib/progress/case-progress.ts`](../../lib/progress/case-progress.ts).
 - Renderer: `HeroInteractive` (`components/investigation/board/renderer/`), Canvas 2D.
 - Vị trí ghim: `boardgame_pins` (desktop + `mobile_x/mobile_y`).
 - Danh sách nút ẩn `[data-pin-id]` phục vụ bàn phím, trình đọc màn hình và E2E. Không xóa.
-- Modal giải đố: `board/canvas/canvas-modals.tsx`. Chế độ `/play/<case_id>/board`: `single` (mặc định) hoặc `canvas` (bàn hồ sơ tự do, `dossier-canvas-board.tsx`).
+- Modal giải đố: `board/canvas/canvas-modals.tsx`. Desktop: `canvas-investigation-workspace.tsx` (bàn hồ sơ tự do, `dossier-canvas-board.tsx`); mobile: `mobile-investigation-workspace.tsx`. Workspace `single` đã bỏ (`b983364`).
 
 ---
 
@@ -155,6 +153,6 @@ Nguồn: [`lib/progress/case-progress.ts`](../../lib/progress/case-progress.ts).
 
 Xem [`../TECHDEBT.md`](../TECHDEBT.md) và [`../ROADMAP.md`](../ROADMAP.md). Điểm kiến trúc đáng chú ý:
 
-- File > 1.000 dòng: `dossier-canvas-board.tsx` (~1.300), `checkpoint-studio-client.tsx` (~1.370), `map-studio-client.tsx` (1.400), `dossier-studio-client.tsx` (1.240), `render-scene.ts`, `room-sync-context.tsx`, `pin-builder.ts`, `add-suspect-modal.tsx`; `messages-editor.tsx` đã xuống 600 dòng. Đợt 2026-11-06 đã tách phần JSX (toolbar, mặt bàn, inspector, cửa sổ nổi); đã tách hook theme, sticky note (dossier canvas), sidebar, sơ đồ luồng (Checkpoint Studio); còn lại là pan/zoom, kéo thả, tìm kiếm, lưu.
+- File > 1.000 dòng: `dossier-canvas-board.tsx` (~1.300), `checkpoint-studio-client.tsx` (~1.370), `map-studio-client.tsx` (1.400), `dossier-studio-client.tsx` (1.240), `render-scene.ts`, `room-sync-context.tsx`, `pin-builder.ts`; `messages-editor.tsx` đã xuống 600 dòng. Đợt 2026-11-06 đã tách phần JSX (toolbar, mặt bàn, inspector, cửa sổ nổi); đã tách hook theme, sticky note (dossier canvas), sidebar, sơ đồ luồng (Checkpoint Studio); còn lại là pan/zoom, kéo thả, tìm kiếm, lưu.
 - `pin-builder.ts` còn so khớp key bố cục cũ `c0-pin-*`.
 - ~25 key tiến độ rời trong `localStorage`; chưa gom về một object.

@@ -14,7 +14,7 @@ docs/
   design/              Design system, Figma
   product/             License, mô hình kinh doanh, xếp hạng
   cases/<case_id>/     Kịch bản, gameplay, tư liệu gốc của từng vụ
-  plans/               Kế hoạch chưa thực hiện
+  plans/               Kế hoạch chưa thực hiện (xong thì chuyển sang history/)
   history/             Kế hoạch đã xong, audit, backup (chỉ đọc)
 ```
 
@@ -28,7 +28,7 @@ docs/
 | [`architecture/codebase_architecture.md`](architecture/codebase_architecture.md) | Cây thư mục, route API, luồng dữ liệu, mô hình checkpoint, chấm điểm server, tiến độ và mở bộ hồ sơ, bảng điều tra                              |
 | [`architecture/technical_guide.md`](architecture/technical_guide.md)             | Setup, stack Next.js 16, quy chuẩn code                                                                                                         |
 | [`architecture/database_schema.md`](architecture/database_schema.md)             | Bảng Supabase, RLS, migration                                                                                                                   |
-| [`architecture/group_play_realtime.md`](architecture/group_play_realtime.md)     | Chơi nhóm: luồng QR chung → phòng chờ → phase, quyền Host, lưu phòng (spec v3, chưa implement)                                                  |
+| [`architecture/group_play_realtime.md`](architecture/group_play_realtime.md)     | Chơi nhóm v3: luồng QR chung → phòng chờ → phase, quyền Host, lưu phòng (đang chạy production)                                                  |
 | [`architecture/phone_engine.md`](architecture/phone_engine.md)                   | Điện thoại giả lập dùng chung mọi vụ                                                                                                            |
 | [`architecture/vector_map_engine.md`](architecture/vector_map_engine.md)         | Bản đồ vector thế giới và Map Studio                                                                                                            |
 | [`studio/authoring_guide.md`](studio/authoring_guide.md)                         | Chức năng, trường, luồng dựng vụ mới; luật mở bộ hồ sơ                                                                                          |
@@ -71,11 +71,13 @@ Asset dùng lúc chạy game nằm ở `public/` và phải có trong `ASSET_CAT
 
 ## Kế hoạch và lịch sử
 
-| Tài liệu                                                                                             | Trạng thái                 |
-| :--------------------------------------------------------------------------------------------------- | :------------------------- |
-| [`plans/2026-10-25_live_cursor_group_play.md`](plans/2026-10-25_live_cursor_group_play.md)           | Chưa giao                  |
-| [`plans/2026-11-27_question_flow_plan.md`](plans/2026-11-27_question_flow_plan.md) | Flow câu hỏi: code xong, chờ áp migration 55 |
-| [`history/2026-10-28_spec22_refactor_plan.md`](history/2026-10-28_spec22_refactor_plan.md)           | Refactor SPEC-22, đã xong  |
-| [`history/2026-10-28_worktree_plan_v6.md`](history/2026-10-28_worktree_plan_v6.md)                   | Plan B26/B27, đã xong      |
-| [`history/2026-10-28_audit_db_studio_structure.md`](history/2026-10-28_audit_db_studio_structure.md) | Audit DB/Studio, đã xử lý  |
+| Tài liệu | Trạng thái |
+| :--- | :--- |
+| [`plans/2026-10-25_live_cursor_group_play.md`](plans/2026-10-25_live_cursor_group_play.md) | Chưa làm |
+| [`history/2026-11-27_question_flow_plan.md`](history/2026-11-27_question_flow_plan.md) | Flow câu hỏi: đã code; sau đó bỏ thẩm tra nghi phạm và câu hỏi phụ (2026-12-12) |
+| [`history/2026-11-05_payment_checkout.md`](history/2026-11-05_payment_checkout.md) | Thanh toán PayOS: đã code, việc còn lại ở ROADMAP #17 |
+| [`history/2026-11-05_group_play_v3_implementation.md`](history/2026-11-05_group_play_v3_implementation.md) | Chơi nhóm v3: đã deploy |
+| [`history/2026-10-28_spec22_refactor_plan.md`](history/2026-10-28_spec22_refactor_plan.md) | Refactor SPEC-22, đã xong |
+| [`history/2026-10-28_worktree_plan_v6.md`](history/2026-10-28_worktree_plan_v6.md) | Plan B26/B27, đã xong |
+| [`history/2026-10-28_audit_db_studio_structure.md`](history/2026-10-28_audit_db_studio_structure.md) | Audit DB/Studio, đã xử lý |
 | `history/backups/`                                                                                   | Backup JSON dữ liệu đã xóa |

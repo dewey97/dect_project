@@ -50,9 +50,9 @@ Thư mục: `docs/cases/case_000/01_design/figma_refs/`
 - `messages.png` (95 KB) - Render thực tế danh sách tin nhắn.
 
 ### C. Các Tool Scripts Tự Động Hóa
-- `scripts/archive/inspect_all_frames.js`: Script phân tích typography, colors, layout mode của cả 4 frames.
-- `scripts/archive/find_parent_frame.js`: Script tra cứu phân cấp cây Frame của file Figma.
-- `scripts/archive/download_figma_refs.js`: Script gọi endpoint `/v1/images/` để tải ảnh PNG render trực tiếp từ cloud Figma.
+- `scripts/archive/inspect_all_frames.js` (đã xóa, xem lịch sử git): Script phân tích typography, colors, layout mode của cả 4 frames.
+- `scripts/archive/find_parent_frame.js` (đã xóa): Script tra cứu phân cấp cây Frame của file Figma.
+- `scripts/archive/download_figma_refs.js` (đã xóa): Script gọi endpoint `/v1/images/` để tải ảnh PNG render trực tiếp từ cloud Figma.
 
 ---
 
@@ -93,10 +93,10 @@ Thư mục: `docs/cases/case_000/01_design/figma_refs/`
 
 1. **Khởi tạo / Tái cấu trúc các Components**:
    - ✅ **Màn hình Khóa (`LockScreen`)**: Đã cập nhật component sử dụng ảnh nền biển sóng, đồng hồ font weight 200 (80px), widget trình phát nhạc mini `Ocean Waves Ambient`, thanh vuốt mở khóa `› slide to unlock`, và lối tắt máy ảnh.
-   - ✅ **Ứng dụng Điện thoại (`components/investigation/iphone/apps/phone-app.tsx`)**:
+   - ✅ **Ứng dụng Điện thoại (`components/phone-engine/apps/phone-app.tsx`)**:
      - Tab 1: **Recents (Nhật ký cuộc gọi)** dựa trên Frame `22:582` với số màu đỏ cho cuộc gọi nhỡ (`#BA1A1A`), danh bạ, thời lượng và ghi chú thoại.
      - Tab 3: **Keypad (Bàn phím số)** dựa trên Frame `22:453` với phím tròn 75px, âm thanh bấm phím và nút gọi xanh (`#34C759`).
-   - ✅ **Ứng dụng Tin nhắn (`components/investigation/iphone/apps/messages-app.tsx`)**:
+   - ✅ **Ứng dụng Tin nhắn (`components/phone-engine/apps/messages-app.tsx`)**:
      - Màn hình danh sách hội thoại dựa trên Frame `22:755` với thanh tìm kiếm, row item 86px, badge số tin chưa đọc, mũi tên chevron `>`.
 2. **Kiểm tra tỷ lệ responsive**:
    - ✅ Đã sử dụng container tỷ lệ chuẩn `375 / 667` bên trong khung mô phỏng iPhone 6, đảm bảo không bị méo mó trên mọi độ phân giải.

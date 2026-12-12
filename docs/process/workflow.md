@@ -106,8 +106,8 @@
 3. Chạy migration đang chờ (xem [`../ROADMAP.md`](../ROADMAP.md)).
 4. Smoke test production:
    - `/play/case_000/board`: intro → bàn điều tra → tra SĐT → mở điện thoại nạn nhân.
-   - Thẩm tra 2 lớp một nghi phạm → câu hỏi phụ → bộ hồ sơ tương ứng mở trong khay.
-   - Cáo trạng sai bị từ chối, đúng thì kết án; hậu án có nội dung.
+   - Trả lời đúng một câu có `unlocksDossier` → bộ hồ sơ tương ứng mở trong khay; câu tiếp theo theo `depends_on` hiện ra.
+   - Kết luận sai bị từ chối, đúng thì kết án; hậu án có nội dung.
    - Gõ `000` vào ô trả lời khi chưa đăng nhập admin → bị từ chối.
    - `GET /api/checkpoints?caseId=case_000` không chứa `correctAnswer`, `validAnswers`, `validSuspects`, `ai_context`.
    - `/studio/checkpoints?case=case_000`: chọn checkpoint, sửa thử rồi hoàn tác.

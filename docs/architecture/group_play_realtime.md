@@ -1,7 +1,7 @@
 # Đặc Tả Hệ Thống Chơi Nhóm Đồng Bộ (Group Play Realtime Specification)
 
 > **Tài liệu Kỹ thuật Tầng 1 (Technical Spec #11)**
-> **Trạng thái:** v3 đã implement trên nhánh `claude/group-play-v3-5791c0` (2026-11-05), chờ chạy migration 51/52 và deploy. Điểm số, xếp hạng còn chờ Phần 9.2
+> **Trạng thái:** v3 chạy trên production từ 2026-11-05 (migration 51, 52 đã chạy). Còn chờ: điểm số và xếp hạng (Phần 9.2), E2E `e2e/group-play-v3.spec.ts` cần DB E2E riêng.
 > **Cập nhật lần cuối:** 2026-11-05
 > **Tài liệu liên quan:** [`license_access.md`](../product/license_access.md), [`license_technical.md`](../product/license_technical.md), [`database_schema.md`](database_schema.md), [`rating_leaderboard.md`](../product/rating_leaderboard.md)
 
@@ -62,7 +62,7 @@ Nhóm người chơi cùng điều tra một vụ án trên nhiều thiết bị
 - Bấm vào một vụ án: chuyển sang trang vụ án `/cases/<case_id>` (mua bản online, đặt hộp, kích hoạt mã hộp, trạng thái sở hữu), rồi mới vào màn vào game.
 - Người quét QR trên hộp **bỏ qua landing**, vào trang vụ án với mã hộp điền sẵn.
 
-> Cập nhật 2026-11-06 (sở hữu và chặn vào game): khi bật `PLAY_GATING_ENABLED`, Host phải sở hữu vụ án (mua online hoặc kích hoạt mã hộp, cần đăng nhập). Người vào phòng qua mã/QR phòng không cần mua và không cần tài khoản. Có hộp: tạo phòng miễn phí; chỉ có bản online: trừ 1 lượt nhóm mỗi phòng. Chi tiết: [`plans/2026-11-05_payment_checkout.md`](../plans/2026-11-05_payment_checkout.md) mục Flow.
+> Cập nhật 2026-11-06 (sở hữu và chặn vào game): khi bật `PLAY_GATING_ENABLED`, Host phải sở hữu vụ án (mua online hoặc kích hoạt mã hộp, cần đăng nhập). Người vào phòng qua mã/QR phòng không cần mua và không cần tài khoản. Có hộp: tạo phòng miễn phí; chỉ có bản online: trừ 1 lượt nhóm mỗi phòng. Chi tiết: [`history/2026-11-05_payment_checkout.md`](../history/2026-11-05_payment_checkout.md) mục Flow.
 
 ### 2.3. Giai đoạn 2 — Màn vào game
 
@@ -365,7 +365,7 @@ Phòng `dormant` (7 ngày không hoạt động) đương nhiên đã có `unran
 
 ### 8.2. Lỗi của bản v1 và cách đã sửa (2026-11-05)
 
-Bản v1 (`room-sync-context.tsx` trước commit `73e810d`) lệch spec ở các điểm dưới. Code v3 trên nhánh `claude/group-play-v3-5791c0` đã sửa; có hiệu lực trên production sau khi chạy migration 51, deploy, rồi chạy migration 52. Kế hoạch và tiến độ: [`plans/2026-11-05_group_play_v3_implementation.md`](../plans/2026-11-05_group_play_v3_implementation.md).
+Bản v1 (`room-sync-context.tsx` trước commit `73e810d`) lệch spec ở các điểm dưới. Code v3 trên nhánh `claude/group-play-v3-5791c0` đã sửa; có hiệu lực trên production sau khi chạy migration 51, deploy, rồi chạy migration 52. Kế hoạch và tiến độ: [`history/2026-11-05_group_play_v3_implementation.md`](../history/2026-11-05_group_play_v3_implementation.md).
 
 | Lỗi v1                                                          | Đã sửa                                                                                                                          |
 | :-------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------ |

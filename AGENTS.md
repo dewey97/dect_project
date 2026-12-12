@@ -25,6 +25,30 @@ Chỉ mục đầy đủ: [`docs/README.md`](docs/README.md). Trạng thái và 
   - Sản phẩm: [`docs/product/`](docs/product/) (license, mô hình kinh doanh, tài chính, xếp hạng)
 - **📦 Kế hoạch và lịch sử**: [`docs/plans/`](docs/plans/) (chưa thực hiện), [`docs/history/`](docs/history/) (đã xong, chỉ đọc)
 
+### Ma trận đồng bộ code → tài liệu (bản cụ thể của global §5)
+
+Việc chỉ "done" khi tài liệu ở cột phải khớp code. Chỉ sửa đúng file bị ảnh hưởng, không viết lại cả file.
+
+| Khi code thay đổi | Cập nhật |
+| :--- | :--- |
+| Thêm / xóa / đổi thư mục, file lớn | Cây thư mục: `docs/architecture/codebase_architecture.md` §1 |
+| Thêm / xóa / đổi quyền Route Handler (`app/api/**`) | Bảng route: `codebase_architecture.md` §2 |
+| Migration `db/schema/NN_*.sql`, bảng, RLS | `docs/architecture/database_schema.md`; type ở `lib/types/` |
+| Kind checkpoint, chấm điểm, `answer_config` | `codebase_architecture.md` §4, `docs/studio/authoring_guide.md`, `docs/studio/checkpoint_studio.md`; AGENTS.md §13 nếu đổi luật |
+| Tiến độ, mở bộ hồ sơ, key `localStorage` | `codebase_architecture.md` §5 |
+| Trường nhập trong Studio | Tài liệu Studio tương ứng trong `docs/studio/` |
+| Chơi nhóm, điện thoại, bản đồ | `group_play_realtime.md`, `phone_engine.md`, `vector_map_engine.md` |
+| Asset trong `public/` | `docs/cases/case_000/02_photos/ASSET_CATALOG.md` |
+| Biến môi trường | `.env.example`, `docs/architecture/technical_guide.md` |
+| CI/CD, Docker, VPS | `docs/ops/cicd_deployment.md` |
+| Font, màu, token UI | `docs/design/design_system.md` |
+| Bug khó / bài học | Bảng bài học `docs/process/workflow.md` §5.1 |
+| Nợ kỹ thuật mới hoặc đã trả | `docs/TECHDEBT.md` (mã #ID bất biến) |
+| Xong một việc trong ROADMAP / plan | `docs/ROADMAP.md`; plan xong thì `git mv` từ `docs/plans/` sang `docs/history/` và sửa link |
+| Mọi thay đổi người dùng thấy | `CHANGELOG.md` |
+
+Xóa code: xác nhận bằng đồ thị import từ route entry (`app/**/page|layout|route`), không bằng grep tên; rồi `grep` tên component/file trong `docs/`, `AGENTS.md`, `case_factory/` để gỡ mô tả cũ.
+
 ---
 
 ## 🕵️ 1. Cấu trúc Kiến trúc & Tính Nhất Quán của Dự Án
@@ -73,7 +97,7 @@ Nguồn dữ liệu duy nhất của vụ án là **Supabase**; nơi biên tập
   - Toàn bộ ảnh tài liệu gốc, ảnh minh họa biên bản, storyboard, moodboard, ảnh tham khảo điều tra, file âm thanh gốc, bản nháp, test renders (ví dụ: `test_notes_archive/`) **BẮT BUỘC PHẢI ĐƯỢC LƯU TRONG `docs/cases/<case_id>/`**.
   - **Tuyệt đối CẤM** đẩy các tài liệu nghiên cứu, file ảnh nháp hoặc asset thô chưa qua tối ưu vào `public/`.
 - **`public/` (Chỉ dành riêng cho Client Production Runtime)**:
-  - Thư mục `public/` chỉ chứa các file tĩnh được client app tải trực tiếp khi chạy game (đã tối ưu dung lượng, đặt đúng danh mục: `public/brand/`, `public/images/cases/<case_id>/`, `public/documents/<case_id>/`, `public/models/`, `public/audio/`).
+  - Thư mục `public/` chỉ chứa các file tĩnh được client app tải trực tiếp khi chạy game (đã tối ưu dung lượng, đặt đúng danh mục: `public/brand/`, `public/images/cases/<case_id>/`, `public/documents/<case_id>/`, `public/audio/`, `public/textures/`; mô hình `.glb` của landing đặt ở gốc `public/`).
   - Mọi asset mới đưa vào `public/` phải có mục đích sử dụng cụ thể trong mã nguồn UI và được đăng ký trong [`docs/cases/case_000/02_photos/ASSET_CATALOG.md`](docs/cases/case_000/02_photos/ASSET_CATALOG.md).
 
 ---
