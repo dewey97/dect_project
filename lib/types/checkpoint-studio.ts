@@ -1,5 +1,7 @@
 import type { DbCaseCheckpoint, BoardConfig } from "./database";
 import { slugifyVietnamese, asStringArray, cleanList } from "@/lib/utils/text";
+import type { MultiField } from "@/lib/checkpoints/grading-rules";
+import { parseMultiFields } from "@/lib/checkpoints/kinds";
 
 /**
  * Checkpoint Studio (Admin) — model biên tập có cấu trúc.
@@ -83,6 +85,10 @@ export interface EvidencePickerConfig {
   validNames?: string[];
   nameLabel?: string;
   evidenceLabel?: string;
+  /** Câu "Nhiều ô" (`kind = multi`). */
+  fields?: MultiField[];
+  /** Câu kết thúc vụ (Kết luận): giải xong mở Hậu án. */
+  endsCase?: boolean;
 }
 
 export interface CheckpointStudioDraft {
@@ -194,6 +200,10 @@ function parseConfig(
 ): EvidencePickerConfig {
   const source = raw ?? {};
   return {
+    ...(Array.isArray(source.fields)
+      ? { fields: parseMultiFields(source.fields) }
+      : {}),
+    ...(source.endsCase === true ? { endsCase: true } : {}),
     validSuspects: asStringArray(source.validSuspects),
     validMotives: asStringArray(source.validMotives),
     requiredEvidenceIds: asStringArray(source.requiredEvidenceIds),
@@ -419,6 +429,20 @@ export function toRowPayload(
       ...(draft.answerConfig.evidenceLabel?.trim()
         ? { evidenceLabel: draft.answerConfig.evidenceLabel.trim() }
         : {}),
+      ...(Array.isArray(draft.answerConfig.fields) &&
+      draft.answerConfig.fields.length > 0
+        ? {
+            fields: draft.answerConfig.fields.map((f) => ({
+              ...f,
+              id: f.id.trim(),
+              label: f.label.trim(),
+              answers: cleanList(f.answers),
+              optional: cleanList(f.optional || []),
+              options: cleanList(f.options || []),
+            })),
+          }
+        : {}),
+      ...(draft.answerConfig.endsCase ? { endsCase: true } : {}),
       ...(Array.isArray(draft.answerConfig.aiInputs) &&
       draft.answerConfig.aiInputs.length > 0
         ? {

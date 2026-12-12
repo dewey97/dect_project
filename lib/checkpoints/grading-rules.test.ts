@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  gradeMulti,
   gradeNameEvidence,
   gradeNameList,
   matchChoice,
@@ -131,4 +132,55 @@ test("matchChoice: nhiều đáp án đúng phải chọn đủ và không thừ
   assert.equal(matchChoice(["Tùng"], correct, options), false);
   assert.equal(matchChoice(["Tùng", "Khang", "Mai"], correct, options), false);
   assert.equal(matchChoice([], correct, options), false);
+});
+
+const MULTI_FIELDS = [
+  { id: "suspect", label: "Bị can", type: "name" as const, answers: ["Lê Thanh Tùng|Tùng"], isCulprit: true },
+  { id: "motive", label: "Động cơ", type: "text" as const, answers: ["tài chính"], matchMode: "contains" as const },
+  { id: "selectedCodes", label: "Mã", type: "evidence" as const, answers: ["D06"], optional: ["D05"] },
+];
+
+test("multi: mọi ô đúng thì đúng, trả hung thủ từ ô isCulprit", () => {
+  const r = gradeMulti(
+    MULTI_FIELDS,
+    { suspect: "tung", motive: "Mâu thuẫn tài chính (lợi ích)", selectedCodes: "d06, D05" },
+    exactCodeMatch,
+  );
+  assert.equal(r.correct, true);
+  assert.equal(r.culprit, "Lê Thanh Tùng|Tùng");
+  assert.deepEqual(r.wrongFieldIds, []);
+});
+
+test("multi: báo đúng ô sai; mã thừa là sai", () => {
+  const r = gradeMulti(
+    MULTI_FIELDS,
+    { suspect: "Huy", motive: "tài chính", selectedCodes: "D06 A01" },
+    exactCodeMatch,
+  );
+  assert.equal(r.correct, false);
+  assert.deepEqual(r.wrongFieldIds, ["suspect", "selectedCodes"]);
+});
+
+test("multi: ô chưa có đáp án hoặc không có ô nào thì chặn (fail-closed)", () => {
+  assert.equal(gradeMulti([], {}, exactCodeMatch).correct, false);
+  assert.equal(
+    gradeMulti([{ id: "a", label: "A", type: "text", answers: [] }], { a: "x" }, exactCodeMatch).correct,
+    false,
+  );
+});
+
+test("multi: names, choice nhiều đáp án và text so khớp nguyên câu", () => {
+  const fields = [
+    { id: "who", label: "Ai", type: "names" as const, answers: ["Tùng", "Huy"], optional: ["Mai"] },
+    { id: "pick", label: "Chọn", type: "choice" as const, answers: ["A", "C"], options: ["A", "B", "C"] },
+    { id: "code", label: "Mã", type: "text" as const, answers: ["1234|một hai ba bốn"] },
+  ];
+  assert.equal(
+    gradeMulti(fields, { who: "Huy, Tùng, Mai", pick: "C\nA", code: "1234" }, exactCodeMatch).correct,
+    true,
+  );
+  assert.equal(
+    gradeMulti(fields, { who: "Huy", pick: "A", code: "12345" }, exactCodeMatch).wrongFieldIds.length,
+    3,
+  );
 });

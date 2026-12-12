@@ -140,6 +140,7 @@ export async function POST(request: Request) {
       culprit: grade.culprit,
       unlocksDossier: grade.unlocksDossier,
       fieldResults: grade.fieldResults,
+      wrongFieldIds: grade.wrongFieldIds,
       narrative: effectiveCheckpoint.narrative || undefined,
     });
 

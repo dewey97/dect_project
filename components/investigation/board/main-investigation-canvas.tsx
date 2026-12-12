@@ -159,7 +159,7 @@ export function MainInvestigationCanvas({
       currentCp = matched ? matched.id : null;
     } else if (state.isIndictmentOpen) {
       const matched = state.checkpoints?.find(
-        (cp) => cp.kind === "indictment" || (cp as any).type === "indictment",
+        (cp) => Boolean(cp.endsCase),
       );
       currentCp = matched ? matched.id : null;
     } else if (activeCustomPinModal) {

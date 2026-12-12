@@ -128,6 +128,8 @@ export function toRuntimeCheckpoint(row: PublicCheckpointRow): Checkpoint {
         : undefined,
     inputPlaceholder: cfg.placeholder,
     multiSelect: Boolean(cfg.multiSelect),
+    multiFields: cfg.fields && cfg.fields.length > 0 ? cfg.fields : undefined,
+    endsCase: row.kind === "indictment" || cfg.endsCase === true,
     pickerConfig:
       availableEvidences.length > 0 ? { availableEvidences } : undefined,
     epilogueStories: parseEpilogueStories(cfg.epilogueStories),

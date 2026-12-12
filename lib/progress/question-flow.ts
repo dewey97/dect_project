@@ -14,6 +14,13 @@ export interface FlowCheckpoint {
   dependsOn?: string[] | null;
   subjectKey?: string | null;
   followupOf?: string | null;
+  /** Câu kết thúc vụ (Kết luận): câu Nhiều ô bật `endsCase`. */
+  endsCase?: boolean | null;
+}
+
+/** Câu Kết luận: `kind = indictment` (cũ) hoặc câu bật "Câu kết thúc vụ". */
+export function isConclusion(cp: FlowCheckpoint): boolean {
+  return Boolean(cp.endsCase) || norm(cp.kind) === "indictment";
 }
 
 /** Kind câu hỏi một đáp án (đồng bộ với `ANSWER_KINDS` trong lib/checkpoints/kinds.ts). */
@@ -110,8 +117,7 @@ export function migrateLegacyProgress(
 
   if (legacy.phoneSolved)
     add(findCheckpointByKind(checkpoints, "phone_lookup"));
-  if (legacy.indictmentSolved)
-    add(findCheckpointByKind(checkpoints, "indictment"));
+  if (legacy.indictmentSolved) add(checkpoints.find(isConclusion));
 
   return Array.from(ids);
 }
@@ -190,7 +196,7 @@ export function chainDependencies(
   orderedIds: string[],
   current: FlowCheckpoint[],
 ): Map<string, string[]> {
-  const indictment = current.find((cp) => cp.kind === "indictment")?.id;
+  const indictment = current.find(isConclusion)?.id;
   const epilogues = current
     .filter((cp) => cp.kind === "epilogue")
     .map((cp) => cp.id);

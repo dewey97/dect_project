@@ -33,18 +33,18 @@ export interface CheckpointStudioInspectorProps {
     patch: { title?: string; config?: Partial<BoardConfig> },
   ) => void;
   setInspectorTab: Dispatch<
-    SetStateAction<"checkpoints" | "characters" | "indictment" | "epilogue">
+    SetStateAction<"checkpoints" | "characters" | "epilogue">
   >;
   setSelectedCharacter: Dispatch<SetStateAction<DbCaseCharacter | null>>;
   draft: CheckpointStudioDraft | null;
   investigationCheckpoints: DbCaseCheckpoint[];
   selectRow: (row: DbCaseCheckpoint) => boolean;
-  inspectorTab: "checkpoints" | "characters" | "indictment" | "epilogue";
+  inspectorTab: "checkpoints" | "characters" | "epilogue";
   /** questions: Câu hỏi/Kết luận/Hậu án; board: Nhân vật của bảng điều tra. */
   studioMode: "questions" | "board";
   selectedCharacter: DbCaseCharacter | null;
   characters: DbCaseCharacter[];
-  handleOpenSpecialCheckpoint: (kind: "indictment" | "epilogue") => void;
+  handleOpenSpecialCheckpoint: (kind: "epilogue") => void;
   rows: DbCaseCheckpoint[];
   handleSaveCharacter: (savedChar: DbCaseCharacter) => Promise<void>;
   handleDeleteCharacter: (charId: string) => Promise<void>;
@@ -111,22 +111,20 @@ export function CheckpointStudioInspector({
         <div className="flex h-full w-full min-h-0 flex-col bg-[#0c0c10] border-t border-white/10 md:border-l md:border-t-0">
           {/* Segmented Switcher Tab giữa Checkpoint, Nhân vật, Kết luận và Hậu án */}
           <div className="shrink-0 p-2.5 bg-[#111118] border-b border-white/10 space-y-2 select-none">
-            {/* Hàng 1: tab Câu hỏi / Kết luận / Hậu án (chế độ Câu hỏi) */}
+            {/* Hàng 1: tab Câu hỏi / Hậu án (chế độ Câu hỏi); Kết luận là một câu hỏi */}
             {studioMode === "board" ? (
               <p className="px-1 text-xs font-semibold text-purple-300">
                 Nhân vật ({characters.length})
               </p>
             ) : (
-              <div className="grid grid-cols-3 gap-1 bg-black/50 p-1 rounded-lg border border-white/10">
+              <div className="grid grid-cols-2 gap-1 bg-black/50 p-1 rounded-lg border border-white/10">
                 <button
                   type="button"
                   onClick={() => {
                     setInspectorTab("checkpoints");
                     setSelectedCharacter(null);
                     if (
-                      (!draft ||
-                        draft.kind === "indictment" ||
-                        draft.kind === "epilogue") &&
+                      (!draft || draft.kind === "epilogue") &&
                       investigationCheckpoints.length > 0
                     ) {
                       selectRow(investigationCheckpoints[0]);
@@ -140,18 +138,6 @@ export function CheckpointStudioInspector({
                   )}
                 >
                   Câu hỏi ({investigationCheckpoints.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleOpenSpecialCheckpoint("indictment")}
-                  className={cn(
-                    "flex items-center justify-center py-1.5 px-1 rounded-md text-xs font-semibold transition-all cursor-pointer truncate",
-                    inspectorTab === "indictment"
-                      ? "bg-rose-600 text-white shadow-md font-bold"
-                      : "text-zinc-400 hover:text-zinc-200 hover:bg-white/5",
-                  )}
-                >
-                  Kết luận
                 </button>
                 <button
                   type="button"

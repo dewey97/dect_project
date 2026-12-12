@@ -31,6 +31,7 @@ import {
 } from "@/lib/progress/case-progress";
 import {
   findCheckpointByKind,
+  isConclusion,
   getNewlyOpenedCheckpoints,
   getOpenCheckpointIds,
   migrateLegacyProgress,
@@ -255,7 +256,7 @@ export function useInvestigationState(opts?: {
     [checkpoints],
   );
   const indictmentCheckpoint = useMemo(
-    () => findCheckpointByKind(checkpoints, "indictment"),
+    () => checkpoints.find(isConclusion),
     [checkpoints],
   );
   const phoneLookupSuccess = Boolean(

@@ -100,7 +100,7 @@ export function CustomPinModal({
       }
       if (text.includes("cáo trạng") || text.includes("định tội")) {
         const indCp = checkpoints.find(
-          (c) => c.kind === "indictment" || c.id?.includes("indictment"),
+          (c) => Boolean(c.endsCase) || c.id?.includes("indictment"),
         );
         if (indCp) return indCp.id;
       }

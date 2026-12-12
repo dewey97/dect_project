@@ -22,9 +22,9 @@ const KIND_OPTIONS = [
   { value: "code", label: "So khớp" },
   { value: "choice", label: "Trắc nghiệm" },
   { value: "text", label: "Tự do" },
-  { value: "name_list", label: "Danh sách tên" },
   { value: "ai_text", label: "Tự do (AI chấm)" },
   { value: "name_evidence", label: "Tên + Mã chứng cứ" },
+  { value: "multi", label: "Nhiều ô" },
   { value: "phone_lookup", label: "Tra cứu" },
 ];
 
@@ -39,21 +39,24 @@ export function CheckpointIdentityForm({
     draft.type === "epilogue" ||
     draft.checkpointId.includes("epilogue");
   const isIndictment =
-    draft.kind === "indictment" ||
-    draft.type === "indictment" ||
-    draft.checkpointId.includes("indictment");
+    draft.kind === "indictment" || draft.type === "indictment";
   if (isEpilogue || isIndictment) return null;
 
   const rawKind = draft.kind || draft.type || "text";
-  // Câu cũ loại `time`/`followup` hiện là So khớp.
+  // Câu cũ loại `time`/`followup` hiện là So khớp; Danh sách tên là Tự do có bật "Nhiều tên".
   const currentKind =
-    rawKind === "time" || rawKind === "followup" ? "code" : rawKind;
+    rawKind === "time" || rawKind === "followup"
+      ? "code"
+      : rawKind === "name_list"
+        ? "text"
+        : rawKind;
 
   const handleKindChange = (nextKind: string) => {
     let legacyType = nextKind;
     if (
       nextKind === "phone_lookup" ||
       nextKind === "name_list" ||
+      nextKind === "multi" ||
       nextKind === "ai_text"
     ) {
       legacyType = "text";

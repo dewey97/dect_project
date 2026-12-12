@@ -35,6 +35,20 @@ export interface PublicAnswerConfig {
   epilogueStories?: unknown[];
   /** Trắc nghiệm có từ 2 đáp án đúng: popup cho chọn nhiều. */
   multiSelect?: boolean;
+  /** Câu "Nhiều ô": các ô (không có đáp án). */
+  fields?: PublicMultiField[];
+  /** Câu kết thúc vụ (Kết luận): giải xong mở Hậu án. */
+  endsCase?: boolean;
+}
+
+export interface PublicMultiField {
+  id: string;
+  label: string;
+  type: string;
+  placeholder?: string;
+  options?: string[];
+  /** Ô trắc nghiệm có từ 2 đáp án đúng. */
+  multiple?: boolean;
 }
 
 export function toPublicCheckpointRow(
@@ -66,6 +80,19 @@ export function toPublicCheckpointRow(
       }))
     : undefined;
 
+  const fields = Array.isArray(cfg.fields)
+    ? (cfg.fields as Record<string, unknown>[])
+        .map((f) => ({
+          id: asString(f.id),
+          label: asString(f.label),
+          type: asString(f.type) || "text",
+          placeholder: asString(f.placeholder) || undefined,
+          options: asStringArray(f.options),
+          multiple: asStringArray(f.answers).filter((a) => a.trim()).length > 1,
+        }))
+        .filter((f) => f.id)
+    : undefined;
+
   const publicConfig: PublicAnswerConfig = {
     inputType:
       asString(cfg.inputType || cfg.input_type || cfg.questionType) ||
@@ -90,6 +117,8 @@ export function toPublicCheckpointRow(
       asStringArray(cfg.correctAnswers || cfg.correct_answers).filter((a) =>
         a.trim(),
       ).length > 1,
+    fields,
+    endsCase: cfg.endsCase === true,
   };
 
   return { ...rest, narrative: row.narrative, answer_config: publicConfig };

@@ -106,6 +106,19 @@ test("legacy progress keeps phone and indictment only", () => {
   );
 });
 
+test("chainDependencies: câu Nhiều ô bật endsCase đứng cuối như Kết luận", () => {
+  const changed = chainDependencies(["b", "a", "end"], [
+    { id: "a", dependsOn: [] },
+    { id: "b", dependsOn: ["a"] },
+    { id: "end", kind: "multi", endsCase: true, dependsOn: ["b"] },
+    { id: "epi", kind: "epilogue", dependsOn: ["end"] },
+  ]);
+  assert.deepEqual(changed.get("b"), []);
+  assert.deepEqual(changed.get("a"), ["b"]);
+  assert.deepEqual(changed.get("end"), ["a"]);
+  assert.equal(changed.has("epi"), false);
+});
+
 test("getQuestionNumbers: chuỗi thẳng đánh 1, 2, 3; hậu án không có số", () => {
   const n = getQuestionNumbers([
     { id: "a", dependsOn: [] },

@@ -89,7 +89,7 @@ export function IndictmentModal({
   const { roomCode, submitConclusion } = useRoomSync();
   const indictmentCp = checkpoints.find(
     (c) =>
-      c.kind === "indictment" ||
+      Boolean(c.endsCase) ||
       c.id.includes("indictment") ||
       c.id.includes("-2b"),
   );

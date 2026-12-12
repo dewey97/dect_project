@@ -33,6 +33,16 @@ All notable changes to the Detective Case System (dect_project) will be document
 ## [2026-12-11]
 
 ### Sửa lỗi lưu báo "[object Object]"
+### Loại câu "Nhiều ô"; Kết luận thành một câu hỏi
+
+- Kind mới `multi`: nhiều ô, mỗi ô chọn kiểu chấm (Một tên, Nhiều tên, Chữ/mã, Mã chứng cứ, Trắc nghiệm); đúng khi mọi ô đúng, sai thì báo tên ô sai (`gradeMulti`).
+- Công tắc "Câu kết thúc vụ": câu luôn đứng cuối, giải xong mở Hậu án, ô "hung thủ" trả tên cho Hậu án. Bỏ tab Kết luận trong Inspector.
+- Migration `59_conclusion_multi_kind.sql` đổi câu `indictment` sang `multi` (có backup). Bảng cũ (`IndictmentModal`) vẫn chấm được.
+
+### Gộp "Danh sách tên" vào "Tự do"
+
+- Dropdown loại câu bỏ "Danh sách tên". Câu Tự do có công tắc **Nhiều tên, không theo thứ tự**; bật lên là `kind = name_list` (chấm như cũ: đủ tên bắt buộc, cho thêm tên tùy chọn, tên ngoài danh sách là sai). Dữ liệu và cách chấm không đổi.
+
 
 - Lỗi Supabase là object thường, không phải `Error`, nên `String(error)` hiện "[object Object]". Thêm `errorMessage()` (`lib/utils/error-message.ts`) đọc `message`/`details`/`hint`/`code`; dùng cho mọi server action và route `app/api`.
 - Phone Studio: thêm tab LRPBANK trên sidebar (mở ứng dụng ngân hàng ở preview), sửa được giao dịch đã có; Notes/Safari mỗi tab chỉ hiện đúng mục của nó. Ứng dụng ngân hàng đổi tên thành LRPBANK.

@@ -38,7 +38,7 @@ export function QuestionSheet({
   onSolved: (result: VerifyCheckpointResult) => void;
 }) {
   const fields = getQuestionFields(checkpoint);
-  const isConclusion = checkpoint.kind === "indictment";
+  const isConclusion = Boolean(checkpoint.endsCase);
   const hints = checkpoint.hintsList || [];
   const [values, setValues] = useState<Record<string, string>>({});
   const [shownHints, setShownHints] = useState(0);

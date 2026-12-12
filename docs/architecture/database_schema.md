@@ -238,6 +238,12 @@ Lưu trữ các node cố định và ghi chú bổ sung theo từng vụ án:
 | `slot_index` | `INTEGER`    | Thứ tự hiển thị                                                                          |
 | `config`     | `JSONB`      | Tọa độ x, y, note_style, photo_url, connections                                          |
 
+### `case_checkpoints`: kind `multi` (`db/schema/59_conclusion_multi_kind.sql`)
+
+- Constraint `case_checkpoints_kind_check` thêm `multi`.
+- `answer_config` của `multi`: `fields[]` (`id`, `label`, `type`: `name | names | text | evidence | choice`, `answers[]`, `optional[]`, `options[]`, `matchMode`, `isCulprit`), `endsCase` (câu Kết luận), `unlocksDossier`.
+- Migration đổi mọi câu `indictment` sang `multi` với ô `suspect`, `motive`, `selectedCodes`; sao lưu ở `case_checkpoints_backup_q59`.
+
 ### Table: `case_checkpoints` bổ sung `board_config` (`JSONB`)
 
 Cột `board_config` lưu trữ tọa độ tùy chỉnh `{ "position": { "x": 0.42, "y": 0.27 } }` cho từng checkpoint khi hiển thị trên bàn điều tra.

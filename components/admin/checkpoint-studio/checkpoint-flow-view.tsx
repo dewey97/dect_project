@@ -93,7 +93,7 @@ export function checkpointKindLabel(kind?: string | null): string {
     case "text":
       return "Tự do";
     case "name_list":
-      return "Danh sách tên";
+      return "Tự do · nhiều tên";
     case "ai_text":
       return "AI chấm";
     case "name_evidence":
@@ -102,6 +102,8 @@ export function checkpointKindLabel(kind?: string | null): string {
       return "Tra cứu";
     case "indictment":
       return "Kết luận";
+    case "multi":
+      return "Nhiều ô";
     case "epilogue":
       return "Hậu án";
     default:
@@ -139,6 +141,8 @@ export function toFlowCheckpoint(row: DbCaseCheckpoint) {
     id: row.checkpoint_id,
     kind: row.kind || row.type,
     dependsOn: row.depends_on || [],
+    endsCase:
+      (row.answer_config as { endsCase?: unknown } | null)?.endsCase === true,
   };
 }
 

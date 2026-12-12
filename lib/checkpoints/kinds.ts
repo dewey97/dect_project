@@ -10,6 +10,7 @@
 
 import type { EpilogueStoryItem } from "@/lib/types/checkpoint-studio";
 import { asString, asStringArray } from "@/lib/utils/text";
+import type { MultiField, MultiFieldType } from "./grading-rules";
 
 // ---------------------------------------------------------------------------
 // 1. Kind enum & discriminated union
@@ -18,6 +19,7 @@ import { asString, asStringArray } from "@/lib/utils/text";
 export const CHECKPOINT_KINDS = [
   "phone_lookup",
   "indictment",
+  "multi",
   "epilogue",
   "choice",
   "code",
@@ -48,6 +50,14 @@ export interface IndictmentConfig {
   validMotives: string[];
   requiredEvidenceIds: string[];
   optionalEvidenceIds: string[];
+  unlocksDossier?: string;
+}
+
+/** Cấu hình câu "Nhiều ô": mỗi ô một kiểu chấm; `endsCase` = câu kết thúc vụ (Kết luận). */
+export interface MultiConfig {
+  kind: "multi";
+  fields: MultiField[];
+  endsCase: boolean;
   unlocksDossier?: string;
 }
 
@@ -119,6 +129,7 @@ export interface NameEvidenceConfig {
 export type CheckpointConfig =
   | PhoneLookupConfig
   | IndictmentConfig
+  | MultiConfig
   | EpilogueConfig
   | ChoiceConfig
   | CodeConfig
@@ -131,6 +142,35 @@ export type CheckpointConfig =
 // ---------------------------------------------------------------------------
 // 2. Parser: raw answer_config + kind → typed config
 // ---------------------------------------------------------------------------
+
+const MULTI_FIELD_TYPES: MultiFieldType[] = [
+  "name",
+  "names",
+  "text",
+  "evidence",
+  "choice",
+];
+
+/** Parse danh sách ô của câu "Nhiều ô"; bỏ ô không có id. */
+export function parseMultiFields(raw: unknown): MultiField[] {
+  if (!Array.isArray(raw)) return [];
+  return (raw as Record<string, unknown>[])
+    .map((f) => {
+      const type = asString(f.type) as MultiFieldType;
+      return {
+        id: asString(f.id),
+        label: asString(f.label),
+        type: MULTI_FIELD_TYPES.includes(type) ? type : "text",
+        answers: asStringArray(f.answers),
+        optional: asStringArray(f.optional),
+        options: asStringArray(f.options),
+        matchMode: f.matchMode === "contains" ? "contains" : "exact",
+        placeholder: asString(f.placeholder) || undefined,
+        isCulprit: f.isCulprit === true,
+      } satisfies MultiField;
+    })
+    .filter((f) => f.id);
+}
 
 /** Parse answer_config JSONB thô thành typed config theo kind. */
 export function parseCheckpointConfig(
@@ -151,6 +191,16 @@ export function parseCheckpointConfig(
               validAnswers: asStringArray(i.validAnswers),
             }))
           : [],
+      };
+
+    case "multi":
+      return {
+        kind: "multi",
+        fields: parseMultiFields(source.fields),
+        endsCase: source.endsCase === true,
+        unlocksDossier:
+          asString(source.unlocksDossier || source.unlocks_dossier) ||
+          undefined,
       };
 
     case "indictment":
@@ -293,6 +343,20 @@ export function validateCheckpointConfig(
           errors.push({
             field: `textMatchInputs.${input.id}.validAnswers`,
             message: `Ô "${input.label}" chưa có đáp án hợp lệ.`,
+          });
+        }
+      }
+      break;
+
+    case "multi":
+      if (config.fields.length === 0) {
+        errors.push({ field: "fields", message: "Cần ít nhất 1 ô." });
+      }
+      for (const f of config.fields) {
+        if (f.answers.length === 0) {
+          errors.push({
+            field: `fields.${f.id}.answers`,
+            message: `Ô "${f.label || f.id}" chưa có đáp án.`,
           });
         }
       }

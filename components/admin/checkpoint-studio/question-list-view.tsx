@@ -10,7 +10,7 @@ import {
   Plus,
 } from "lucide-react";
 import type { DbCaseCheckpoint } from "@/lib/types/database";
-import { getQuestionNumbers } from "@/lib/progress/question-flow";
+import { getQuestionNumbers, isConclusion } from "@/lib/progress/question-flow";
 import { cn } from "@/lib/utils";
 import {
   checkpointKindColor,
@@ -69,7 +69,7 @@ export function QuestionListView({
 
   // Câu kéo được: mọi câu có số trừ Kết luận (luôn đứng cuối).
   const movable = ordered
-    .filter((r) => (r.kind || r.type) !== "indictment")
+    .filter((r) => !isConclusion(toFlowCheckpoint(r)))
     .map((r) => r.checkpoint_id);
 
   const move = (id: string, toIndex: number) => {

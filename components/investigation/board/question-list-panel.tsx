@@ -62,7 +62,7 @@ export function QuestionListPanel({
 
   const handleSolved = (cp: Checkpoint, result: VerifyCheckpointResult) => {
     setActiveId(null);
-    if (cp.kind === "indictment") {
+    if (cp.endsCase) {
       state.handleSubmitIndictment({
         culprit: result.culprit || "",
         suspectName: result.culprit || "",

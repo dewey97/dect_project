@@ -14,6 +14,7 @@ import { PhoneLookupConfigForm } from "./sections/phone-lookup-config-form";
 import { IndictmentConfigForm } from "./sections/indictment-config-form";
 import { SimpleAnswerConfigForm } from "./sections/simple-answer-config-form";
 import { NameListConfigForm } from "./sections/name-list-config-form";
+import { MultiConfigForm } from "./sections/multi-config-form";
 import { AiTextConfigForm } from "./sections/ai-text-config-form";
 import { NameEvidenceConfigForm } from "./sections/name-evidence-config-form";
 import { CheckpointHintsForm } from "./sections/checkpoint-hints-form";
@@ -53,6 +54,32 @@ function Section({
   );
 }
 
+function NameListToggle({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (patch: Partial<CheckpointStudioDraft>) => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-white/5 bg-[#121216] px-2.5 py-2 text-xs text-zinc-300">
+      <span>Nhiều tên, không theo thứ tự</span>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) =>
+          onChange(
+            e.target.checked
+              ? { kind: "name_list", type: "text", questionType: "name_list" }
+              : { kind: "text", type: "text", questionType: "text" },
+          )
+        }
+        className="size-4 cursor-pointer rounded border-white/20 bg-zinc-800 accent-amber-500"
+      />
+    </label>
+  );
+}
+
 export function CheckpointEditor({
   draft,
   dossiers = [],
@@ -73,9 +100,7 @@ export function CheckpointEditor({
     draft.checkpointId.includes("epilogue");
 
   const isIndictment =
-    draft.kind === "indictment" ||
-    draft.type === "indictment" ||
-    draft.checkpointId.includes("indictment");
+    draft.kind === "indictment" || draft.type === "indictment";
 
   const rawKind = draft.kind || draft.type || "text";
   // Câu cũ loại `time`/`followup` sửa bằng form So khớp.
@@ -179,6 +204,9 @@ export function CheckpointEditor({
                 effectiveKind === "code" ||
                 effectiveKind === "text") && (
                 <>
+                  {effectiveKind === "text" && (
+                    <NameListToggle checked={false} onChange={onChange} />
+                  )}
                   <SimpleAnswerConfigForm draft={draft} onChange={onChange} />
 
                   {/* Đối với Tự do: AI check thu gọn/mở rộng ngay bên dưới đáp án */}
@@ -216,8 +244,20 @@ export function CheckpointEditor({
                 />
               )}
 
+              {effectiveKind === "multi" && (
+                <>
+                  <MultiConfigForm draft={draft} onChange={onChange} />
+                  <CheckpointHintsForm
+                    draft={draft}
+                    onChange={onChange}
+                    title="Gợi ý"
+                  />
+                </>
+              )}
+
               {effectiveKind === "name_list" && (
                 <>
+                  <NameListToggle checked onChange={onChange} />
                   <NameListConfigForm draft={draft} onChange={onChange} />
                   <CheckpointHintsForm
                     draft={draft}

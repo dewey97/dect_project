@@ -38,6 +38,7 @@ import { CheckpointFlowView, toFlowCheckpoint } from "./checkpoint-flow-view";
 import {
   chainDependencies,
   getQuestionNumbers,
+  isConclusion,
 } from "@/lib/progress/question-flow";
 import { FloatingBoardPanel } from "./floating-board-panel";
 import { QuestionListView } from "./question-list-view";
@@ -119,7 +120,7 @@ export function CheckpointStudioClient({
   const [characters, setCharacters] =
     useState<DbCaseCharacter[]>(initialCharacters);
   const [inspectorTab, setInspectorTab] = useState<
-    "checkpoints" | "characters" | "indictment" | "epilogue"
+    "checkpoints" | "characters" | "epilogue"
   >(initialView === "board" ? "characters" : "checkpoints");
   const [selectedCharacter, setSelectedCharacter] =
     useState<DbCaseCharacter | null>(
@@ -140,10 +141,7 @@ export function CheckpointStudioClient({
   const investigationCheckpoints = useMemo(() => {
     return rows.filter(
       (r) =>
-        r.kind !== "indictment" &&
-        r.kind !== "epilogue" &&
-        !r.checkpoint_id.includes("indictment") &&
-        !r.checkpoint_id.includes("epilogue"),
+        r.kind !== "epilogue" && !r.checkpoint_id.includes("epilogue"),
     );
   }, [rows]);
 
@@ -355,14 +353,11 @@ export function CheckpointStudioClient({
   }, [hasUnsaved]);
 
   const selectRow = (row: DbCaseCheckpoint): boolean => {
-    const isSpecialIndictment =
-      row.kind === "indictment" || row.checkpoint_id.includes("indictment");
     const isSpecialEpilogue =
       row.kind === "epilogue" || row.checkpoint_id.includes("epilogue");
 
     if (row.id === selectedId && draft) {
-      if (isSpecialIndictment) setInspectorTab("indictment");
-      else if (isSpecialEpilogue) setInspectorTab("epilogue");
+      if (isSpecialEpilogue) setInspectorTab("epilogue");
       else setInspectorTab("checkpoints");
       return true;
     }
@@ -390,13 +385,12 @@ export function CheckpointStudioClient({
     setSelectedId(row.id);
     setDraft(nextDraft);
     setBaseline(JSON.stringify(toDraft(row)));
-    if (isSpecialIndictment) setInspectorTab("indictment");
-    else if (isSpecialEpilogue) setInspectorTab("epilogue");
+    if (isSpecialEpilogue) setInspectorTab("epilogue");
     else setInspectorTab("checkpoints");
     return true;
   };
 
-  const handleOpenSpecialCheckpoint = (kind: "indictment" | "epilogue") => {
+  const handleOpenSpecialCheckpoint = (kind: "epilogue") => {
     setSelectedCharacter(null);
     setSelectedNodeId(null);
     setInspectorTab(kind);
@@ -433,35 +427,21 @@ export function CheckpointStudioClient({
       const newDraft: CheckpointStudioDraft = {
         ...createEmptyDraft(caseId),
         checkpointId: defaultId,
-        title: kind === "indictment" ? "Kết luận" : "Hậu án",
-        kind: kind,
-        type: kind === "indictment" ? "evidence_picker" : "epilogue",
-        question: kind === "indictment" ? "Bản kết luận điều tra" : "Hậu án",
-        answerConfig:
-          kind === "indictment"
-            ? {
-                validSuspects: [],
-                validMotives: [],
-                requiredEvidenceIds: [],
-                optionalEvidenceIds: [],
-                motiveEvidenceIds: [],
-                optionalMotiveIds: [],
-                contradictionEvidenceIds: [],
-                optionalContradictionIds: [],
-              }
-            : {
-                validSuspects: [],
-                validMotives: [],
-                requiredEvidenceIds: [],
-                optionalEvidenceIds: [],
-                motiveEvidenceIds: [],
-                optionalMotiveIds: [],
-                contradictionEvidenceIds: [],
-                optionalContradictionIds: [],
-                epilogueStories: [
-                  { id: "story_1", title: "Phần 1", monologue: "" },
-                ],
-              },
+        title: "Hậu án",
+        kind,
+        type: "epilogue",
+        question: "Hậu án",
+        answerConfig: {
+          validSuspects: [],
+          validMotives: [],
+          requiredEvidenceIds: [],
+          optionalEvidenceIds: [],
+          motiveEvidenceIds: [],
+          optionalMotiveIds: [],
+          contradictionEvidenceIds: [],
+          optionalContradictionIds: [],
+          epilogueStories: [{ id: "story_1", title: "Phần 1", monologue: "" }],
+        },
       };
       setDraft(newDraft);
       setSelectedId(null);
@@ -483,7 +463,7 @@ export function CheckpointStudioClient({
     const nextDraft = createEmptyDraft(caseId);
     // Mặc định nối tiếp sau checkpoint đang chọn (hoặc checkpoint thường cuối cùng) để đi lần lượt.
     const selectable = rows.filter(
-      (r) => r.kind !== "epilogue" && r.kind !== "indictment",
+      (r) => r.kind !== "epilogue" && !isConclusion(toFlowCheckpoint(r)),
     );
     const parentId =
       (draft?.checkpointId &&
@@ -1150,7 +1130,7 @@ export function CheckpointStudioClient({
       setSelectedCharacter(null);
       setInspectorTab("checkpoints");
       if (
-        (!draft || draft.kind === "indictment" || draft.kind === "epilogue") &&
+        (!draft || draft.kind === "epilogue") &&
         investigationCheckpoints.length > 0
       ) {
         selectRow(investigationCheckpoints[0]);

@@ -76,6 +76,24 @@ export function getQuestionFields(cp: Checkpoint): QuestionField[] {
           placeholder: "Nhập mã chứng cứ (Ví dụ: D06, D05, ...)",
         },
       ];
+    case "multi":
+      return (cp.multiFields || []).map((f) => ({
+        id: f.id,
+        label: f.label,
+        placeholder:
+          f.placeholder ||
+          (f.type === "evidence"
+            ? "Nhập mã chứng cứ (Ví dụ: D06, D05, ...)"
+            : f.type === "names"
+              ? "Nhập các tên, cách nhau bởi dấu phẩy"
+              : "Nhập đáp án"),
+        // Ô chữ có phương án = chọn một trong danh sách (VD: động cơ của Kết luận).
+        options:
+          (f.type === "choice" || f.type === "text") && f.options?.length
+            ? f.options
+            : undefined,
+        multiple: f.type === "choice" ? Boolean(f.multiple) : undefined,
+      }));
     case "indictment":
       return [
         {
@@ -132,6 +150,7 @@ export function buildSubmission(
   switch (cp.kind) {
     case "phone_lookup":
     case "ai_text":
+    case "multi":
       return {
         ...base,
         inputs: Object.fromEntries(

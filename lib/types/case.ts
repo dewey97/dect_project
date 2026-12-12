@@ -149,6 +149,17 @@ export interface Checkpoint {
   inputPlaceholder?: string;
   /** Trắc nghiệm nhiều đáp án đúng: người chơi phải chọn đủ, không thừa. */
   multiSelect?: boolean;
+  /** Câu "Nhiều ô" (`kind = multi`): các ô nhập, không có đáp án. */
+  multiFields?: {
+    id: string;
+    label: string;
+    type: string;
+    placeholder?: string;
+    options?: string[];
+    multiple?: boolean;
+  }[];
+  /** Câu kết thúc vụ (Kết luận): `kind = indictment` hoặc câu Nhiều ô bật `endsCase`. */
+  endsCase?: boolean;
   photoCodes?: string[];
   pickerConfig?: {
     availableEvidences?: CheckpointOptionItem[];

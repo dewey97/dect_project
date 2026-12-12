@@ -4,6 +4,7 @@ import { isAdminBypassCode } from "@/lib/cases/admin-bypass";
 import { isEvidenceMatching } from "@/lib/cases/clues";
 import { isVietnameseTextMatch } from "@/lib/checkpoints/name-match";
 import {
+  gradeMulti,
   gradeNameEvidence,
   gradeNameList,
   matchChoice,
@@ -42,6 +43,8 @@ export interface GradeResult {
   unlocksDossier?: string;
   /** Indictment: nghi phạm đúng (để client biết hung thủ khi dùng mã bypass). */
   culprit?: string;
+  /** Nhiều ô: id các ô trả lời sai. */
+  wrongFieldIds?: string[];
   /** AiText: kết quả chấm chi tiết cho từng ô. */
   fieldResults?: Record<string, AiFieldGradeResult>;
   usedFallback?: boolean;
@@ -159,7 +162,11 @@ export function gradeCheckpoint(
 
   if (allowBypass && hasBypassCode(sub)) {
     const culprit =
-      config.kind === "indictment" ? config.validSuspects[0] : undefined;
+      config.kind === "indictment"
+        ? config.validSuspects[0]
+        : config.kind === "multi"
+          ? config.fields.find((f) => f.isCulprit)?.answers[0]
+          : undefined;
     return {
       correct: true,
       feedback: "Admin bypass accepted",
@@ -172,6 +179,7 @@ export function gradeCheckpoint(
   if (
     (config.kind === "phone_lookup" ||
       config.kind === "indictment" ||
+      config.kind === "multi" ||
       config.kind === "name_list" ||
       config.kind === "name_evidence" ||
       config.kind === "ai_text") &&
@@ -201,6 +209,34 @@ export function gradeCheckpoint(
             correct: false,
             feedback:
               "Danh tính chủ thể chưa chính xác. Vui lòng đối chiếu lại tài liệu điều tra.",
+          };
+    }
+
+    case "multi": {
+      // Ô đọc từ `inputs`; bảng cũ (IndictmentModal) gửi suspect/motive/selectedCodes riêng.
+      const legacy: Record<string, string> = {
+        answer: sub.answer || "",
+        suspect: sub.suspect || "",
+        motive: sub.motive || "",
+        selectedCodes: (sub.selectedCodes || []).join(" "),
+      };
+      const values = Object.fromEntries(
+        config.fields.map((f) => [f.id, sub.inputs?.[f.id] ?? legacy[f.id] ?? ""]),
+      );
+      const outcome = gradeMulti(config.fields, values, (sel, targets) =>
+        isEvidenceMatching(sel, targets),
+      );
+      return outcome.correct
+        ? {
+            correct: true,
+            feedback: outcome.feedback,
+            culprit: outcome.culprit,
+            ...base,
+          }
+        : {
+            correct: false,
+            feedback: outcome.feedback,
+            wrongFieldIds: outcome.wrongFieldIds,
           };
     }
 
