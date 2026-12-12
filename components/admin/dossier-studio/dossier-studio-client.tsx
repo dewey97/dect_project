@@ -792,6 +792,24 @@ export function DossierStudioClient({
     focusOnDossier(item.code);
   };
 
+  const handleUploadHsPhoto = useCallback(
+    async (tagCode: string, file: File) => {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("caseId", caseId);
+      formData.append("subfolder", "portraits");
+      const res = await uploadEvidenceAsset(formData);
+      if (res.success && res.url) {
+        const url = res.url;
+        updateMatrixHsDocument(tagCode, (prev) => ({ ...prev, photoUrl: url }));
+        toast.success("Đã tải ảnh chân dung, bấm Lưu để ghi vào hồ sơ");
+      } else {
+        toast.error(res.error || "Tải ảnh thất bại");
+      }
+    },
+    [caseId, updateMatrixHsDocument],
+  );
+
   // Bulk Import: upload nhiều file cùng lúc, tạo evidence record cho mỗi file
   const [isBulkImporting, setIsBulkImporting] = useState(false);
   const [bulkProgress, setBulkProgress] = useState<{
@@ -1159,6 +1177,7 @@ export function DossierStudioClient({
           setActiveSectionType={setActiveSectionType}
           setHsData={setHsData}
           updateMatrixHsDocument={updateMatrixHsDocument}
+          onUploadHsPhoto={handleUploadHsPhoto}
           lkData={lkData}
           setLkData={setLkData}
           updateMatrixLkDocument={updateMatrixLkDocument}

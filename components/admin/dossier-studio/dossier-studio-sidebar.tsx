@@ -14,6 +14,8 @@ import {
   Package,
   Sparkles,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   FolderArchive,
 } from "lucide-react";
 import { EvidenceForm } from "@/components/admin/dossier-studio/evidence/evidence-form";
@@ -81,6 +83,7 @@ export function DossierStudioSidebar({
   const [draggedIndex, setDraggedIndex] = React.useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = React.useState<number | null>(null);
 
+  const [isCollapsed, setIsCollapsed] = React.useState(false);
   const [collapsedGroups, setCollapsedGroups] = React.useState<
     Record<string, boolean>
   >({
@@ -202,11 +205,34 @@ export function DossierStudioSidebar({
     }
   };
 
+  if (isCollapsed) {
+    return (
+      <aside className="no-print w-9 h-full border-l border-white/10 bg-[#141618] flex flex-col items-center py-2 z-20 shrink-0">
+        <button
+          type="button"
+          onClick={() => setIsCollapsed(false)}
+          className="p-1 rounded text-neutral-400 hover:text-amber-400 hover:bg-white/5"
+          title="Mở rộng danh sách tài liệu"
+        >
+          <ChevronLeft className="size-4" />
+        </button>
+      </aside>
+    );
+  }
+
   return (
     <aside className="no-print w-80 h-full min-h-0 border-l border-white/10 bg-[#141618] flex flex-col flex-shrink-0 z-20 p-4 space-y-4 text-xs overflow-y-auto">
       {/* Top Header & Create Buttons */}
       <div className="flex items-center justify-between pb-1 gap-1">
-        <span className="font-semibold text-neutral-300 uppercase tracking-wider text-[11px] truncate">
+        <button
+          type="button"
+          onClick={() => setIsCollapsed(true)}
+          className="-ml-1 p-1 rounded text-neutral-400 hover:text-white hover:bg-white/5 shrink-0"
+          title="Thu gọn"
+        >
+          <ChevronRight className="size-3.5" />
+        </button>
+        <span className="flex-1 min-w-0 font-semibold text-neutral-300 uppercase tracking-wider text-[11px] truncate">
           {activeSectionType === "evidence"
             ? "📂 Khác"
             : activeSectionType === "ly_lich"
@@ -444,73 +470,6 @@ export function DossierStudioSidebar({
                   setHsData((prev) => ({ ...prev, tagCode: e.target.value }))
                 }
                 className="flex-1 min-w-0 bg-black/40 border border-white/10 rounded px-2.5 py-1 font-mono text-amber-400 font-bold focus:outline-none focus:border-amber-500 text-right"
-              />
-            </div>
-
-            <div>
-              <label className="text-neutral-400 mb-1 block">
-                Ảnh chân dung 3x4 (URL / Path)
-              </label>
-              <input
-                type="text"
-                value={hsData.photoUrl}
-                onChange={(e) =>
-                  setHsData((prev) => ({ ...prev, photoUrl: e.target.value }))
-                }
-                className="w-full bg-black/40 border border-white/10 rounded px-2.5 py-1.5 font-mono text-xs text-neutral-300 focus:outline-none focus:border-amber-500"
-              />
-            </div>
-
-            <div>
-              <label className="text-neutral-400 mb-1 block">
-                Họ và tên đối tượng
-              </label>
-              <input
-                type="text"
-                value={hsData.fullName}
-                onChange={(e) =>
-                  setHsData((prev) => ({ ...prev, fullName: e.target.value }))
-                }
-                className="w-full bg-black/40 border border-white/10 rounded px-2.5 py-1.5 text-white font-semibold focus:outline-none focus:border-amber-500"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-neutral-400 mb-1 block">Sinh ngày</label>
-                <input
-                  type="text"
-                  value={hsData.dob}
-                  onChange={(e) =>
-                    setHsData((prev) => ({ ...prev, dob: e.target.value }))
-                  }
-                  className="w-full bg-black/40 border border-white/10 rounded px-2 py-1.5 text-neutral-200"
-                />
-              </div>
-              <div>
-                <label className="text-neutral-400 mb-1 block">Giới tính</label>
-                <input
-                  type="text"
-                  value={hsData.gender}
-                  onChange={(e) =>
-                    setHsData((prev) => ({ ...prev, gender: e.target.value }))
-                  }
-                  className="w-full bg-black/40 border border-white/10 rounded px-2 py-1.5 text-neutral-200"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-neutral-400 mb-1 block">
-                Số CMND / Thẻ căn cước
-              </label>
-              <input
-                type="text"
-                value={hsData.cmnd}
-                onChange={(e) =>
-                  setHsData((prev) => ({ ...prev, cmnd: e.target.value }))
-                }
-                className="w-full bg-black/40 border border-white/10 rounded px-2.5 py-1.5 text-neutral-200"
               />
             </div>
           </>

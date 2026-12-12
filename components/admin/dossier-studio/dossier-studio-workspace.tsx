@@ -50,6 +50,7 @@ export interface DossierStudioWorkspaceProps {
     tagCode: string,
     updater: (prev: LyLichData) => LyLichData,
   ) => void;
+  onUploadHsPhoto: (tagCode: string, file: File) => Promise<void>;
   lkData: LoiKhaiData;
   setLkData: React.Dispatch<React.SetStateAction<LoiKhaiData>>;
   updateMatrixLkDocument: (
@@ -88,6 +89,7 @@ export function DossierStudioWorkspace({
   setActiveSectionType,
   setHsData,
   updateMatrixHsDocument,
+  onUploadHsPhoto,
   lkData,
   setLkData,
   updateMatrixLkDocument,
@@ -187,6 +189,9 @@ export function DossierStudioWorkspace({
                     setHsData(docItem.content as LyLichData);
                   }}
                   onUpdateDoc={updateMatrixHsDocument}
+                  onUploadPhoto={(file) =>
+                    onUploadHsPhoto(docItem.tag_code, file)
+                  }
                 />
               );
             })}
