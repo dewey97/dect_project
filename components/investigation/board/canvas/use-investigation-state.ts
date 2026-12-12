@@ -30,14 +30,10 @@ import {
   type DossierUnlockedDetail,
 } from "@/lib/progress/case-progress";
 import {
-  findAnswerCheckpoint,
   findCheckpointByKind,
-  findInterrogationCheckpoint,
   getNewlyOpenedCheckpoints,
   getOpenCheckpointIds,
-  isAnswerFlowKind,
   migrateLegacyProgress,
-  solvedSubjectKeys,
   type LegacyProgress,
 } from "@/lib/progress/question-flow";
 import { toast } from "@/components/ui/toast";
@@ -110,9 +106,7 @@ export function useInvestigationState(opts?: {
 
   const [isProgressLoaded, setIsProgressLoaded] = useState(false);
   const [solvedCulprit, setSolvedCulprit] = useState<CulpritKey | null>(null);
-  const [isEpilogueOpen, setIsEpilogueOpen] = useState(false);
   const [isFinalEpilogueOpen, setIsFinalEpilogueOpen] = useState(false);
-  const [isFollowupQuestionOpen, setIsFollowupQuestionOpen] = useState(false);
   const [isGameplayGuideOpen, setIsGameplayGuideOpen] = useState(false);
   const [isWalkthroughOpen, setIsWalkthroughOpen] = useState(false);
   const [isPhoneNarrativeOpen, setIsPhoneNarrativeOpen] = useState(false);
@@ -121,17 +115,6 @@ export function useInvestigationState(opts?: {
 
   /** Checkpoint câu hỏi đang mở trong modal (ưu tiên hơn khớp theo nghi phạm). */
   const [activeCheckpointId, setActiveCheckpointId] = useState<string | null>(
-    null,
-  );
-  const [activeFollowupCulprit, setActiveFollowupCulprit] =
-    useState<CulpritKey | null>(null);
-  const [narrativeCulprit, setNarrativeCulprit] = useState<CulpritKey | null>(
-    null,
-  );
-  const [narrativeChoice, setNarrativeChoice] = useState<string | null>(null);
-
-  const [isAddSuspectOpen, setIsAddSuspectOpen] = useState(false);
-  const [editingSuspect, setEditingSuspect] = useState<SuspectItem | null>(
     null,
   );
   const [isPhoneLookupOpen, setIsPhoneLookupOpen] = useState(false);
@@ -282,19 +265,6 @@ export function useInvestigationState(opts?: {
     indictmentCheckpoint &&
     solvedCheckpointIds.includes(indictmentCheckpoint.id),
   );
-  const investigatedSuspects = useMemo(
-    () =>
-      solvedSubjectKeys(
-        checkpoints,
-        solvedCheckpointIds,
-        (kind) => kind === "suspect_interrogation",
-      ),
-    [checkpoints, solvedCheckpointIds],
-  );
-  const solvedFollowupQuestions = useMemo(
-    () => solvedSubjectKeys(checkpoints, solvedCheckpointIds, isAnswerFlowKind),
-    [checkpoints, solvedCheckpointIds],
-  );
 
   /**
    * Đánh dấu một câu hỏi đã giải: lưu (solo) hoặc đồng bộ phòng, báo các câu
@@ -347,44 +317,6 @@ export function useInvestigationState(opts?: {
     setStorageJson(sKey("canvas_suspects"), sanitized);
   };
 
-  /** Lưu bản nháp chứng cứ người chơi đã chọn cho một đối tượng. */
-  const handleSaveSuspect = (savedSuspect: SuspectItem) => {
-    if (!savedSuspect.name || isVictimReference(savedSuspect.name)) return;
-
-    const { canonicalId, canonicalName } = getCanonicalSuspectKey(savedSuspect);
-    if (isVictimReference(canonicalId)) return;
-
-    const normalizedItem: SuspectItem = {
-      ...savedSuspect,
-      id: canonicalId,
-      name: canonicalName || savedSuspect.name,
-    };
-
-    setSuspects((prev) => {
-      const existingIndex = prev.findIndex(
-        (s) => getCanonicalSuspectKey(s).canonicalId === canonicalId,
-      );
-      const updated =
-        existingIndex >= 0
-          ? prev.map((s, i) => (i === existingIndex ? normalizedItem : s))
-          : [...prev, normalizedItem];
-      const sanitized = sanitizeSuspectsList(updated);
-      setStorageJson(sKey("canvas_suspects"), sanitized);
-      return sanitized;
-    });
-  };
-
-  /** Xóa bản nháp chứng cứ; không ảnh hưởng câu hỏi đã giải. */
-  const handleDeleteSuspect = (id: string) => {
-    const { canonicalId } = getCanonicalSuspectKey({ id, name: id });
-    saveSuspectsState(
-      suspects.filter(
-        (s) =>
-          s.id !== id && getCanonicalSuspectKey(s).canonicalId !== canonicalId,
-      ),
-    );
-  };
-
   const handlePhoneLookupSuccess = (_phone: string, _info: string) => {
     markCheckpointSolved(
       phoneCheckpoint?.id,
@@ -393,42 +325,6 @@ export function useInvestigationState(opts?: {
     if (roomCode) syncUpdate({ phoneSolved: true });
     setIsPhoneLookupOpen(false);
     setIsPhoneNarrativeOpen(true);
-  };
-
-  /** Thẩm tra 2 lớp đạt: giải câu thẩm tra, mở lời khai của đối tượng. */
-  const handleInterrogationSuccess = (culprit: CulpritKey) => {
-    const cpId =
-      (activeCheckpointId &&
-      checkpoints.some(
-        (cp) =>
-          cp.id === activeCheckpointId && cp.kind === "suspect_interrogation",
-      )
-        ? activeCheckpointId
-        : null) || findInterrogationCheckpoint(checkpoints, culprit)?.id;
-    markCheckpointSolved(cpId, "đã hoàn thành thẩm tra nghi phạm");
-    setNarrativeCulprit(culprit);
-    setActiveFollowupCulprit(culprit);
-    setIsEpilogueOpen(true);
-  };
-
-  const handleFollowupSuccess = (culprit: CulpritKey, choice?: string) => {
-    const cpId =
-      (activeCheckpointId &&
-      checkpoints.some(
-        (cp) => cp.id === activeCheckpointId && isAnswerFlowKind(cp.kind),
-      )
-        ? activeCheckpointId
-        : null) || findAnswerCheckpoint(checkpoints, culprit)?.id;
-    markCheckpointSolved(cpId, "đã giải xong một câu hỏi điều tra");
-    if (choice) {
-      setStorageItem(sKey(`followup_${culprit}_choice`), choice);
-    }
-
-    setIsFollowupQuestionOpen(false);
-    setActiveCheckpointId(null);
-    setNarrativeCulprit(culprit);
-    setNarrativeChoice(choice || null);
-    setIsEpilogueOpen(true);
   };
 
   const handleSubmitIndictment = (data: {
@@ -467,14 +363,10 @@ export function useInvestigationState(opts?: {
     setSuspects([]);
     applySolved([]);
     setActiveCheckpointId(null);
-    setActiveFollowupCulprit(null);
-    setNarrativeChoice(null);
     setSolvedCulprit(null);
     setIsReinvestigateModalOpen(false);
     setHasOpenedReinvestigation(false);
-    setIsEpilogueOpen(false);
     setIsFinalEpilogueOpen(false);
-    setIsFollowupQuestionOpen(false);
     setIsPhoneNarrativeOpen(false);
     clearCaseProgress(caseId);
   };
@@ -505,8 +397,6 @@ export function useInvestigationState(opts?: {
     suspects,
     setSuspects,
     saveSuspectsState,
-    handleSaveSuspect,
-    handleDeleteSuspect,
     isReinvestigateModalOpen,
     setIsReinvestigateModalOpen,
     hasOpenedReinvestigation,
@@ -516,12 +406,8 @@ export function useInvestigationState(opts?: {
     isCheckpointsLoading,
     isIndictmentSolved,
     solvedCulprit,
-    isEpilogueOpen,
-    setIsEpilogueOpen,
     isFinalEpilogueOpen,
     setIsFinalEpilogueOpen,
-    isFollowupQuestionOpen,
-    setIsFollowupQuestionOpen,
     isGameplayGuideOpen,
     setIsGameplayGuideOpen,
     isWalkthroughOpen,
@@ -532,25 +418,11 @@ export function useInvestigationState(opts?: {
     setIsDossierEOpen,
     isInternalPhoneOpen,
     setIsInternalPhoneOpen,
-    investigatedSuspects,
-    solvedFollowupQuestions,
-    activeFollowupCulprit,
-    setActiveFollowupCulprit,
-    narrativeCulprit,
-    setNarrativeCulprit,
-    narrativeChoice,
-    setNarrativeChoice,
-    isAddSuspectOpen,
-    setIsAddSuspectOpen,
-    editingSuspect,
-    setEditingSuspect,
     isPhoneLookupOpen,
     setIsPhoneLookupOpen,
     isIndictmentOpen,
     setIsIndictmentOpen,
     handlePhoneLookupSuccess,
-    handleInterrogationSuccess,
-    handleFollowupSuccess,
     handleSubmitIndictment,
     handleResetAll,
     handleOpenReinvestigation,

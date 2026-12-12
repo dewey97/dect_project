@@ -1,15 +1,12 @@
 "use client";
 
 import type { PinPoint } from "@/components/investigation/board/renderer/hero-interactive";
-import { AddSuspectModal } from "../add-suspect-modal";
 import { PhoneLookupModal } from "../phone-lookup-modal";
 import { PhoneNarrativeModal } from "../phone-narrative-modal";
 import { DossierEModal } from "../dossier-e-modal";
 import { GameplayGuideModal } from "../gameplay-guide-modal";
 import { InteractiveWalkthrough } from "../interactive-walkthrough";
 import { IndictmentModal } from "../indictment-modal";
-import { CulpritEpilogueModal } from "../culprit-epilogue-modal";
-import { FollowupQuestionModal } from "../followup-question-modal";
 import { CustomPinModal } from "../custom-pin-modal";
 import nextDynamic from "next/dynamic";
 import { PhoneModal } from "@/components/investigation/evidence/phone-modal";
@@ -46,35 +43,6 @@ export function CanvasModals({
 }: CanvasModalsProps) {
   return (
     <>
-      {/* 1. Modal Thêm / Chỉnh Sửa Nghi Phạm */}
-      {state.isAddSuspectOpen && (
-        <AddSuspectModal
-          key={
-            state.editingSuspect
-              ? `suspect-${state.editingSuspect.id}`
-              : "suspect-modal"
-          }
-          caseId={state.caseId}
-          isOpen={state.isAddSuspectOpen}
-          onClose={() => {
-            state.setIsAddSuspectOpen(false);
-            state.setEditingSuspect(null);
-          }}
-          onSave={state.handleSaveSuspect}
-          onDelete={state.handleDeleteSuspect}
-          editingSuspect={state.editingSuspect}
-          existingSuspects={state.suspects}
-          onSelectSuspect={(s) => state.setEditingSuspect(s)}
-          isPhoneSolved={state.phoneLookupSuccess}
-          checkpointId={state.activeCheckpointId}
-          onSubmitConclusion={(culprit) => {
-            detectiveAudio.playStampSound();
-            detectiveAudio.playUnlockJingle();
-            state.handleInterrogationSuccess(culprit);
-          }}
-        />
-      )}
-
       {/* 2. Modal Tra Cứu Số Điện Thoại */}
       {state.isPhoneLookupOpen && (
         <PhoneLookupModal
@@ -131,82 +99,6 @@ export function CanvasModals({
           isOpen={state.isIndictmentOpen}
           onClose={() => state.setIsIndictmentOpen(false)}
           onSubmitIndictment={state.handleSubmitIndictment}
-          isPhoneSolved={state.phoneLookupSuccess}
-        />
-      )}
-
-      {/* 9. Modal Lời Khai / Epilogue Hung Thủ */}
-      {state.isEpilogueOpen && (
-        <CulpritEpilogueModal
-          caseId={state.caseId}
-          isOpen={state.isEpilogueOpen}
-          subjectKey={
-            state.activeFollowupCulprit ||
-            state.narrativeCulprit ||
-            state.solvedCulprit ||
-            state.suspects[0]?.id ||
-            ""
-          }
-          culprit={
-            state.narrativeCulprit ||
-            state.activeFollowupCulprit ||
-            state.solvedCulprit
-          }
-          choice={state.narrativeChoice}
-          onClose={() => {
-            state.setIsEpilogueOpen(false);
-            state.setNarrativeCulprit(null);
-            state.setNarrativeChoice(null);
-          }}
-          onOpenFollowupQuestion={(targetCulprit) => {
-            const c =
-              targetCulprit ||
-              state.narrativeCulprit ||
-              state.activeFollowupCulprit ||
-              state.solvedCulprit ||
-              state.suspects[0]?.id ||
-              "";
-            state.setActiveFollowupCulprit(c);
-            state.setIsEpilogueOpen(false);
-            state.setNarrativeCulprit(null);
-            state.setNarrativeChoice(null);
-            state.setIsFollowupQuestionOpen(true);
-          }}
-          onOpenIndictment={() => {
-            state.setIsEpilogueOpen(false);
-            state.setNarrativeCulprit(null);
-            state.setNarrativeChoice(null);
-            state.setIsIndictmentOpen(true);
-          }}
-        />
-      )}
-
-      {/* 11. Modal Câu Hỏi Đào Sâu Nghi Vấn */}
-      {state.isFollowupQuestionOpen && (
-        <FollowupQuestionModal
-          key={`followup-${state.activeFollowupCulprit || state.narrativeCulprit || state.solvedCulprit || state.suspects[0]?.id || "active"}`}
-          caseId={state.caseId}
-          isOpen={state.isFollowupQuestionOpen}
-          subjectKey={
-            state.activeFollowupCulprit ||
-            state.narrativeCulprit ||
-            state.solvedCulprit ||
-            state.suspects[0]?.id ||
-            ""
-          }
-          culprit={
-            state.activeFollowupCulprit ||
-            state.narrativeCulprit ||
-            state.solvedCulprit ||
-            state.suspects[0]?.id ||
-            ""
-          }
-          onClose={() => {
-            state.setIsFollowupQuestionOpen(false);
-            state.setActiveFollowupCulprit(null);
-          }}
-          checkpointId={state.activeCheckpointId}
-          onSuccess={state.handleFollowupSuccess}
           isPhoneSolved={state.phoneLookupSuccess}
         />
       )}

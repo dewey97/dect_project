@@ -24,7 +24,6 @@ import {
   buildCustomPins,
   buildCustomConnections,
   applyLayoutOverrides,
-  findFollowupCulprit,
   detectCheckpointForPin,
 } from "./canvas/pin-builder";
 import { CanvasToolbar } from "./canvas/canvas-toolbar";
@@ -54,8 +53,6 @@ interface MainInvestigationCanvasProps {
   hideNotebook?: boolean;
   isBoardGame?: boolean;
   activePinId?: string | null;
-  onSelectSuspectInspector?: (suspect: SuspectItem, pinId?: string) => void;
-  onSelectFollowupInspector?: (culprit: string | null, pinId?: string) => void;
   onSelectPinInspector?: (pin: PinPoint, pinId?: string) => void;
   onBoardReady?: () => void;
 }
@@ -75,8 +72,6 @@ export function MainInvestigationCanvas({
   hideNotebook = false,
   isBoardGame,
   activePinId,
-  onSelectSuspectInspector,
-  onSelectFollowupInspector,
   onSelectPinInspector,
   onBoardReady,
 }: MainInvestigationCanvasProps) {
@@ -155,23 +150,8 @@ export function MainInvestigationCanvas({
   // Đồng bộ active checkpoint cho hint context
   useEffect(() => {
     let currentCp: string | null = null;
-    let viewedSuspectKey: string | null = null;
 
-    if (state.isFollowupQuestionOpen) {
-      const c =
-        state.activeFollowupCulprit ||
-        state.narrativeCulprit ||
-        state.solvedCulprit ||
-        "";
-      viewedSuspectKey = c;
-      const matched = state.checkpoints?.find(
-        (cp) =>
-          isAnswerKind(cp.kind) &&
-          ((cp as any).subject_key || cp.subjectKey || "").toLowerCase() ===
-            c.toLowerCase(),
-      );
-      currentCp = matched ? matched.id : null;
-    } else if (state.isPhoneLookupOpen) {
+    if (state.isPhoneLookupOpen) {
       const matched = state.checkpoints?.find(
         (cp) =>
           cp.kind === "phone_lookup" || (cp as any).type === "phone_lookup",
@@ -182,31 +162,8 @@ export function MainInvestigationCanvas({
         (cp) => cp.kind === "indictment" || (cp as any).type === "indictment",
       );
       currentCp = matched ? matched.id : null;
-    } else if (state.isAddSuspectOpen || state.editingSuspect) {
-      const sName = (state.editingSuspect?.name || "").toLowerCase().trim();
-      const sId = (state.editingSuspect?.id || "").toLowerCase().trim();
-      viewedSuspectKey = sId || sName;
-      const matched = state.checkpoints?.find(
-        (cp) =>
-          (cp.kind === "suspect_interrogation" ||
-            cp.kind === "suspect" ||
-            (cp as any).type === "suspect_interrogation") &&
-          (((cp as any).subject_key || cp.subjectKey || "").toLowerCase() ===
-            sId ||
-            ((cp as any).subject_key || cp.subjectKey || "").toLowerCase() ===
-              sName),
-      );
-      currentCp = matched ? matched.id : null;
     } else if (activeCustomPinModal) {
       currentCp = detectCheckpointForPin(activeCustomPinModal);
-    }
-
-    // Flow câu hỏi: câu đang mở trong modal là nguồn chính xác nhất.
-    if (
-      state.activeCheckpointId &&
-      (state.isFollowupQuestionOpen || state.isAddSuspectOpen)
-    ) {
-      currentCp = state.activeCheckpointId;
     }
 
     if (currentCp) {
@@ -216,19 +173,11 @@ export function MainInvestigationCanvas({
       setStorageItem("active_investigation_checkpoint", currentCp);
       setStorageItem("last_interacted_checkpoint", currentCp);
     }
-    if (viewedSuspectKey) {
-      setStorageItem("last_viewed_suspect", viewedSuspectKey);
-    }
   }, [
-    state.isFollowupQuestionOpen,
-    state.activeFollowupCulprit,
-    state.narrativeCulprit,
     state.solvedCulprit,
     state.isPhoneLookupOpen,
     state.isIndictmentOpen,
     activeCustomPinModal,
-    state.isAddSuspectOpen,
-    state.editingSuspect,
     state.checkpoints,
     state.activeCheckpointId,
   ]);
@@ -816,63 +765,12 @@ export function MainInvestigationCanvas({
           return;
         }
         case "suspect": {
-          const subjectKey = pin?.subjectKey;
-          const charName = (pin?.label || "")
-            .replace(
-              /^(Ảnh chân dung|Ảnh thẻ|Ảnh|Chân dung|Nạn nhân|Nghi phạm|Nhân chứng)\s+/i,
-              "",
-            )
-            .replace(/\s*\([^)]*\)/g, "")
-            .trim();
-          const existing = state.suspects.find(
-            (s) =>
-              (subjectKey && s.id === subjectKey) ||
-              s.id === id ||
-              s.name.toLowerCase() === charName.toLowerCase(),
-          );
-          if (subjectKey) {
-            setStorageItem("last_viewed_suspect", subjectKey);
+          // Ghim nhân vật chỉ để xem ảnh; thẩm tra nghi phạm đã bỏ khỏi flow câu hỏi.
+          if (pin?.subjectKey) {
+            setStorageItem("last_viewed_suspect", pin.subjectKey);
           }
-          const suspectData = existing || {
-            id: subjectKey || id,
-            name: charName || pin?.label || "Nghi phạm",
-            clueIds: [],
-          };
-          if (onSelectSuspectInspector) {
-            onSelectSuspectInspector(suspectData, id);
-          } else {
-            state.setEditingSuspect(suspectData);
-            state.setIsAddSuspectOpen(true);
-          }
-          return;
-        }
-        case "followup": {
-          const c = pin?.subjectKey || findFollowupCulprit(id, detail);
-          state.setActiveFollowupCulprit(c);
-          if (c) {
-            setStorageItem("last_viewed_suspect", c);
-          }
-          if (onSelectFollowupInspector) {
-            onSelectFollowupInspector(c, id);
-            return;
-          }
-          const isAlreadySolved = pinCheckpoint
-            ? solvedCheckpointSet.has(pinCheckpoint.id)
-            : state.solvedFollowupQuestions.includes(c);
-
-          if (isAlreadySolved) {
-            const savedChoice = getStorageItem(
-              caseStorageKey(caseId, `followup_${c}_choice`),
-            );
-            if (savedChoice) {
-              state.setNarrativeChoice(savedChoice);
-              state.setNarrativeCulprit(c);
-              state.setIsEpilogueOpen(true);
-            } else {
-              state.setIsFollowupQuestionOpen(true);
-            }
-          } else {
-            state.setIsFollowupQuestionOpen(true);
+          if (pin?.photoUrl) {
+            handleOpenPhotoZoom(pin.photoUrl, coords);
           }
           return;
         }
