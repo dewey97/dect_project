@@ -22,7 +22,6 @@ import { FolderOpen } from "lucide-react";
 import type { DbCaseCheckpoint } from "@/lib/types/database";
 import {
   buildDependencyEdges,
-  getCheckpointIssues,
   layoutCheckpointGraph,
 } from "@/lib/checkpoints/graph";
 import { getQuestionNumbers } from "@/lib/progress/question-flow";
@@ -33,7 +32,6 @@ import { cn } from "@/lib/utils";
 interface CheckpointNodeData extends Record<string, unknown> {
   row: DbCaseCheckpoint;
   isSelected: boolean;
-  issueLabels: string[];
   number?: string;
   onSelect?: () => void;
 }
@@ -102,12 +100,6 @@ export function checkpointKindLabel(kind?: string | null): string {
       return "Tên + Chứng cứ";
     case "phone_lookup":
       return "Tra cứu";
-    case "suspect_interrogation":
-    case "suspect":
-    case "evidence_picker":
-      return "Chọn tài liệu";
-    case "followup":
-      return "So khớp";
     case "indictment":
       return "Kết luận";
     case "epilogue":
@@ -132,11 +124,6 @@ export function checkpointKindColor(kind?: string | null): string {
       return "bg-violet-500/10 text-violet-300 border-violet-500/30";
     case "name_evidence":
       return "bg-sky-500/10 text-sky-300 border-sky-500/30";
-    case "suspect_interrogation":
-    case "suspect":
-      return "bg-blue-500/10 text-blue-300 border-blue-500/30";
-    case "followup":
-      return "bg-amber-500/10 text-amber-300 border-amber-500/30";
     case "indictment":
       return "bg-rose-500/10 text-rose-300 border-rose-500/30";
     case "epilogue":
@@ -161,7 +148,7 @@ function CheckpointFlowNodeCard({
   data,
   selected,
 }: NodeProps<CheckpointFlowNode>) {
-  const { row, issueLabels, isSelected, onSelect } = data;
+  const { row, isSelected, onSelect } = data;
   const active = selected || isSelected;
 
   const isEpilogue =
@@ -284,14 +271,6 @@ function CheckpointFlowNodeCard({
           )}
         </div>
 
-        {issueLabels.length > 0 && (
-          <span
-            title={issueLabels.join(" · ")}
-            className="flex size-4 items-center justify-center rounded-full bg-rose-500/20 text-[9px] font-bold text-rose-300"
-          >
-            !
-          </span>
-        )}
       </div>
 
       {/* Title */}
@@ -336,18 +315,6 @@ export function CheckpointFlowView({
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const flowRef = useRef<ReactFlowInstance<CheckpointFlowNode, Edge> | null>(null);
 
-  // Lỗi cấu hình từng câu (getCheckpointIssues)
-  const issueMap = useMemo(() => {
-    const map = new Map<string, string[]>();
-    for (const row of rows) {
-      map.set(
-        row.checkpoint_id,
-        getCheckpointIssues(row, rows).map((i) => i.label),
-      );
-    }
-    return map;
-  }, [rows]);
-
   const numbers = useMemo(
     () => getQuestionNumbers(rows.map(toFlowCheckpoint)),
     [rows],
@@ -377,14 +344,13 @@ export function CheckpointFlowView({
           data: {
             row,
             isSelected: isCurrentSelected,
-            issueLabels: issueMap.get(row.checkpoint_id) || [],
             number: numbers.get(row.checkpoint_id),
             onSelect: () => onSelectCheckpoint(row),
           },
         };
       });
     });
-  }, [rows, selectedId, issueMap, numbers, setNodes, onSelectCheckpoint]);
+  }, [rows, selectedId, numbers, setNodes, onSelectCheckpoint]);
 
   // Xử lý khi nhả chuột sau khi kéo di chuyển node
   const handleNodeDragStop: OnNodeDrag<CheckpointFlowNode> = useCallback(

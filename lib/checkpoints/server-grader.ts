@@ -1,11 +1,7 @@
 import "server-only";
 import { asString, asStringArray, normalizeForMatch } from "@/lib/utils/text";
 import { isAdminBypassCode } from "@/lib/cases/admin-bypass";
-import {
-  checkContradictionValid,
-  checkMotiveValid,
-  isEvidenceMatching,
-} from "@/lib/cases/clues";
+import { isEvidenceMatching } from "@/lib/cases/clues";
 import { isVietnameseTextMatch } from "@/lib/checkpoints/name-match";
 import {
   gradeNameEvidence,
@@ -22,21 +18,17 @@ import {
   parseCheckpointConfig,
   validateCheckpointConfig,
   type CheckpointKind,
-  type FollowupConfig,
 } from "./kinds";
 
 export interface CheckpointSubmission {
   caseId: string;
   checkpointId: string;
-  /** Dùng cho followup, choice, code, time, text */
+  /** Dùng cho choice, code, time, text */
   answer?: string;
   /** Trắc nghiệm nhiều đáp án đúng: các phương án người chơi chọn. */
   answers?: string[];
   /** Dùng cho indictment (và evidence picker chung) */
   selectedCodes?: string[];
-  /** Thẩm tra 2 lớp: chỉ chấm lớp nào được gửi lên */
-  motiveCodes?: string[];
-  contradictionCodes?: string[];
   /** Dùng cho phone_lookup: key = id ô nhập */
   inputs?: Record<string, string>;
   /** Dùng cho indictment */
@@ -50,16 +42,12 @@ export interface GradeResult {
   unlocksDossier?: string;
   /** Indictment: nghi phạm đúng (để client biết hung thủ khi dùng mã bypass). */
   culprit?: string;
-  stageResults?: {
-    motive?: boolean;
-    contradiction?: boolean;
-  };
   /** AiText: kết quả chấm chi tiết cho từng ô. */
   fieldResults?: Record<string, AiFieldGradeResult>;
   usedFallback?: boolean;
 }
 
-type AnswerInputType = FollowupConfig["questionType"];
+type AnswerInputType = "time" | "choice" | "code" | "text";
 
 /**
  * Thẩm định bộ mã chứng cứ (AGENTS.md §13):
@@ -140,8 +128,6 @@ function submittedValues(sub: CheckpointSubmission): string[] {
     sub.suspect,
     sub.motive,
     ...(sub.selectedCodes || []),
-    ...(sub.motiveCodes || []),
-    ...(sub.contradictionCodes || []),
     ...Object.values(sub.inputs || {}),
   ].filter((v): v is string => typeof v === "string");
 }
@@ -182,7 +168,7 @@ export function gradeCheckpoint(
     };
   }
 
-  // Thiếu đáp án thì chặn, không cho qua (fail-closed). Studio linter báo cùng lỗi.
+  // Thiếu đáp án thì chặn, không cho qua (fail-closed).
   if (
     (config.kind === "phone_lookup" ||
       config.kind === "indictment" ||
@@ -216,39 +202,6 @@ export function gradeCheckpoint(
             feedback:
               "Danh tính chủ thể chưa chính xác. Vui lòng đối chiếu lại tài liệu điều tra.",
           };
-    }
-
-    case "suspect_interrogation": {
-      // Chỉ chấm lớp được gửi lên; lớp không có mã yêu cầu thì đạt.
-      const stageResults: NonNullable<GradeResult["stageResults"]> = {};
-      if (sub.motiveCodes) {
-        stageResults.motive =
-          config.motiveEvidenceIds.length === 0 ||
-          checkMotiveValid(
-            config.motiveEvidenceIds,
-            sub.motiveCodes,
-            config.optionalMotiveIds,
-          );
-      }
-      if (sub.contradictionCodes) {
-        stageResults.contradiction =
-          config.contradictionEvidenceIds.length === 0 ||
-          checkContradictionValid(
-            config.contradictionEvidenceIds,
-            sub.contradictionCodes,
-            config.optionalContradictionIds,
-          );
-      }
-      const graded = Object.values(stageResults);
-      const correct = graded.length > 0 && graded.every(Boolean);
-      return {
-        correct,
-        stageResults,
-        feedback: correct
-          ? "Thẩm tra thành công"
-          : "Chứng cứ thẩm tra chưa chính xác",
-        ...base,
-      };
     }
 
     case "indictment": {
@@ -351,18 +304,15 @@ export function gradeCheckpoint(
       };
     }
 
-    case "followup":
     case "code":
     case "time":
     case "text": {
-      const inputType: AnswerInputType =
-        config.kind === "followup" ? config.questionType : config.kind;
-      const options = "options" in config ? config.options || [] : [];
+      const inputType: AnswerInputType = config.kind;
       const correct = matchAnswer(
         inputType,
         sub.answer || "",
         config.correctAnswer || "",
-        options,
+        [],
       );
       return {
         correct,

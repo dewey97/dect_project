@@ -45,7 +45,6 @@ export interface CheckpointStudioInspectorProps {
   selectedCharacter: DbCaseCharacter | null;
   characters: DbCaseCharacter[];
   handleOpenSpecialCheckpoint: (kind: "indictment" | "epilogue") => void;
-  currentSelectCheckpointId: string;
   rows: DbCaseCheckpoint[];
   handleSaveCharacter: (savedChar: DbCaseCharacter) => Promise<void>;
   handleDeleteCharacter: (charId: string) => Promise<void>;
@@ -79,7 +78,6 @@ export function CheckpointStudioInspector({
   selectedCharacter,
   characters,
   handleOpenSpecialCheckpoint,
-  currentSelectCheckpointId,
   rows,
   handleSaveCharacter,
   handleDeleteCharacter,
@@ -212,75 +210,6 @@ export function CheckpointStudioInspector({
                         className="bg-[#14141c] text-zinc-100 py-1.5"
                       >
                         {c.name || "Không tên"} ({roleText})
-                      </option>
-                    );
-                  })}
-                </select>
-                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 size-3.5 text-zinc-400 pointer-events-none" />
-              </div>
-            ) : inspectorTab === "checkpoints" ? (
-              <div className="relative">
-                <select
-                  value={currentSelectCheckpointId}
-                  onChange={(e) => {
-                    if (e.target.value === "__new__") return;
-                    const found = investigationCheckpoints.find(
-                      (r) =>
-                        r.id === e.target.value ||
-                        r.checkpoint_id === e.target.value,
-                    );
-                    if (found) {
-                      selectRow(found);
-                      setSelectedCharacter(null);
-                      setInspectorTab("checkpoints");
-                      setSelectedNodeId(null);
-                    }
-                  }}
-                  className="w-full h-8 pl-3 pr-8 rounded-md bg-[#14141c] border border-white/10 hover:border-amber-500/50 text-xs text-zinc-200 outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400/20 cursor-pointer font-sans appearance-none transition-colors"
-                  title="Chọn checkpoint để edit"
-                >
-                  <option
-                    value=""
-                    disabled
-                    className="bg-[#14141c] text-zinc-400"
-                  >
-                    -- Chọn checkpoint ({investigationCheckpoints.length}) --
-                  </option>
-                  {draft &&
-                    !draft.id &&
-                    !investigationCheckpoints.some(
-                      (r) => r.checkpoint_id === draft.checkpointId,
-                    ) && (
-                      <option
-                        value="__new__"
-                        className="bg-[#14141c] text-amber-300"
-                      >
-                        + Đang tạo:{" "}
-                        {draft.title || draft.checkpointId || "Checkpoint mới"}
-                      </option>
-                    )}
-                  {investigationCheckpoints.map((cp) => {
-                    const kindBadge =
-                      cp.kind === "phone_lookup"
-                        ? "Tra cứu"
-                        : cp.kind === "suspect_interrogation" ||
-                            cp.kind === "evidence_picker"
-                          ? "Chọn tài liệu"
-                          : cp.kind === "code" || cp.kind === "time"
-                            ? "So khớp"
-                            : cp.kind === "choice"
-                              ? "Trắc nghiệm"
-                              : cp.kind === "text"
-                                ? "Tự do"
-                                : "Chọn tài liệu";
-                    return (
-                      <option
-                        key={cp.id || cp.checkpoint_id}
-                        value={cp.id || cp.checkpoint_id}
-                        className="bg-[#14141c] text-zinc-100 py-1.5"
-                      >
-                        {kindBadge} ·{" "}
-                        {cp.title || cp.checkpoint_id || "Checkpoint không tên"}
                       </option>
                     );
                   })}

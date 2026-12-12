@@ -25,7 +25,6 @@ const KIND_OPTIONS = [
   { value: "name_list", label: "Danh sách tên" },
   { value: "ai_text", label: "Tự do (AI chấm)" },
   { value: "name_evidence", label: "Tên + Mã chứng cứ" },
-  { value: "evidence_picker", label: "Chọn tài liệu" },
   { value: "phone_lookup", label: "Tra cứu" },
 ];
 
@@ -46,14 +45,9 @@ export function CheckpointIdentityForm({
   if (isEpilogue || isIndictment) return null;
 
   const rawKind = draft.kind || draft.type || "text";
+  // Câu cũ loại `time`/`followup` hiện là So khớp.
   const currentKind =
-    rawKind === "time"
-      ? "code"
-      : rawKind === "suspect_interrogation"
-        ? "evidence_picker"
-        : rawKind === "followup"
-          ? draft.questionType || draft.type || "code"
-          : rawKind;
+    rawKind === "time" || rawKind === "followup" ? "code" : rawKind;
 
   const handleKindChange = (nextKind: string) => {
     let legacyType = nextKind;
@@ -63,11 +57,7 @@ export function CheckpointIdentityForm({
       nextKind === "ai_text"
     ) {
       legacyType = "text";
-    } else if (
-      nextKind === "indictment" ||
-      nextKind === "evidence_picker" ||
-      nextKind === "name_evidence"
-    ) {
+    } else if (nextKind === "name_evidence") {
       legacyType = "evidence_picker";
     }
 
@@ -92,12 +82,7 @@ export function CheckpointIdentityForm({
             onChange={(e) => handleKindChange(e.target.value)}
             className="h-7 w-auto min-w-[170px] max-w-[210px] rounded border border-white/10 bg-black/50 px-2 text-xs font-medium text-amber-300 outline-none focus:border-amber-400 cursor-pointer"
           >
-            {KIND_OPTIONS.filter(
-              // Thẩm tra nghi phạm đã bỏ khỏi flow câu hỏi; chỉ hiện cho câu cũ còn dùng.
-              (item) =>
-                item.value !== "evidence_picker" ||
-                currentKind === "evidence_picker",
-            ).map((item) => (
+            {KIND_OPTIONS.map((item) => (
               <option
                 key={item.value}
                 value={item.value}

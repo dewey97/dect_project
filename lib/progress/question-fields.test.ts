@@ -48,20 +48,6 @@ test("phone lookup sends one input per configured field", () => {
   );
 });
 
-test("interrogation becomes evidence-code fields for configured layers only", () => {
-  const q = cp({
-    kind: "suspect_interrogation",
-    pickerConfig: { hasMotive: true, hasContradiction: false },
-  } as Partial<Checkpoint>);
-  assert.deepEqual(
-    getQuestionFields(q).map((f) => f.id),
-    ["motiveCodes"],
-  );
-  const sub = buildSubmission(q, "case_000", { motiveCodes: "b03, a12" });
-  assert.deepEqual(sub.motiveCodes, ["B03", "A12"]);
-  assert.equal(sub.contradictionCodes, undefined);
-});
-
 test("indictment sends suspect, motive and parsed codes", () => {
   const sub = buildSubmission(cp({ kind: "indictment" }), "case_000", {
     suspect: "Trần Thị Hà",

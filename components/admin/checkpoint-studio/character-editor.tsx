@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { User, Trash2, X, Link2 } from "lucide-react";
+import { ImageUploadButton } from "@/components/admin/shared/image-upload-button";
 import type {
   CaseCharacterRole,
   DbCaseCharacter,
@@ -162,7 +163,7 @@ export function CharacterEditor({
                 type="button"
                 onClick={() => setIsEditingAvatarUrl((prev) => !prev)}
                 className="absolute bottom-1 right-1 p-1 bg-black/80 hover:bg-purple-600 border border-white/30 text-zinc-200 hover:text-white shadow-md transition-colors cursor-pointer"
-                title="Dán link ảnh đại diện (Drive / Web)"
+                title="Ảnh đại diện: tải lên hoặc dán link"
               >
                 <Link2 className="size-3.5" />
               </button>
@@ -219,8 +220,16 @@ export function CharacterEditor({
                   setAvatarUrl(e.target.value);
                   notifyLiveChange({ avatar_url: e.target.value });
                 }}
-                placeholder="Dán link ảnh Google Drive hoặc URL trực tiếp..."
-                className="flex-1 bg-transparent text-[11px] font-mono text-zinc-200 outline-none placeholder:text-zinc-600"
+                placeholder="Dán link ảnh hoặc bấm Tải lên"
+                className="flex-1 min-w-0 bg-transparent text-[11px] font-mono text-zinc-200 outline-none placeholder:text-zinc-600"
+              />
+              <ImageUploadButton
+                caseId={caseId}
+                subfolder="avatars"
+                onUploaded={(url) => {
+                  setAvatarUrl(url);
+                  notifyLiveChange({ avatar_url: url });
+                }}
               />
               {avatarUrl && (
                 <button

@@ -18,7 +18,6 @@ export interface FlowCheckpoint {
 
 /** Kind câu hỏi một đáp án (đồng bộ với `ANSWER_KINDS` trong lib/checkpoints/kinds.ts). */
 const ANSWER_KINDS = new Set([
-  "followup",
   "choice",
   "code",
   "time",
@@ -91,33 +90,6 @@ export function findCheckpointByKind(
   return checkpoints.find((cp) => norm(cp.kind) === kind);
 }
 
-/** Checkpoint thẩm tra của một đối tượng (`subject_key`). */
-export function findInterrogationCheckpoint(
-  checkpoints: FlowCheckpoint[],
-  subjectKey: string,
-): FlowCheckpoint | undefined {
-  const key = norm(subjectKey);
-  if (!key) return undefined;
-  return checkpoints.find(
-    (cp) =>
-      norm(cp.kind) === "suspect_interrogation" && norm(cp.subjectKey) === key,
-  );
-}
-
-/** Câu hỏi một đáp án gắn với một đối tượng (`subject_key` hoặc `followup_of`). */
-export function findAnswerCheckpoint(
-  checkpoints: FlowCheckpoint[],
-  subjectKey: string,
-): FlowCheckpoint | undefined {
-  const key = norm(subjectKey);
-  if (!key) return undefined;
-  return checkpoints.find(
-    (cp) =>
-      ANSWER_KINDS.has(norm(cp.kind)) &&
-      (norm(cp.subjectKey) === key || norm(cp.followupOf) === key),
-  );
-}
-
 /** Tiến độ lưu theo kiểu cũ (trước flow câu hỏi, 2026-11-27). */
 export interface LegacyProgress {
   phoneSolved?: boolean;
@@ -138,32 +110,10 @@ export function migrateLegacyProgress(
 
   if (legacy.phoneSolved)
     add(findCheckpointByKind(checkpoints, "phone_lookup"));
-  for (const key of legacy.investigatedSuspects || []) {
-    add(findInterrogationCheckpoint(checkpoints, key));
-  }
-  for (const key of legacy.solvedFollowups || []) {
-    add(findAnswerCheckpoint(checkpoints, key));
-  }
   if (legacy.indictmentSolved)
     add(findCheckpointByKind(checkpoints, "indictment"));
 
   return Array.from(ids);
-}
-
-/** Khóa đối tượng của các checkpoint đã giải thuộc nhóm kind cho trước. */
-export function solvedSubjectKeys(
-  checkpoints: FlowCheckpoint[],
-  solvedIds: Iterable<string>,
-  match: (kind: string) => boolean,
-): string[] {
-  const solved = new Set(solvedIds);
-  const keys = new Set<string>();
-  for (const cp of checkpoints) {
-    if (!solved.has(cp.id) || !match(norm(cp.kind))) continue;
-    const key = norm(cp.subjectKey) || norm(cp.followupOf);
-    if (key) keys.add(key);
-  }
-  return Array.from(keys);
 }
 
 /**
@@ -232,4 +182,40 @@ export function questionLabel(
 
 export function isAnswerFlowKind(kind?: string | null): boolean {
   return ANSWER_KINDS.has(norm(kind));
+}
+
+/**
+ * Nối lại `depends_on` thành một đường thẳng theo thứ tự câu hỏi mới
+ * (Studio kéo thả). Câu đầu không có tiền đề, mỗi câu sau mở sau câu liền
+ * trước; Kết luận mở sau câu cuối, Hậu án mở sau Kết luận (hoặc câu cuối nếu
+ * không có Kết luận). Chỉ trả về câu có `depends_on` thay đổi.
+ */
+export function chainDependencies(
+  orderedIds: string[],
+  current: FlowCheckpoint[],
+): Map<string, string[]> {
+  const indictment = current.find((cp) => cp.kind === "indictment")?.id;
+  const epilogues = current
+    .filter((cp) => cp.kind === "epilogue")
+    .map((cp) => cp.id);
+  const chain = orderedIds.filter(
+    (id) => id !== indictment && !epilogues.includes(id),
+  );
+  const target = new Map<string, string[]>();
+  chain.forEach((id, i) => target.set(id, i === 0 ? [] : [chain[i - 1]]));
+  const last = chain[chain.length - 1];
+  if (indictment) target.set(indictment, last ? [last] : []);
+  const beforeEpilogue = indictment || last;
+  for (const id of epilogues) {
+    target.set(id, beforeEpilogue ? [beforeEpilogue] : []);
+  }
+
+  const changed = new Map<string, string[]>();
+  for (const [id, deps] of target) {
+    const before = current.find((cp) => cp.id === id)?.dependsOn || [];
+    const same =
+      before.length === deps.length && before.every((d, i) => d === deps[i]);
+    if (!same) changed.set(id, deps);
+  }
+  return changed;
 }

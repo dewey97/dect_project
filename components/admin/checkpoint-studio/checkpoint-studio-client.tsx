@@ -27,13 +27,18 @@ import {
 import {
   deleteCheckpoint,
   saveCheckpoint,
+  updateCheckpointDependencies,
 } from "@/lib/actions/checkpoint-actions";
 import { getCharactersByCase } from "@/lib/actions/character-actions";
 import { type AvailableDocumentItem } from "@/lib/actions/dossier-config-actions";
 import { isAnswerKind } from "@/lib/checkpoints/kinds";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { CheckpointFlowView } from "./checkpoint-flow-view";
+import { CheckpointFlowView, toFlowCheckpoint } from "./checkpoint-flow-view";
+import {
+  chainDependencies,
+  getQuestionNumbers,
+} from "@/lib/progress/question-flow";
 import { FloatingBoardPanel } from "./floating-board-panel";
 import { QuestionListView } from "./question-list-view";
 import { useBoardEditor } from "./board/use-board-editor";
@@ -244,28 +249,6 @@ export function CheckpointStudioClient({
         });
       }
 
-      // 3. Nếu là pin Nghi phạm (suspect), tìm checkpoint suspect_interrogation
-      if (
-        !targetCp &&
-        (pin?.nodeKind === "suspect" || pinId.includes(":suspect:"))
-      ) {
-        targetCp = rows.find((r) => {
-          if (r.kind !== "suspect_interrogation") return false;
-          if (
-            sKey &&
-            r.subject_key &&
-            r.subject_key.toLowerCase() === sKey.toLowerCase()
-          )
-            return true;
-          if (
-            sKey &&
-            r.checkpoint_id.toLowerCase().includes(sKey.toLowerCase())
-          )
-            return true;
-          return false;
-        });
-      }
-
       // 4. Fallback dò subject_key / substring nếu vẫn chưa tìm thấy
       if (!targetCp) {
         targetCp = rows.find(
@@ -347,25 +330,6 @@ export function CheckpointStudioClient({
     };
   }, [caseId]);
 
-  const currentSelectCheckpointId = useMemo(() => {
-    if (inspectorTab !== "checkpoints") return "";
-    const matched = investigationCheckpoints.find(
-      (r) =>
-        (selectedId &&
-          (r.id === selectedId || r.checkpoint_id === selectedId)) ||
-        (draft &&
-          (r.id === draft.id || r.checkpoint_id === draft.checkpointId)),
-    );
-    if (matched) return matched.id || matched.checkpoint_id;
-    if (
-      draft &&
-      !draft.id &&
-      draft.kind !== "indictment" &&
-      draft.kind !== "epilogue"
-    )
-      return "__new__";
-    return "";
-  }, [investigationCheckpoints, selectedId, draft, inspectorTab]);
 
   const formDirty = useMemo(
     () => (draft ? JSON.stringify(draft) !== baseline : false),
@@ -1066,6 +1030,68 @@ export function CheckpointStudioClient({
     handleFlowNodePositionChange,
   } = useFlowDependencies({ caseId, rows, setRows, draft, setDraft });
 
+  /**
+   * Kéo thả thứ tự câu trong Danh sách: nối lại `depends_on` thành đường thẳng
+   * và lưu ngay (giống sửa trên Sơ đồ). Có nhánh song song thì hỏi trước.
+   */
+  const handleReorderQuestions = async (orderedIds: string[]) => {
+    const flow = rows.map(toFlowCheckpoint);
+    const hasParallel = [...getQuestionNumbers(flow).values()].some((n) =>
+      n.includes("."),
+    );
+    if (
+      hasParallel &&
+      !window.confirm(
+        "Vụ đang có câu mở song song (1.1, 1.2...). Đổi thứ tự sẽ nối tất cả thành một đường thẳng. Tiếp tục?",
+      )
+    ) {
+      return;
+    }
+    const changed = chainDependencies(orderedIds, flow);
+    if (changed.size === 0) return;
+
+    const prevRows = rows;
+    setRows((prev) =>
+      prev.map((r) =>
+        changed.has(r.checkpoint_id)
+          ? { ...r, depends_on: changed.get(r.checkpoint_id)! }
+          : r,
+      ),
+    );
+    // Bản nháp đang mở và nháp chưa lưu khác cũng nhận tiền đề mới, để Lưu sau không ghi đè lại.
+    setDraft((d) =>
+      d && changed.has(d.checkpointId)
+        ? { ...d, dependsOn: changed.get(d.checkpointId)! }
+        : d,
+    );
+    setModifiedCheckpoints((prev) => {
+      let touched = false;
+      const next = new Map(prev);
+      for (const [key, value] of prev) {
+        const deps = changed.get(value.checkpointId);
+        if (deps) {
+          next.set(key, { ...value, dependsOn: deps });
+          touched = true;
+        }
+      }
+      return touched ? next : prev;
+    });
+
+    const res = await updateCheckpointDependencies(
+      caseId,
+      [...changed].map(([checkpointId, dependsOn]) => ({
+        checkpointId,
+        dependsOn,
+      })),
+    );
+    if (res.success) {
+      toast.success("Đã đổi thứ tự câu hỏi");
+    } else {
+      setRows(prevRows);
+      toast.error(res.error || "Không lưu được thứ tự câu hỏi");
+    }
+  };
+
   const handleSelectPinOnBoard = (pinId: string | null) => {
     setSelectedNodeId(pinId);
     if (!pinId) return;
@@ -1213,6 +1239,7 @@ export function CheckpointStudioClient({
                   onSelectCheckpoint={handleSelectFromFlow}
                   onCreateCheckpoint={createRow}
                   onPlaytest={handlePlaytestRow}
+                  onReorder={handleReorderQuestions}
                 />
               ) : (
                 <CheckpointFlowView
@@ -1282,7 +1309,6 @@ export function CheckpointStudioClient({
           selectedCharacter={selectedCharacter}
           characters={characters}
           handleOpenSpecialCheckpoint={handleOpenSpecialCheckpoint}
-          currentSelectCheckpointId={currentSelectCheckpointId}
           rows={rows}
           handleSaveCharacter={handleSaveCharacter}
           handleDeleteCharacter={handleDeleteCharacter}

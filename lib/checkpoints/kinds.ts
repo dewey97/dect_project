@@ -17,8 +17,6 @@ import { asString, asStringArray } from "@/lib/utils/text";
 
 export const CHECKPOINT_KINDS = [
   "phone_lookup",
-  "suspect_interrogation",
-  "followup",
   "indictment",
   "epilogue",
   "choice",
@@ -41,28 +39,6 @@ export interface PhoneLookupConfig {
     placeholder: string;
     validAnswers: string[];
   }[];
-}
-
-/** Cấu hình thẩm tra nghi phạm 2 lớp (Động cơ / Mâu thuẫn), AGENTS.md §13. */
-export interface SuspectInterrogationConfig {
-  kind: "suspect_interrogation";
-  motiveEvidenceIds: string[];
-  optionalMotiveIds: string[];
-  motiveContext?: string;
-  contradictionEvidenceIds: string[];
-  optionalContradictionIds: string[];
-  contradictionContext?: string;
-}
-
-/** Cấu hình câu hỏi phụ sau thẩm tra. */
-export interface FollowupConfig {
-  kind: "followup";
-  /** Loại phụ: time | choice | code | text */
-  questionType: "time" | "choice" | "code" | "text";
-  inputType?: "time" | "choice" | "code" | "text";
-  correctAnswer?: string;
-  options?: string[];
-  photoCodes?: string[];
 }
 
 /** Cấu hình cáo trạng kết án. */
@@ -142,8 +118,6 @@ export interface NameEvidenceConfig {
 
 export type CheckpointConfig =
   | PhoneLookupConfig
-  | SuspectInterrogationConfig
-  | FollowupConfig
   | IndictmentConfig
   | EpilogueConfig
   | ChoiceConfig
@@ -178,40 +152,6 @@ export function parseCheckpointConfig(
             }))
           : [],
       };
-
-    case "suspect_interrogation":
-      return {
-        kind: "suspect_interrogation",
-        motiveEvidenceIds: asStringArray(source.motiveEvidenceIds),
-        optionalMotiveIds: asStringArray(source.optionalMotiveIds),
-        motiveContext: asString(source.motiveContext) || undefined,
-        contradictionEvidenceIds: asStringArray(
-          source.contradictionEvidenceIds,
-        ),
-        optionalContradictionIds: asStringArray(
-          source.optionalContradictionIds,
-        ),
-        contradictionContext:
-          asString(source.contradictionContext) || undefined,
-      };
-
-    case "followup": {
-      const rawType = asString(
-        source.inputType || source.input_type || source.questionType,
-      );
-      const inputType = (
-        ["time", "choice", "code", "text"].includes(rawType) ? rawType : "text"
-      ) as FollowupConfig["questionType"];
-      return {
-        kind: "followup",
-        questionType: inputType,
-        inputType,
-        correctAnswer:
-          asString(source.correctAnswer || source.correct_answer) || undefined,
-        options: asStringArray(source.options),
-        photoCodes: asStringArray(source.photoCodes || source.photo_codes),
-      };
-    }
 
     case "indictment":
       return {
@@ -358,30 +298,6 @@ export function validateCheckpointConfig(
       }
       break;
 
-    case "suspect_interrogation":
-      if (
-        config.motiveEvidenceIds.length === 0 &&
-        config.contradictionEvidenceIds.length === 0
-      ) {
-        errors.push({
-          field: "motiveEvidenceIds",
-          message: "Cần ít nhất 1 mã chứng cứ cho động cơ hoặc mâu thuẫn.",
-        });
-      }
-      break;
-
-    case "followup":
-      if (
-        config.questionType === "choice" &&
-        (!config.options || config.options.length < 2)
-      ) {
-        errors.push({
-          field: "options",
-          message: "Câu trắc nghiệm cần ít nhất 2 phương án.",
-        });
-      }
-      break;
-
     case "indictment":
       if (config.validSuspects.length === 0) {
         errors.push({
@@ -501,9 +417,8 @@ export function validateCheckpointConfig(
   return errors;
 }
 
-/** Kind câu hỏi một đáp án: câu hỏi phụ cũ (`followup`) và các kind ô nhập lẻ Studio tạo. */
+/** Kind câu hỏi một đáp án Studio tạo. */
 export const ANSWER_KINDS: readonly CheckpointKind[] = [
-  "followup",
   "choice",
   "code",
   "time",

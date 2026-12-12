@@ -76,22 +76,6 @@ export function getQuestionFields(cp: Checkpoint): QuestionField[] {
           placeholder: "Nhập mã chứng cứ (Ví dụ: D06, D05, ...)",
         },
       ];
-    case "suspect_interrogation": {
-      const fields: QuestionField[] = [];
-      if (cp.pickerConfig?.hasMotive)
-        fields.push({
-          id: "motiveCodes",
-          label: "Mã chứng cứ động cơ",
-          placeholder: "Ví dụ: B03, A12",
-        });
-      if (cp.pickerConfig?.hasContradiction)
-        fields.push({
-          id: "contradictionCodes",
-          label: "Mã chứng cứ mâu thuẫn lời khai",
-          placeholder: "Ví dụ: C01",
-        });
-      return fields.length > 0 ? fields : [ANSWER];
-    }
     case "indictment":
       return [
         {
@@ -160,18 +144,6 @@ export function buildSubmission(
         suspect: get("suspect"),
         selectedCodes: parseCodes(get("selectedCodes")),
       };
-    case "suspect_interrogation":
-      if (cp.pickerConfig?.hasMotive || cp.pickerConfig?.hasContradiction)
-        return {
-          ...base,
-          ...(cp.pickerConfig.hasMotive
-            ? { motiveCodes: parseCodes(get("motiveCodes")) }
-            : {}),
-          ...(cp.pickerConfig.hasContradiction
-            ? { contradictionCodes: parseCodes(get("contradictionCodes")) }
-            : {}),
-        };
-      return { ...base, answer: get("answer") };
     case "indictment":
       return {
         ...base,

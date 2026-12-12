@@ -1,15 +1,11 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import nextDynamic from "next/dynamic";
 import {
   RotateCcw,
   RotateCw,
   Minus,
   Plus,
-  Edit3,
-  Play,
-  X,
   ArrowDown,
   ArrowUp,
 } from "lucide-react";
@@ -20,27 +16,6 @@ import {
 } from "@/components/investigation/board/renderer/hero-interactive";
 import { BOARD_ASPECT } from "@/components/investigation/board/renderer/constants";
 import { cn } from "@/lib/utils";
-import { toast } from "@/components/ui/toast";
-import { CustomPinModal } from "@/components/investigation/board/custom-pin-modal";
-import { AddSuspectModal } from "@/components/investigation/board/add-suspect-modal";
-import { IndictmentModal } from "@/components/investigation/board/indictment-modal";
-import { PhoneLookupModal } from "@/components/investigation/board/phone-lookup-modal";
-
-const ReinvestigationModal = nextDynamic(
-  () =>
-    import("@/components/investigation/evidence/reinvestigation-modal").then(
-      (m) => m.ReinvestigationModal,
-    ),
-  { ssr: false },
-);
-
-const PhoneModal = nextDynamic(
-  () =>
-    import("@/components/investigation/evidence/phone-modal").then(
-      (m) => m.PhoneModal,
-    ),
-  { ssr: false },
-);
 
 interface FloatingBoardPanelProps {
   caseId: string;
@@ -95,83 +70,6 @@ export function FloatingBoardPanel({
     height: defaultH,
   });
   const [pos, setPos] = useState<{ x: number; y: number }>({ x: 30, y: 30 });
-
-  // ── Chế độ Test Bảng trực tiếp trong Studio ──
-  const [isTestMode, setIsTestMode] = useState(false);
-  const [activeTestPin, setActiveTestPin] = useState<PinPoint | null>(null);
-  const [isAddSuspectOpen, setIsAddSuspectOpen] = useState(false);
-  const [activeSuspect, setActiveSuspect] = useState<{ id: string; name: string; clueIds: string[] } | null>(null);
-  const [isPhoneOpen, setIsPhoneOpen] = useState(false);
-  const [isPhoneLookupOpen, setIsPhoneLookupOpen] = useState(false);
-  const [isReinvestigateOpen, setIsReinvestigateOpen] = useState(false);
-  const [isIndictmentOpen, setIsIndictmentOpen] = useState(false);
-  const [activePhotoZoom, setActivePhotoZoom] = useState<string | null>(null);
-
-  const handleTestPinClick = (pinId: string, clickedPin?: PinPoint) => {
-    const pin = clickedPin || displayPins.find((p) => p.id === pinId);
-    if (!pin) return;
-
-    // 1. Điện thoại nạn nhân (Vật chứng túi điện thoại nạn nhân -> mở Phone Simulator)
-    if (
-      pin.nodeKind === "victim_phone" ||
-      pin.id.includes("victim_phone") ||
-      pin.id.includes("victim-phone") ||
-      pin.photoUrl?.includes("phone.png") ||
-      pin.label?.toLowerCase() === "điện thoại nạn nhân"
-    ) {
-      setIsPhoneOpen(true);
-      return;
-    }
-
-    // 1b. Tra cứu số điện thoại / Mở rộng điều tra (Giấy note nghiệp vụ -> mở Phone Lookup)
-    if (
-      (pin.nodeKind === "phone_lookup" ||
-        pin.id.includes(":phone_lookup:") ||
-        pin.label === "Mở rộng điều tra") &&
-      !pin.photoUrl?.includes("phone.png")
-    ) {
-      setIsPhoneLookupOpen(true);
-      return;
-    }
-
-    // 2. Khám xét hiện trường 360
-    if (pin.nodeKind === "reinvestigate") {
-      setIsReinvestigateOpen(true);
-      return;
-    }
-
-    // 3. Bản kết luận điều tra / Cáo trạng
-    if (pin.nodeKind === "indictment") {
-      setIsIndictmentOpen(true);
-      return;
-    }
-
-    // 4. Nghi phạm (Thẩm tra)
-    if (pin.nodeKind === "suspect") {
-      const subjectKey = pin.subjectKey || pin.id.split(":").pop();
-      setActiveSuspect({
-        id: subjectKey || pin.id,
-        name: pin.label,
-        clueIds: [],
-      });
-      setIsAddSuspectOpen(true);
-      return;
-    }
-
-    // 5. Ảnh vật chứng hoặc chân dung không gắn checkpoint
-    if (
-      (pin.nodeKind === "photo" || pin.isAvatar) &&
-      pin.photoUrl &&
-      !pin.checkpointId &&
-      pin.actionType !== "sheet_checkpoint"
-    ) {
-      setActivePhotoZoom(pin.photoUrl);
-      return;
-    }
-
-    // 6. Checkpoint / Câu hỏi tương tác / Phone lookup / Followup
-    setActiveTestPin(pin);
-  };
 
   // Ref lưu giá trị mới nhất liên tục để tránh stale closure khi mouseup/pointerup
   const currentPosRef = useRef(pos);
@@ -327,38 +225,8 @@ export function FloatingBoardPanel({
 
       {/* ── Canvas Bảng điều tra HeroInteractive (Phủ kín 100%, không viền, không phần đen) ── */}
       <div className="flex-1 w-full h-full relative bg-[#1c140d] overflow-hidden">
-        {/* Nút chuyển chế độ icon siêu nhỏ gọn ở góc trên phải */}
-        <div className="absolute top-2 right-2 z-30 flex items-center bg-[#14100c]/90 backdrop-blur-md rounded-md border border-white/10 p-0.5 shadow-xl select-none">
-          <button
-            type="button"
-            onClick={() => setIsTestMode(false)}
-            className={cn(
-              "p-1 rounded transition-colors",
-              !isTestMode
-                ? "bg-amber-500/30 text-amber-300 shadow-sm"
-                : "text-zinc-400 hover:text-zinc-200",
-            )}
-            title="Chế độ Chỉnh sửa"
-          >
-            <Edit3 className="size-3" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsTestMode(true)}
-            className={cn(
-              "p-1 rounded transition-colors",
-              isTestMode
-                ? "bg-emerald-500/30 text-emerald-300 shadow-sm"
-                : "text-zinc-400 hover:text-zinc-200",
-            )}
-            title="Chế độ Test bảng (Click vào ghim để mở câu hỏi/hồ sơ)"
-          >
-            <Play className="size-3 fill-current" />
-          </button>
-        </div>
-
-        {/* Quick Transform Toolbar cho node đang chọn (chỉ hiện ở chế độ chỉnh sửa) */}
-        {!isTestMode && selectedNode && (
+        {/* Quick Transform Toolbar cho node đang chọn */}
+        {selectedNode && (
           <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 px-2 py-1 bg-[#16120e]/95 backdrop-blur-md rounded-lg border border-amber-500/50 shadow-2xl font-mono text-[11px] select-none">
             <button
               type="button"
@@ -429,13 +297,13 @@ export function FloatingBoardPanel({
           controlledCaseId={caseId}
           customPins={displayPins}
           customConnections={activeConnections}
-          isEditMode={!isTestMode}
-          selectedPinId={isTestMode ? null : selectedNodeId}
-          onSelectPin={isTestMode ? undefined : onSelectPin}
-          onPinClick={isTestMode ? handleTestPinClick : onSelectPin}
-          onPinPositionChange={isTestMode ? undefined : onPinPositionChange}
-          onConnectPins={isTestMode ? undefined : onConnectPins}
-          onDeleteConnection={isTestMode ? undefined : onDeleteConnection}
+          isEditMode
+          selectedPinId={selectedNodeId}
+          onSelectPin={onSelectPin}
+          onPinClick={onSelectPin}
+          onPinPositionChange={onPinPositionChange}
+          onConnectPins={onConnectPins}
+          onDeleteConnection={onDeleteConnection}
         />
       </div>
 
@@ -461,101 +329,6 @@ export function FloatingBoardPanel({
       </>
       )}
 
-      {/* ── Các Modal Chơi thử (Interactive Test Modals) ── */}
-      {activeTestPin && (
-        <CustomPinModal
-          isOpen={Boolean(activeTestPin)}
-          onClose={() => setActiveTestPin(null)}
-          pin={activeTestPin}
-          caseId={caseId}
-          onSolve={() => {
-            toast.success(`Đã thử nghiệm hoàn thành checkpoint "${activeTestPin.label}"`);
-          }}
-        />
-      )}
-
-      {isAddSuspectOpen && activeSuspect && (
-        <AddSuspectModal
-          isOpen={isAddSuspectOpen}
-          onClose={() => {
-            setIsAddSuspectOpen(false);
-            setActiveSuspect(null);
-          }}
-          caseId={caseId}
-          editingSuspect={activeSuspect}
-          onSave={() => {
-            setIsAddSuspectOpen(false);
-            setActiveSuspect(null);
-            toast.success(`Đã lưu thử nghiệm thẩm tra nghi phạm "${activeSuspect.name}"`);
-          }}
-        />
-      )}
-
-      {isPhoneOpen && (
-        <PhoneModal
-          isOpen={isPhoneOpen}
-          onClose={() => setIsPhoneOpen(false)}
-          caseId={caseId}
-        />
-      )}
-
-      {isPhoneLookupOpen && (
-        <PhoneLookupModal
-          caseId={caseId}
-          isOpen={isPhoneLookupOpen}
-          onClose={() => setIsPhoneLookupOpen(false)}
-          onSuccess={(phone, info) => {
-            toast.success(`Đã xác minh thông tin SĐT thành công: ${info || phone}`);
-            setIsPhoneLookupOpen(false);
-          }}
-          onOpenPhoneSimulator={() => {
-            setIsPhoneLookupOpen(false);
-            setIsPhoneOpen(true);
-          }}
-        />
-      )}
-
-      {isReinvestigateOpen && (
-        <ReinvestigationModal
-          isOpen={isReinvestigateOpen}
-          onClose={() => setIsReinvestigateOpen(false)}
-          caseId={caseId}
-        />
-      )}
-
-      {isIndictmentOpen && (
-        <IndictmentModal
-          isOpen={isIndictmentOpen}
-          onClose={() => setIsIndictmentOpen(false)}
-          caseId={caseId}
-          onSubmitIndictment={() => {
-            toast.success("Đã nộp bản cáo trạng thử nghiệm thành công!");
-          }}
-        />
-      )}
-
-      {activePhotoZoom && (
-        <div
-          onClick={() => setActivePhotoZoom(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in cursor-zoom-out"
-        >
-          <div className="relative max-w-4xl max-h-[85vh] flex flex-col items-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={activePhotoZoom}
-              alt="Ảnh phóng to"
-              className="max-h-[80vh] max-w-full rounded-lg shadow-2xl object-contain border border-white/10"
-            />
-            <button
-              onClick={() => setActivePhotoZoom(null)}
-              className="mt-3 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-xs text-white border border-white/20 transition-colors flex items-center gap-1.5"
-            >
-              <X className="size-3" />
-              <span>Đóng</span>
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

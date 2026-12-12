@@ -96,8 +96,6 @@ export async function POST(request: Request) {
         ? body.answers.filter((a): a is string => typeof a === "string")
         : undefined,
       selectedCodes: body.selectedCodes,
-      motiveCodes: body.motiveCodes,
-      contradictionCodes: body.contradictionCodes,
       inputs: body.inputs,
       suspect: body.suspect,
       motive: body.motive,
@@ -141,7 +139,6 @@ export async function POST(request: Request) {
       feedback: grade.feedback,
       culprit: grade.culprit,
       unlocksDossier: grade.unlocksDossier,
-      stageResults: grade.stageResults,
       fieldResults: grade.fieldResults,
       narrative: effectiveCheckpoint.narrative || undefined,
     });

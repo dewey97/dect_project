@@ -8,9 +8,8 @@ import {
   getQuestionNumbers,
   questionLabel,
   migrateLegacyProgress,
-  solvedSubjectKeys,
-  isAnswerFlowKind,
   type FlowCheckpoint,
+  chainDependencies,
 } from "./question-flow.ts";
 
 // Đồ thị case_000 sau migration 54.
@@ -96,38 +95,15 @@ test("unknown prerequisite does not block forever", () => {
   assert.equal(getOpenCheckpointIds(cps, []).has("a"), true);
 });
 
-test("legacy per-suspect progress maps to checkpoint ids", () => {
-  const ids = migrateLegacyProgress(CASE_000, {
-    phoneSolved: true,
-    investigatedSuspects: ["vu", "TUNG"],
-    solvedFollowups: ["vu", "ha"],
-    indictmentSolved: false,
-  });
-  assert.deepEqual(ids.sort(), [
-    "cp-000-0",
-    "cp-000-1a",
-    "cp-000-1a-followup",
-    "cp-000-1b",
-    "cp-000-1c-followup",
-  ]);
-});
-
-test("legacy migration ignores unknown suspects", () => {
+test("legacy progress keeps phone and indictment only", () => {
   assert.deepEqual(
-    migrateLegacyProgress(CASE_000, { investigatedSuspects: ["dat"] }),
-    [],
+    migrateLegacyProgress(CASE_000, {
+      phoneSolved: true,
+      investigatedSuspects: ["vu"],
+      solvedFollowups: ["vu"],
+    }),
+    ["cp-000-0"],
   );
-});
-
-test("solvedSubjectKeys derives legacy lists from solved ids", () => {
-  const solved = ["cp-000-1a", "cp-000-1b-followup"];
-  assert.deepEqual(
-    solvedSubjectKeys(CASE_000, solved, (k) => k === "suspect_interrogation"),
-    ["vu"],
-  );
-  assert.deepEqual(solvedSubjectKeys(CASE_000, solved, isAnswerFlowKind), [
-    "tung",
-  ]);
 });
 
 test("getQuestionNumbers: chuỗi thẳng đánh 1, 2, 3; hậu án không có số", () => {
@@ -167,4 +143,30 @@ test("getQuestionNumbers: nhiều câu mở đầu thành 1.1, 1.2; vòng lặp 
     { id: "q", dependsOn: ["p"] },
   ]);
   assert.deepEqual(Object.fromEntries(n), { x: "1.1", y: "1.2" });
+});
+
+test("chainDependencies: kéo câu 3 lên đầu nối lại thành đường thẳng", () => {
+  const current = [
+    { id: "a", kind: "text", dependsOn: [] },
+    { id: "b", kind: "text", dependsOn: ["a"] },
+    { id: "c", kind: "code", dependsOn: ["b"] },
+    { id: "end", kind: "indictment", dependsOn: ["c"] },
+    { id: "epi", kind: "epilogue", dependsOn: ["end"] },
+  ];
+  const changed = chainDependencies(["c", "a", "b", "end"], current);
+  assert.deepEqual(Object.fromEntries(changed), {
+    c: [],
+    a: ["c"],
+    end: ["b"],
+  });
+});
+
+test("chainDependencies: gộp nhánh song song thành tuần tự, Hậu án theo Kết luận", () => {
+  const current = [
+    { id: "a", kind: "text", dependsOn: [] },
+    { id: "b", kind: "text", dependsOn: [] },
+    { id: "epi", kind: "epilogue", dependsOn: [] },
+  ];
+  const changed = chainDependencies(["a", "b"], current);
+  assert.deepEqual(Object.fromEntries(changed), { b: ["a"], epi: ["b"] });
 });

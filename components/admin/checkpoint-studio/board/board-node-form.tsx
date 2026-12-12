@@ -20,6 +20,7 @@ import {
   ArrowDownToLine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ImageUploadButton } from "@/components/admin/shared/image-upload-button";
 
 interface BoardNodeFormProps {
   caseId: string;
@@ -475,7 +476,12 @@ export function BoardNodeForm({
                 value={photoUrl}
                 onChange={(e) => handleUpdateCfg({ photo_url: e.target.value })}
                 placeholder="/images/... hoặc https://..."
-                className="flex-1 rounded border border-white/10 bg-zinc-900 px-2 py-1 text-xs text-zinc-200 outline-none focus:border-purple-400 placeholder:text-zinc-600 font-mono text-[11px]"
+                className="flex-1 min-w-0 rounded border border-white/10 bg-zinc-900 px-2 py-1 text-xs text-zinc-200 outline-none focus:border-purple-400 placeholder:text-zinc-600 font-mono text-[11px]"
+              />
+              <ImageUploadButton
+                caseId={caseId}
+                subfolder="board"
+                onUploaded={(url) => handleUpdateCfg({ photo_url: url })}
               />
             </div>
 

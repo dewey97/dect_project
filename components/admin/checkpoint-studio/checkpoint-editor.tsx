@@ -10,7 +10,6 @@ import type { CheckpointStudioDraft } from "@/lib/types/checkpoint-studio";
 import type { AvailableDocumentItem } from "@/lib/actions/dossier-config-actions";
 import { Button } from "@/components/ui/button";
 import { CheckpointIdentityForm } from "./sections/checkpoint-identity-form";
-import { SuspectInterrogationConfigForm } from "./sections/suspect-interrogation-config-form";
 import { PhoneLookupConfigForm } from "./sections/phone-lookup-config-form";
 import { IndictmentConfigForm } from "./sections/indictment-config-form";
 import { SimpleAnswerConfigForm } from "./sections/simple-answer-config-form";
@@ -79,14 +78,9 @@ export function CheckpointEditor({
     draft.checkpointId.includes("indictment");
 
   const rawKind = draft.kind || draft.type || "text";
+  // Câu cũ loại `time`/`followup` sửa bằng form So khớp.
   const effectiveKind =
-    rawKind === "followup"
-      ? draft.questionType || draft.type || "code"
-      : rawKind === "time"
-        ? "code"
-        : rawKind === "evidence_picker" || rawKind === "suspect_interrogation"
-          ? "suspect_interrogation"
-          : rawKind;
+    rawKind === "time" || rawKind === "followup" ? "code" : rawKind;
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-[#0a0a0d] overflow-hidden">
@@ -181,19 +175,8 @@ export function CheckpointEditor({
                 <PhoneLookupConfigForm draft={draft} onChange={onChange} />
               )}
 
-              {(effectiveKind === "suspect_interrogation" ||
-                effectiveKind === "evidence_picker") && (
-                <Section title="Cấu hình Chọn tài liệu (Động cơ & Mâu thuẫn)">
-                  <SuspectInterrogationConfigForm
-                    draft={draft}
-                    onChange={onChange}
-                  />
-                </Section>
-              )}
-
               {(effectiveKind === "choice" ||
                 effectiveKind === "code" ||
-                effectiveKind === "time" ||
                 effectiveKind === "text") && (
                 <>
                   <SimpleAnswerConfigForm draft={draft} onChange={onChange} />

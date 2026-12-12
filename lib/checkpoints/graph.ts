@@ -27,19 +27,6 @@ export type DependencyValidation =
 
 
 
-function readStringArray(
-  config: Record<string, unknown> | null | undefined,
-  key: string,
-): string[] {
-  const value = config?.[key];
-  if (!Array.isArray(value)) return [];
-  return value
-    .filter((item): item is string => typeof item === "string")
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-
 function edgeKey(edge: CheckpointGraphEdge): string {
   return `${edge.source}->${edge.target}`;
 }
@@ -246,59 +233,4 @@ export function layoutCheckpointGraph(
   return positions;
 }
 
-export type CheckpointIssueKind =
-  | "missing_dependency"
-  | "missing_question"
-  | "missing_answer"
-  | "missing_narrative";
-
-export interface CheckpointIssue {
-  kind: CheckpointIssueKind;
-  label: string;
-}
-
-/** Cảnh báo chất lượng dữ liệu hiển thị trên node flow. */
-export function getCheckpointIssues(
-  checkpoint: DbCaseCheckpoint,
-  allCheckpoints: DbCaseCheckpoint[],
-): CheckpointIssue[] {
-  const issues: CheckpointIssue[] = [];
-  const ids = new Set(allCheckpoints.map((item) => item.checkpoint_id));
-
-  for (const dependency of checkpoint.depends_on || []) {
-    if (!ids.has(dependency)) {
-      const nodeLabel = allCheckpoints.find(
-        (item) =>
-          item.checkpoint_id === dependency || item.node_id === dependency,
-      );
-      issues.push({
-        kind: "missing_dependency",
-        label: `Thiếu tiền đề ${nodeLabel?.node_id?.trim() || dependency}`,
-      });
-    }
-  }
-
-  if (!checkpoint.question.trim()) {
-    issues.push({ kind: "missing_question", label: "Chưa có câu hỏi" });
-  }
-
-  if (checkpoint.type === "evidence_picker") {
-    const config = checkpoint.answer_config || {};
-    const hasAnswer = [
-      "motiveEvidenceIds",
-      "contradictionEvidenceIds",
-      "requiredEvidenceIds",
-      "validSuspects",
-    ].some((key) => readStringArray(config, key).length > 0);
-    if (!hasAnswer) {
-      issues.push({ kind: "missing_answer", label: "Chưa có đáp án" });
-    }
-  }
-
-  if (!checkpoint.narrative?.trim()) {
-    issues.push({ kind: "missing_narrative", label: "Chưa có narrative" });
-  }
-
-  return issues;
-}
 

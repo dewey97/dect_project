@@ -1,9 +1,15 @@
 "use client";
 
-import { useMemo } from "react";
-import { FolderOpen, Play, Plus } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  ChevronDown,
+  ChevronUp,
+  FolderOpen,
+  GripVertical,
+  Play,
+  Plus,
+} from "lucide-react";
 import type { DbCaseCheckpoint } from "@/lib/types/database";
-import { getCheckpointIssues } from "@/lib/checkpoints/graph";
 import { getQuestionNumbers } from "@/lib/progress/question-flow";
 import { cn } from "@/lib/utils";
 import {
@@ -15,7 +21,8 @@ import {
 /**
  * Danh sách câu hỏi theo thứ tự chơi: "Câu hỏi 1, 2, 2.1, 2.2...".
  * Số suy ra từ `depends_on` (`getQuestionNumbers`), mỗi số là một dot trên màn chơi.
- * Sửa thứ tự bằng ô "Mở sau câu" trong Inspector; danh sách tự đánh số lại.
+ * Kéo thả (hoặc nút ↑ ↓) để đổi thứ tự: `onReorder` nhận thứ tự mới và nối lại
+ * `depends_on` thành đường thẳng. Kết luận luôn đứng cuối, không kéo được.
  */
 export function QuestionListView({
   rows,
@@ -23,13 +30,18 @@ export function QuestionListView({
   onSelectCheckpoint,
   onCreateCheckpoint,
   onPlaytest,
+  onReorder,
 }: {
   rows: DbCaseCheckpoint[];
   selectedId: string | null;
   onSelectCheckpoint: (row: DbCaseCheckpoint) => void;
   onCreateCheckpoint?: () => void;
   onPlaytest?: (row: DbCaseCheckpoint) => void;
+  /** Thứ tự mới của các câu (checkpoint_id, không gồm Kết luận và Hậu án). */
+  onReorder?: (orderedIds: string[]) => void;
 }) {
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
   const numbers = useMemo(
     () => getQuestionNumbers(rows.map(toFlowCheckpoint)),
     [rows],
@@ -55,6 +67,21 @@ export function QuestionListView({
     };
   }, [rows, numbers]);
 
+  // Câu kéo được: mọi câu có số trừ Kết luận (luôn đứng cuối).
+  const movable = ordered
+    .filter((r) => (r.kind || r.type) !== "indictment")
+    .map((r) => r.checkpoint_id);
+
+  const move = (id: string, toIndex: number) => {
+    const from = movable.indexOf(id);
+    if (from < 0 || toIndex < 0 || toIndex >= movable.length || from === toIndex)
+      return;
+    const next = [...movable];
+    next.splice(from, 1);
+    next.splice(toIndex, 0, id);
+    onReorder?.(next);
+  };
+
   const nameOf = (id: string) => {
     const n = numbers.get(id);
     if (n) return n;
@@ -69,10 +96,79 @@ export function QuestionListView({
     );
     const dossier = (row.answer_config as { unlocksDossier?: unknown } | null)
       ?.unlocksDossier;
-    const issues = getCheckpointIssues(row, rows).map((i) => i.label);
+    const index = movable.indexOf(row.checkpoint_id);
+    const canMove = Boolean(onReorder) && index >= 0;
 
     return (
-      <li key={row.checkpoint_id} className="flex items-stretch gap-2">
+      <li
+        key={row.checkpoint_id}
+        onDragOver={
+          canMove && dragId
+            ? (e) => {
+                e.preventDefault();
+                setOverId(row.checkpoint_id);
+              }
+            : undefined
+        }
+        onDrop={
+          canMove && dragId
+            ? (e) => {
+                e.preventDefault();
+                move(dragId, index);
+                setDragId(null);
+                setOverId(null);
+              }
+            : undefined
+        }
+        className={cn(
+          "flex items-stretch gap-2 rounded-md",
+          dragId === row.checkpoint_id && "opacity-40",
+          overId === row.checkpoint_id &&
+            dragId !== row.checkpoint_id &&
+            "ring-2 ring-amber-400/60",
+        )}
+      >
+        {onReorder && (
+          <div className="flex w-7 shrink-0 flex-col items-center justify-center">
+            {canMove ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => move(row.checkpoint_id, index - 1)}
+                  disabled={index === 0}
+                  aria-label={`Đưa ${label} lên trên`}
+                  className="flex h-5 w-7 items-center justify-center text-zinc-500 hover:text-zinc-200 disabled:opacity-20"
+                >
+                  <ChevronUp className="size-3.5" />
+                </button>
+                <span
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = "move";
+                    setDragId(row.checkpoint_id);
+                  }}
+                  onDragEnd={() => {
+                    setDragId(null);
+                    setOverId(null);
+                  }}
+                  title="Kéo để đổi thứ tự"
+                  className="cursor-grab text-zinc-500 hover:text-zinc-200 active:cursor-grabbing"
+                >
+                  <GripVertical className="size-4" />
+                </span>
+                <button
+                  type="button"
+                  onClick={() => move(row.checkpoint_id, index + 1)}
+                  disabled={index === movable.length - 1}
+                  aria-label={`Đưa ${label} xuống dưới`}
+                  className="flex h-5 w-7 items-center justify-center text-zinc-500 hover:text-zinc-200 disabled:opacity-20"
+                >
+                  <ChevronDown className="size-3.5" />
+                </button>
+              </>
+            ) : null}
+          </div>
+        )}
         <button
           type="button"
           onClick={() => onSelectCheckpoint(row)}
@@ -107,14 +203,6 @@ export function QuestionListView({
               {row.title || "Chưa đặt tiêu đề"}
             </span>
           </span>
-          {issues.length > 0 && (
-            <span
-              title={issues.join(" · ")}
-              className="flex size-5 shrink-0 items-center justify-center rounded-full bg-rose-500/20 text-[10px] font-bold text-rose-300"
-            >
-              !
-            </span>
-          )}
         </button>
         {onPlaytest && (
           <button
