@@ -166,7 +166,8 @@ export function matchChoice(
   const expected = new Set(
     correctAnswers.map(normalizeForMatch).filter(Boolean),
   );
-  if (expected.size === 0) return true;
+  // Chưa có đáp án: chặn (fail-closed).
+  if (expected.size === 0) return false;
   const chosen = new Set(
     picked
       .map((raw) => {

@@ -125,6 +125,11 @@ test("matchChoice: một đáp án đúng, chấp nhận chỉ số và không p
   assert.equal(matchChoice(["Khang"], ["Huy"], options), false);
 });
 
+test("matchChoice: chưa có đáp án thì không cho qua", () => {
+  assert.equal(matchChoice(["Huy"], [], ["Huy", "Khang"]), false);
+  assert.equal(matchChoice(["Huy"], ["  "], ["Huy", "Khang"]), false);
+});
+
 test("matchChoice: nhiều đáp án đúng phải chọn đủ và không thừa", () => {
   const options = ["Tùng", "Huy", "Khang", "Mai"];
   const correct = ["Tùng", "Khang"];

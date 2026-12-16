@@ -110,6 +110,7 @@ Modal ──verifyCheckpointOnServer()──► POST /api/checkpoints/verify ─
 ```
 
 - `/api/checkpoints` lọc `answer_config` theo allowlist (`lib/checkpoints/public-checkpoint.ts`): giữ `options`, nhãn ô nhập, `availableEvidences`, `epilogueStories`, `unlocksDossier`, `photoCodes`. Bỏ mọi đáp án và cột `ai_*`.
+- Câu chưa có đáp án thì chặn, không cho qua (fail-closed): `matchAnswer`/`matchChoice` trả `false` khi đáp án rỗng; `code`/`time`/`text` thiếu đáp án báo "chưa được cấu hình đáp án".
 - Mã chứng cứ: phải đủ mã bắt buộc và không có mã ngoài tập `bắt buộc + bổ trợ` (AGENTS.md §13).
 - So khớp tên tiếng Việt: một hàm `isVietnameseTextMatch()` (`lib/checkpoints/name-match.ts`).
 - Lập luận AI (`ai_text`): server chấm bằng Gemini qua `lib/ai/checkpoint-ai-grader.ts`, tiêu chí đọc ở server. Chỉ dẫn chấm gửi qua `systemInstruction`; câu trả lời bọc trong `<cau_tra_loi>`, coi là dữ liệu, không phải lệnh.

@@ -78,7 +78,7 @@ function sameTime(user: string, expected: string): boolean {
   return u === e || u === e.replace(":", "h") || u === e.replace("h", ":");
 }
 
-/** So khớp một câu trả lời đơn theo kiểu ô nhập. Không có đáp án = chấp nhận. */
+/** So khớp một câu trả lời đơn theo kiểu ô nhập. Không có đáp án = chặn (fail-closed). */
 export function matchAnswer(
   inputType: AnswerInputType,
   user: string,
@@ -87,7 +87,7 @@ export function matchAnswer(
 ): boolean {
   const userAns = user.trim();
   const correct = expected.trim();
-  if (!correct) return true;
+  if (!correct) return false;
 
   switch (inputType) {
     case "choice": {
@@ -182,7 +182,10 @@ export function gradeCheckpoint(
       config.kind === "multi" ||
       config.kind === "name_list" ||
       config.kind === "name_evidence" ||
-      config.kind === "ai_text") &&
+      config.kind === "ai_text" ||
+      config.kind === "code" ||
+      config.kind === "time" ||
+      config.kind === "text") &&
     validateCheckpointConfig(config).length > 0
   ) {
     return {

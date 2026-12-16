@@ -418,16 +418,13 @@ export function validateCheckpointConfig(
 
     case "code":
     case "time":
+    case "text":
       if (!config.correctAnswer) {
         errors.push({
           field: "correctAnswer",
           message: "Chưa có đáp án đúng.",
         });
       }
-      break;
-
-    case "text":
-      // text có thể không cần correctAnswer (AI check)
       break;
 
     case "name_list":
