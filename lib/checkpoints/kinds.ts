@@ -58,6 +58,8 @@ export interface MultiConfig {
   kind: "multi";
   fields: MultiField[];
   endsCase: boolean;
+  /** Giải xong mở khóa điện thoại nạn nhân (thay loại `phone_lookup`). */
+  unlocksPhone: boolean;
   unlocksDossier?: string;
 }
 
@@ -198,6 +200,7 @@ export function parseCheckpointConfig(
         kind: "multi",
         fields: parseMultiFields(source.fields),
         endsCase: source.endsCase === true,
+        unlocksPhone: source.unlocksPhone === true,
         unlocksDossier:
           asString(source.unlocksDossier || source.unlocks_dossier) ||
           undefined,

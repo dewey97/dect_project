@@ -67,6 +67,21 @@ export function MultiConfigForm({ draft, onChange }: MultiConfigFormProps) {
         />
       </label>
 
+      <label className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-cyan-500/20 bg-cyan-500/5 px-2.5 py-2 text-xs text-zinc-200">
+        <span>
+          Mở khóa điện thoại (Tra cứu)
+          <span className="block text-[10px] text-zinc-500">
+            Giải xong mở điện thoại nạn nhân; trên bảng mở bằng ghim Tra cứu.
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          checked={Boolean(config.unlocksPhone)}
+          onChange={(e) => setConfig({ unlocksPhone: e.target.checked })}
+          className="size-4 cursor-pointer accent-cyan-500"
+        />
+      </label>
+
       {fields.map((field, idx) => (
         <div
           key={field.id}

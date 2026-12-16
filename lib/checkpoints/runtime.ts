@@ -99,7 +99,19 @@ export function toRuntimeCheckpoint(row: PublicCheckpointRow): Checkpoint {
   const hintsList = parseRuntimeHints(row.hints).map((hint) => hint.text);
   const availableEvidences = parseAvailableEvidences(cfg.availableEvidences);
   const narrative = asString(row.narrative);
-  const textMatchInputs = (cfg.textMatchInputs || []).filter((i) => i.id);
+  const unlocksPhone = row.kind === "phone_lookup" || cfg.unlocksPhone === true;
+  // Câu Nhiều ô mở khóa điện thoại: ô của câu thành ô nhập của modal Tra cứu trên bảng.
+  const textMatchInputs = (
+    cfg.textMatchInputs && cfg.textMatchInputs.length > 0
+      ? cfg.textMatchInputs
+      : unlocksPhone
+        ? (cfg.fields || []).map((f) => ({
+            id: f.id,
+            label: f.label,
+            placeholder: f.placeholder || "",
+          }))
+        : []
+  ).filter((i) => i.id);
   const aiInputs = (cfg.aiInputs || []).filter((i) => i.id);
 
   return {
@@ -130,6 +142,7 @@ export function toRuntimeCheckpoint(row: PublicCheckpointRow): Checkpoint {
     multiSelect: Boolean(cfg.multiSelect),
     multiFields: cfg.fields && cfg.fields.length > 0 ? cfg.fields : undefined,
     endsCase: row.kind === "indictment" || cfg.endsCase === true,
+    unlocksPhone,
     pickerConfig:
       availableEvidences.length > 0 ? { availableEvidences } : undefined,
     epilogueStories: parseEpilogueStories(cfg.epilogueStories),

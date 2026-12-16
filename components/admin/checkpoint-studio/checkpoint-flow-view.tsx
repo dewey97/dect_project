@@ -143,6 +143,9 @@ export function toFlowCheckpoint(row: DbCaseCheckpoint) {
     dependsOn: row.depends_on || [],
     endsCase:
       (row.answer_config as { endsCase?: unknown } | null)?.endsCase === true,
+    unlocksPhone:
+      (row.answer_config as { unlocksPhone?: unknown } | null)?.unlocksPhone ===
+      true,
   };
 }
 

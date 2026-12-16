@@ -11,6 +11,12 @@ All notable changes to the Detective Case System (dect_project) will be document
 - `scripts/ops/import-runtime-data.mjs`: sửa `ROOT_DIR` (script đã chuyển vào `scripts/ops/`, trước đó đọc nhầm `scripts/data/` và sinh SQL rỗng).
 - Dữ liệu: bảng `map_vectors` vẫn cần nạp dòng `world` bằng `.tmp/import_runtime_data.sql` (TECHDEBT #18).
 
+### Gộp "Tên + Mã chứng cứ" và "Tra cứu" vào "Nhiều ô"
+
+- Dropdown loại câu chỉ còn: So khớp, Trắc nghiệm, Tự do, Tự do (AI chấm), Nhiều ô. Câu cũ chưa đổi vẫn mở được (loại hiện "(cũ)").
+- Nhiều ô có công tắc **Mở khóa điện thoại**: giải xong mở điện thoại nạn nhân, ghim Tra cứu trên bảng mở câu này, nút ở màn chơi là "Liên lạc lấy thông tin".
+- Migration `60_merge_kinds_into_multi.sql` đổi câu `name_evidence` (ô Tên + ô Mã chứng cứ) và `phone_lookup` (mỗi số một ô Tên) sang `multi`, có backup.
+
 ### Câu chưa có đáp án không còn tự chấm đúng
 
 - Trước đây câu So khớp, Tự do, Trắc nghiệm để trống đáp án thì gõ gì cũng đúng. Nay chặn: So khớp/Tự do báo "Câu hỏi này chưa được cấu hình đáp án", Trắc nghiệm báo sai.

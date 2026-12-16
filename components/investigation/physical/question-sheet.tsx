@@ -92,7 +92,7 @@ export function QuestionSheet({
 
   const primaryLabel = isConclusion
     ? "Đề nghị truy tố"
-    : checkpoint.kind === "phone_lookup"
+    : checkpoint.unlocksPhone
       ? "Liên lạc lấy thông tin"
       : "Xác nhận";
   const hintLabel =

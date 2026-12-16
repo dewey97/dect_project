@@ -153,8 +153,7 @@ export function MainInvestigationCanvas({
 
     if (state.isPhoneLookupOpen) {
       const matched = state.checkpoints?.find(
-        (cp) =>
-          cp.kind === "phone_lookup" || (cp as any).type === "phone_lookup",
+        (cp) => Boolean(cp.unlocksPhone),
       );
       currentCp = matched ? matched.id : null;
     } else if (state.isIndictmentOpen) {

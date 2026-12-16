@@ -33,7 +33,7 @@ export function PhoneNarrativeModal({
   const cp0 =
     checkpoints.find(
       (c) =>
-        c.kind === "phone_lookup" ||
+        c.unlocksPhone ||
         c.id.includes("phone") ||
         !c.dependsOn ||
         c.dependsOn.length === 0,

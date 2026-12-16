@@ -65,7 +65,7 @@ function resolveCheckpointForPhase(
     return (
       checkpoints.find(
         (c) =>
-          c.kind === "phone_lookup" ||
+          c.unlocksPhone ||
           c.id.includes("phone") ||
           !c.dependsOn ||
           c.dependsOn.length === 0,

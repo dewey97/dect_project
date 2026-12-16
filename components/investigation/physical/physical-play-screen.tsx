@@ -260,7 +260,7 @@ export function PhysicalPlayScreen({ caseId }: { caseId: string }) {
       });
       return;
     }
-    if (cp.kind === "phone_lookup") {
+    if (cp.unlocksPhone) {
       // Ứng dụng điện thoại vẫn đọc cờ cũ để mở khóa.
       setStorageItem(caseStorageKey(caseId, "phone_solved"), "true");
     }

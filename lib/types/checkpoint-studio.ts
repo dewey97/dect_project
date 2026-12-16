@@ -89,6 +89,8 @@ export interface EvidencePickerConfig {
   fields?: MultiField[];
   /** Câu kết thúc vụ (Kết luận): giải xong mở Hậu án. */
   endsCase?: boolean;
+  /** Giải xong mở khóa điện thoại (thay loại Tra cứu). */
+  unlocksPhone?: boolean;
 }
 
 export interface CheckpointStudioDraft {
@@ -204,6 +206,7 @@ function parseConfig(
       ? { fields: parseMultiFields(source.fields) }
       : {}),
     ...(source.endsCase === true ? { endsCase: true } : {}),
+    ...(source.unlocksPhone === true ? { unlocksPhone: true } : {}),
     validSuspects: asStringArray(source.validSuspects),
     validMotives: asStringArray(source.validMotives),
     requiredEvidenceIds: asStringArray(source.requiredEvidenceIds),
@@ -443,6 +446,7 @@ export function toRowPayload(
           }
         : {}),
       ...(draft.answerConfig.endsCase ? { endsCase: true } : {}),
+      ...(draft.answerConfig.unlocksPhone ? { unlocksPhone: true } : {}),
       ...(Array.isArray(draft.answerConfig.aiInputs) &&
       draft.answerConfig.aiInputs.length > 0
         ? {

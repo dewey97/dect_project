@@ -160,6 +160,8 @@ export interface Checkpoint {
   }[];
   /** Câu kết thúc vụ (Kết luận): `kind = indictment` hoặc câu Nhiều ô bật `endsCase`. */
   endsCase?: boolean;
+  /** Câu mở khóa điện thoại: `kind = phone_lookup` hoặc câu Nhiều ô bật `unlocksPhone`. */
+  unlocksPhone?: boolean;
   photoCodes?: string[];
   pickerConfig?: {
     availableEvidences?: CheckpointOptionItem[];

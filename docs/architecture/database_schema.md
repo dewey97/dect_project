@@ -244,6 +244,10 @@ Lưu trữ các node cố định và ghi chú bổ sung theo từng vụ án:
 - `answer_config` của `multi`: `fields[]` (`id`, `label`, `type`: `name | names | text | evidence | choice`, `answers[]`, `optional[]`, `options[]`, `matchMode`, `isCulprit`), `endsCase` (câu Kết luận), `unlocksDossier`.
 - Migration đổi mọi câu `indictment` sang `multi` với ô `suspect`, `motive`, `selectedCodes`; sao lưu ở `case_checkpoints_backup_q59`.
 
+### `case_checkpoints`: gộp loại vào `multi` (`db/schema/60_merge_kinds_into_multi.sql`)
+
+- `name_evidence` → `multi` với ô `suspect` (name) và `selectedCodes` (evidence); `phone_lookup` → `multi` mỗi `textMatchInputs` một ô name, `answer_config.unlocksPhone = true`. Sao lưu ở `case_checkpoints_backup_q60`.
+
 ### Table: `case_checkpoints` bổ sung `board_config` (`JSONB`)
 
 Cột `board_config` lưu trữ tọa độ tùy chỉnh `{ "position": { "x": 0.42, "y": 0.27 } }` cho từng checkpoint khi hiển thị trên bàn điều tra.

@@ -23,9 +23,13 @@ const KIND_OPTIONS = [
   { value: "choice", label: "Trắc nghiệm" },
   { value: "text", label: "Tự do" },
   { value: "ai_text", label: "Tự do (AI chấm)" },
-  { value: "name_evidence", label: "Tên + Mã chứng cứ" },
   { value: "multi", label: "Nhiều ô" },
-  { value: "phone_lookup", label: "Tra cứu" },
+];
+
+/** Loại cũ đã gộp vào Nhiều ô: chỉ hiện khi câu đang mở còn dùng (trước migration 60). */
+const LEGACY_KIND_OPTIONS = [
+  { value: "name_evidence", label: "Tên + Mã chứng cứ (cũ)" },
+  { value: "phone_lookup", label: "Tra cứu (cũ)" },
 ];
 
 export function CheckpointIdentityForm({
@@ -85,7 +89,10 @@ export function CheckpointIdentityForm({
             onChange={(e) => handleKindChange(e.target.value)}
             className="h-7 w-auto min-w-[170px] max-w-[210px] rounded border border-white/10 bg-black/50 px-2 text-xs font-medium text-amber-300 outline-none focus:border-amber-400 cursor-pointer"
           >
-            {KIND_OPTIONS.map((item) => (
+            {[
+              ...KIND_OPTIONS,
+              ...LEGACY_KIND_OPTIONS.filter((o) => o.value === currentKind),
+            ].map((item) => (
               <option
                 key={item.value}
                 value={item.value}

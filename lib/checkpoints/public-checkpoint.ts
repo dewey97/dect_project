@@ -39,6 +39,8 @@ export interface PublicAnswerConfig {
   fields?: PublicMultiField[];
   /** Câu kết thúc vụ (Kết luận): giải xong mở Hậu án. */
   endsCase?: boolean;
+  /** Giải xong mở khóa điện thoại. */
+  unlocksPhone?: boolean;
 }
 
 export interface PublicMultiField {
@@ -119,6 +121,7 @@ export function toPublicCheckpointRow(
       ).length > 1,
     fields,
     endsCase: cfg.endsCase === true,
+    unlocksPhone: cfg.unlocksPhone === true,
   };
 
   return { ...rest, narrative: row.narrative, answer_config: publicConfig };

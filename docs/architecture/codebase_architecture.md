@@ -98,7 +98,7 @@ Gameplay ◄── /api/* (Route Handler) ◄───────────�
 
 - Bảng `case_checkpoints`; `kind` quyết định shape của `answer_config` (JSONB).
 - Parser duy nhất: `parseCheckpointConfig()` trong [`lib/checkpoints/kinds.ts`](../../lib/checkpoints/kinds.ts). Studio validate, server chấm đều dùng parser này.
-- Kind (`CHECKPOINT_KINDS`): `phone_lookup`, `indictment`, `epilogue`, và nhóm câu hỏi `choice | code | time | text | name_list | ai_text | name_evidence` (`isAnswerKind()`). `suspect_interrogation` và `followup` đã bỏ 2026-12-12 (AGENTS.md §13). Kind `multi` (Nhiều ô, migration 59): `answer_config.fields[]` mỗi ô một kiểu chấm (`name | names | text | evidence | choice`, `gradeMulti` trong `grading-rules.ts`); `endsCase: true` = câu Kết luận (`isConclusion()` trong `question-flow.ts`). Migration 59 đổi mọi `indictment` sang `multi`.
+- Kind (`CHECKPOINT_KINDS`): `phone_lookup`, `indictment`, `epilogue`, và nhóm câu hỏi `choice | code | time | text | name_list | ai_text | name_evidence` (`isAnswerKind()`). `suspect_interrogation` và `followup` đã bỏ 2026-12-12 (AGENTS.md §13). Kind `multi` (Nhiều ô, migration 59): `answer_config.fields[]` mỗi ô một kiểu chấm (`name | names | text | evidence | choice`, `gradeMulti` trong `grading-rules.ts`); `endsCase: true` = câu Kết luận (`isConclusion()`), `unlocksPhone: true` = câu Tra cứu mở khóa điện thoại (`isPhoneLookup()`), cả hai trong `question-flow.ts`. Migration 59 đổi `indictment`, migration 60 đổi `name_evidence` và `phone_lookup` sang `multi`; code vẫn đọc và chấm kind cũ.
 - Model runtime phía client: `Checkpoint` (`lib/types/case.ts`), tạo bởi `toRuntimeCheckpoint()` (`lib/checkpoints/runtime.ts`). Model này **không có đáp án**.
 
 ### 4.2. Chấm điểm (chỉ server)

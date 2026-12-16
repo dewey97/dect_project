@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  isPhoneLookup,
   getNewlyOpenedCheckpoints,
   getOpenCheckpointIds,
   getQuestionNumbers,
@@ -182,4 +183,21 @@ test("chainDependencies: gộp nhánh song song thành tuần tự, Hậu án th
   ];
   const changed = chainDependencies(["a", "b"], current);
   assert.deepEqual(Object.fromEntries(changed), { b: ["a"], epi: ["b"] });
+});
+
+test("isPhoneLookup: kind phone_lookup cũ hoặc câu Nhiều ô bật unlocksPhone", () => {
+  assert.equal(isPhoneLookup({ id: "a", kind: "phone_lookup" }), true);
+  assert.equal(isPhoneLookup({ id: "b", kind: "multi", unlocksPhone: true }), true);
+  assert.equal(isPhoneLookup({ id: "c", kind: "multi" }), false);
+});
+
+test("migrateLegacyProgress: phoneSolved đánh dấu câu Nhiều ô mở khóa điện thoại", () => {
+  const ids = migrateLegacyProgress(
+    [
+      { id: "q1", kind: "text" },
+      { id: "q0", kind: "multi", unlocksPhone: true },
+    ],
+    { phoneSolved: true },
+  );
+  assert.deepEqual(ids, ["q0"]);
 });

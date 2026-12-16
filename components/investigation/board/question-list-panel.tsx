@@ -72,7 +72,7 @@ export function QuestionListPanel({
       });
       return;
     }
-    if (cp.kind === "phone_lookup") {
+    if (cp.unlocksPhone) {
       setStorageItem(caseStorageKey(caseId, "phone_solved"), "true");
     }
     state.markCheckpointSolved(cp.id, "đã giải xong một câu hỏi điều tra");

@@ -42,7 +42,7 @@ export function PhoneLookupModal({
   const { checkpoints } = useCaseCheckpoints(caseId);
   const cp0 = checkpoints.find(
     (c) =>
-      c.kind === "phone_lookup" ||
+      c.unlocksPhone ||
       c.id.includes("-0") ||
       c.id.includes("phone"),
   );

@@ -66,7 +66,7 @@ Schema: [`db/schema/16_case_checkpoints.sql`](../../db/schema/16_case_checkpoint
 | `dossier`                                          | TEXT       | Ban Đầu / Bộ A / Bộ B / Bộ C                                                                                                                                           |
 | `title`, `question`                                | TEXT       | Nội dung hiển thị                                                                                                                                                      |
 | `type`                                             | TEXT       | Loại gốc khi import; hỗ trợ `evidence_picker`, `epilogue`, ...                                                                                                         |
-| `kind`                                             | TEXT       | 12 loại có cấu trúc: `phone_lookup`, `suspect_interrogation`, `followup`, `indictment`, `epilogue`, `choice`, `code`, `time`, `text` (Migration 26) và `name_list`, `ai_text`, `name_evidence` (Migration 56). Migration 59 thêm `multi` (Nhiều ô; Kết luận = `multi` có `answer_config.endsCase`). Constraint DB còn các kind cũ; code đã bỏ `suspect_interrogation`, `followup` (2026-12-12). Studio hiện `name_list` là Tự do bật "Nhiều tên". |
+| `kind`                                             | TEXT       | 12 loại có cấu trúc: `phone_lookup`, `suspect_interrogation`, `followup`, `indictment`, `epilogue`, `choice`, `code`, `time`, `text` (Migration 26) và `name_list`, `ai_text`, `name_evidence` (Migration 56). Migration 59 thêm `multi` (Nhiều ô; Kết luận = `multi` có `answer_config.endsCase`); migration 60 đổi `name_evidence`, `phone_lookup` sang `multi` (Tra cứu = `answer_config.unlocksPhone`). Constraint DB còn các kind cũ; code đã bỏ `suspect_interrogation`, `followup` (2026-12-12). Studio hiện `name_list` là Tự do bật "Nhiều tên". |
 | `subject_key`                                      | TEXT       | Khóa đối tượng liên kết tới `case_characters.key` (Migration 26)                                                                                                       |
 | `question_type`                                    | TEXT       | Mặc định `evidence_picker`                                                                                                                                             |
 | `unlocked_evidence_id`, `followup_of`              | TEXT       | Liên kết tiến trình; `followup_of` là khóa tham chiếu tự do                                                                                                            |
@@ -144,7 +144,7 @@ Người dùng phải bấm nhận gợi ý thì cạnh mới được ghi.
 
 - Ghi: chỉ admin.
 - Policy ghi chấp nhận `service_role`, JWT `app_metadata.role` là `admin`/`super_admin`, hoặc `profiles.role = 'admin'`.
-- Đọc: chỉ admin/service role (migration 48 bỏ policy public của migration 18). Runtime tải checkpoint đã lọc đáp án qua `/api/checkpoints`; chấm điểm chỉ ở server (`/api/checkpoints/verify`, `/api/scan-answer`).
+- Đọc: chỉ admin/service role (migration 48 bỏ policy public của migration 18). Runtime tải checkpoint đã lọc đáp án qua `/api/checkpoints`; chấm điểm chỉ ở server (`/api/checkpoints/verify`).
 
 ---
 

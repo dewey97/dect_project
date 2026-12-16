@@ -94,7 +94,7 @@ export function CustomPinModal({
 
       if (text.includes("sđt") || text.includes("điện thoại")) {
         const phoneCp = checkpoints.find(
-          (c) => c.kind === "phone_lookup" || c.id?.includes("phone"),
+          (c) => c.unlocksPhone || c.id?.includes("phone"),
         );
         if (phoneCp) return phoneCp.id;
       }
