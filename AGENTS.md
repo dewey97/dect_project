@@ -221,10 +221,10 @@ Mọi tính năng, trang hoặc thành phần mới phải đảm bảo chạy �
 - **Một engine flow câu hỏi duy nhất**: bảng điều tra và màn chơi hiện checkpoint đã đủ tiền đề `depends_on`. Không dựng lại engine "thẩm tra từng người" riêng (code cũ: git tag `legacy-suspect-flow`). Luật: [`docs/studio/authoring_guide.md`](docs/studio/authoring_guide.md) mục 4.6.
 - **Đã bỏ hẳn (2026-12-12)**: loại câu `suspect_interrogation` (thẩm tra 2 lớp Động cơ/Mâu thuẫn, `AddSuspectModal`), `followup` (câu hỏi phụ, `FollowupQuestionModal`), `evidence_picker` trong Studio và modal lời khai `CulpritEpilogueModal`. Câu cũ loại `time`/`followup` mở trong Studio bằng form So khớp. Ghim nhân vật trên bảng chỉ để xem ảnh.
 - **Kết luận là một câu hỏi** (2026-12-12): loại "Nhiều ô" (`kind: multi`) bật `endsCase`; không còn tab Kết luận riêng. Code nhận Kết luận qua `isConclusion()` / `Checkpoint.endsCase`, không dò `kind === "indictment"`. Tương tự "Tra cứu" là câu Nhiều ô bật `unlocksPhone` (`isPhoneLookup()` / `Checkpoint.unlocksPhone`), không dò `kind === "phone_lookup"`. "Tên + Mã chứng cứ" là câu Nhiều ô 2 ô.
-- **Nguyên tắc Chặn Chọn Manh Mối Rác (`validateEvidenceSelection`)**:
-  - Khi người chơi chọn bộ chứng cứ để giải đố, hệ thống áp dụng hàm thẩm tra hai chiều `validateEvidenceSelection`:
-    1. Thỏa mãn đầy đủ tất cả manh mối bắt buộc (`targetCodes`).
-    2. **Tuyệt đối không chọn dư mã sai**: Mọi manh mối đã chọn BẮT BUỘC phải thuộc tập hợp hợp lệ `[...targetCodes, ...optionalCodes]`.
+- **Nguyên tắc Chặn Chọn Manh Mối Rác (evidence field trong `gradeMulti`)**:
+  - Khi người chơi chọn bộ chứng cứ để giải đố (ô loại `evidence` trong câu Nhiều ô), hệ thống chấm bằng `gradeMulti`:
+    1. Thỏa mãn đầy đủ tất cả mã bắt buộc (`answers`).
+    2. **Tuyệt đối không chọn dư mã sai**: Mọi mã đã chọn phải thuộc tập `[...answers, ...optional]`.
   - Ngăn chặn hoàn toàn hành vi spam chọn tất cả thẻ vật chứng để vượt qua câu hỏi.
 
 ---

@@ -96,12 +96,6 @@ export function checkpointKindLabel(kind?: string | null): string {
       return "Tự do · nhiều tên";
     case "ai_text":
       return "AI chấm";
-    case "name_evidence":
-      return "Tên + Chứng cứ";
-    case "phone_lookup":
-      return "Tra cứu";
-    case "indictment":
-      return "Kết luận";
     case "multi":
       return "Nhiều ô";
     case "epilogue":
@@ -118,16 +112,10 @@ export function checkpointKindColor(kind?: string | null): string {
     case "code":
     case "time":
       return "bg-teal-500/10 text-teal-300 border-teal-500/30";
-    case "phone_lookup":
-      return "bg-cyan-500/10 text-cyan-300 border-cyan-500/30";
     case "name_list":
       return "bg-indigo-500/10 text-indigo-300 border-indigo-500/30";
     case "ai_text":
       return "bg-violet-500/10 text-violet-300 border-violet-500/30";
-    case "name_evidence":
-      return "bg-sky-500/10 text-sky-300 border-sky-500/30";
-    case "indictment":
-      return "bg-rose-500/10 text-rose-300 border-rose-500/30";
     case "epilogue":
       return "bg-emerald-500/10 text-emerald-300 border-emerald-500/30";
     default:
@@ -173,9 +161,7 @@ function CheckpointFlowNodeCard({
     (row.answer_config as any).unlocksDossier.trim()
       ? (row.answer_config as any).unlocksDossier.trim()
       : null;
-  const isRootVisible =
-    !isEpilogue &&
-    (row.depends_on || []).length === 0;
+  const isRootVisible = !isEpilogue && (row.depends_on || []).length === 0;
 
   return (
     <div
@@ -261,7 +247,11 @@ function CheckpointFlowNodeCard({
           </span>
           {number && (
             <span
-              title={isRootVisible ? "Không có tiền đề: mở ngay khi bắt đầu game" : undefined}
+              title={
+                isRootVisible
+                  ? "Không có tiền đề: mở ngay khi bắt đầu game"
+                  : undefined
+              }
               className="rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0.5 font-mono text-[9px] font-semibold text-amber-300 shrink-0"
             >
               {number}
@@ -277,7 +267,6 @@ function CheckpointFlowNodeCard({
             </span>
           )}
         </div>
-
       </div>
 
       {/* Title */}
@@ -318,9 +307,13 @@ export function CheckpointFlowView({
   onNodePositionChange,
   className,
 }: CheckpointFlowViewProps) {
-  const [nodes, setNodes, onNodesChange] = useNodesState<CheckpointFlowNode>([]);
+  const [nodes, setNodes, onNodesChange] = useNodesState<CheckpointFlowNode>(
+    [],
+  );
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
-  const flowRef = useRef<ReactFlowInstance<CheckpointFlowNode, Edge> | null>(null);
+  const flowRef = useRef<ReactFlowInstance<CheckpointFlowNode, Edge> | null>(
+    null,
+  );
 
   const numbers = useMemo(
     () => getQuestionNumbers(rows.map(toFlowCheckpoint)),
@@ -443,7 +436,12 @@ export function CheckpointFlowView({
   );
 
   return (
-    <div className={cn("flex flex-col h-full w-full bg-[#0d0d12] relative overflow-hidden", className)}>
+    <div
+      className={cn(
+        "flex flex-col h-full w-full bg-[#0d0d12] relative overflow-hidden",
+        className,
+      )}
+    >
       {/* Canvas React Flow */}
       <div className="flex-1 min-h-0 w-full relative">
         <ReactFlow
@@ -473,7 +471,7 @@ export function CheckpointFlowView({
             size={1.2}
             color="#272736"
           />
-          </ReactFlow>
+        </ReactFlow>
       </div>
     </div>
   );

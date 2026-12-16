@@ -5,7 +5,6 @@ import {
   buildSubmission,
   getQuestionFields,
   isComplete,
-  parseCodes,
 } from "./question-fields.ts";
 
 const cp = (over: Partial<Checkpoint>): Checkpoint =>
@@ -32,40 +31,31 @@ test("text question has one answer field and sends answer", () => {
   });
 });
 
-test("phone lookup sends one input per configured field", () => {
+test("multi question shows one field per configured field and sends inputs", () => {
   const q = cp({
-    kind: "phone_lookup",
-    textMatchConfig: {
-      inputs: [
-        { id: "p1", label: "SĐT: 0988", placeholder: "" },
-        { id: "p2", label: "SĐT: 0912", placeholder: "" },
-      ],
-    },
-  } as Partial<Checkpoint>);
+    kind: "multi",
+    multiFields: [
+      { id: "p1", label: "SĐT: 0988", type: "name" },
+      { id: "motive", label: "Động cơ", type: "text", options: ["Báo thù", "Tự vệ"] },
+      { id: "codes", label: "Mã", type: "evidence" },
+    ],
+  });
+  const fields = getQuestionFields(q);
+  assert.deepEqual(fields.map((f) => f.id), ["p1", "motive", "codes"]);
+  assert.deepEqual(fields[1].options, ["Báo thù", "Tự vệ"]);
   assert.deepEqual(
-    buildSubmission(q, "case_000", { p1: "Vũ", p2: "Hà" }).inputs,
-    { p1: "Vũ", p2: "Hà" },
+    buildSubmission(q, "case_000", { p1: " Vũ ", motive: "Tự vệ", codes: "d04, c02" }).inputs,
+    { p1: "Vũ", motive: "Tự vệ", codes: "d04, c02" },
   );
 });
 
-test("indictment sends suspect, motive and parsed codes", () => {
-  const sub = buildSubmission(cp({ kind: "indictment" }), "case_000", {
-    suspect: "Trần Thị Hà",
-    motive: "Báo thù",
-    selectedCodes: "D06 D05",
-  });
-  assert.equal(sub.suspect, "Trần Thị Hà");
-  assert.deepEqual(sub.selectedCodes, ["D06", "D05"]);
-});
-
-test("parseCodes and isComplete", () => {
-  assert.deepEqual(parseCodes(" d06,,d05;  a1 "), ["D06", "D05", "A1"]);
+test("isComplete", () => {
   const fields = getQuestionFields(cp({ kind: "code" }));
   assert.equal(isComplete(fields, { answer: "  " }), false);
   assert.equal(isComplete(fields, { answer: "x" }), true);
 });
 
-test("name_list, ai_text (with optional field) and name_evidence fields & payloads", () => {
+test("name_list and ai_text (with optional field) fields & payloads", () => {
   const listCp = cp({ kind: "name_list" });
   assert.deepEqual(
     getQuestionFields(listCp).map((f) => f.id),
@@ -95,15 +85,4 @@ test("name_list, ai_text (with optional field) and name_evidence fields & payloa
     { tung: "Cãi nhau", mai: "" },
   );
 
-  const nameEvCp = cp({ kind: "name_evidence" });
-  assert.deepEqual(
-    getQuestionFields(nameEvCp).map((f) => f.id),
-    ["suspect", "selectedCodes"],
-  );
-  const sub = buildSubmission(nameEvCp, "case_000", {
-    suspect: " Trần Thị Hà ",
-    selectedCodes: "d04, c02",
-  });
-  assert.equal(sub.suspect, "Trần Thị Hà");
-  assert.deepEqual(sub.selectedCodes, ["D04", "C02"]);
 });

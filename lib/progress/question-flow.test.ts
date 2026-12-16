@@ -13,48 +13,14 @@ import {
   chainDependencies,
 } from "./question-flow.ts";
 
-// Đồ thị case_000 sau migration 54.
+// Đồ thị case_000 sau migration 60 (các loại cũ gộp vào multi).
 const CASE_000: FlowCheckpoint[] = [
-  { id: "cp-000-0", kind: "phone_lookup", dependsOn: [] },
-  {
-    id: "cp-000-1a",
-    kind: "suspect_interrogation",
-    subjectKey: "vu",
-    dependsOn: ["cp-000-0"],
-  },
-  {
-    id: "cp-000-1a-followup",
-    kind: "code",
-    subjectKey: "vu",
-    followupOf: "cp-000-1a",
-    dependsOn: ["cp-000-1a"],
-  },
-  {
-    id: "cp-000-1b",
-    kind: "suspect_interrogation",
-    subjectKey: "tung",
-    dependsOn: ["cp-000-0"],
-  },
-  {
-    id: "cp-000-1b-followup",
-    kind: "followup",
-    subjectKey: "tung",
-    dependsOn: ["cp-000-1b"],
-  },
-  {
-    id: "cp-000-1c",
-    kind: "suspect_interrogation",
-    subjectKey: "ha",
-    dependsOn: ["cp-000-1a-followup", "cp-000-1b-followup"],
-  },
-  {
-    id: "cp-000-1c-followup",
-    kind: "followup",
-    subjectKey: "ha",
-    followupOf: "ha",
-    dependsOn: ["cp-000-1c"],
-  },
-  { id: "cp-000-2b", kind: "indictment", dependsOn: ["cp-000-1c-followup"] },
+  { id: "cp-000-0", kind: "multi", unlocksPhone: true, dependsOn: [] },
+  { id: "cp-000-1a", kind: "code", dependsOn: ["cp-000-0"] },
+  { id: "cp-000-1b", kind: "choice", dependsOn: ["cp-000-0"] },
+  { id: "cp-000-1c", kind: "code", dependsOn: ["cp-000-1a", "cp-000-1b"] },
+  { id: "cp-000-q5", kind: "multi", dependsOn: ["cp-000-1c"] },
+  { id: "cp-000-2b", kind: "multi", endsCase: true, dependsOn: ["cp-000-q5"] },
   { id: "cp-000-epilogue", kind: "epilogue", dependsOn: ["cp-000-2b"] },
 ];
 
@@ -70,11 +36,11 @@ test("one answer opens many questions", () => {
 });
 
 test("AND gate: convergence opens only after every prerequisite", () => {
-  const partial = ["cp-000-0", "cp-000-1a", "cp-000-1a-followup", "cp-000-1b"];
+  const partial = ["cp-000-0", "cp-000-1a"];
   assert.equal(getOpenCheckpointIds(CASE_000, partial).has("cp-000-1c"), false);
   const opened = getNewlyOpenedCheckpoints(CASE_000, partial, [
     ...partial,
-    "cp-000-1b-followup",
+    "cp-000-1b",
   ]);
   assert.deepEqual(
     opened.map((cp) => cp.id),
@@ -83,7 +49,7 @@ test("AND gate: convergence opens only after every prerequisite", () => {
 });
 
 test("epilogue is never reported as a newly opened question", () => {
-  const before = CASE_000.slice(0, 7).map((cp) => cp.id);
+  const before = CASE_000.slice(0, 6).map((cp) => cp.id);
   const opened = getNewlyOpenedCheckpoints(CASE_000, before, [
     ...before,
     "cp-000-2b",
@@ -96,24 +62,25 @@ test("unknown prerequisite does not block forever", () => {
   assert.equal(getOpenCheckpointIds(cps, []).has("a"), true);
 });
 
-test("legacy progress keeps phone and indictment only", () => {
+test("legacy progress keeps phone and conclusion only", () => {
   assert.deepEqual(
     migrateLegacyProgress(CASE_000, {
       phoneSolved: true,
-      investigatedSuspects: ["vu"],
-      solvedFollowups: ["vu"],
     }),
     ["cp-000-0"],
   );
 });
 
 test("chainDependencies: câu Nhiều ô bật endsCase đứng cuối như Kết luận", () => {
-  const changed = chainDependencies(["b", "a", "end"], [
-    { id: "a", dependsOn: [] },
-    { id: "b", dependsOn: ["a"] },
-    { id: "end", kind: "multi", endsCase: true, dependsOn: ["b"] },
-    { id: "epi", kind: "epilogue", dependsOn: ["end"] },
-  ]);
+  const changed = chainDependencies(
+    ["b", "a", "end"],
+    [
+      { id: "a", dependsOn: [] },
+      { id: "b", dependsOn: ["a"] },
+      { id: "end", kind: "multi", endsCase: true, dependsOn: ["b"] },
+      { id: "epi", kind: "epilogue", dependsOn: ["end"] },
+    ],
+  );
   assert.deepEqual(changed.get("b"), []);
   assert.deepEqual(changed.get("a"), ["b"]);
   assert.deepEqual(changed.get("end"), ["a"]);
@@ -164,7 +131,7 @@ test("chainDependencies: kéo câu 3 lên đầu nối lại thành đường th
     { id: "a", kind: "text", dependsOn: [] },
     { id: "b", kind: "text", dependsOn: ["a"] },
     { id: "c", kind: "code", dependsOn: ["b"] },
-    { id: "end", kind: "indictment", dependsOn: ["c"] },
+    { id: "end", kind: "multi", endsCase: true, dependsOn: ["c"] },
     { id: "epi", kind: "epilogue", dependsOn: ["end"] },
   ];
   const changed = chainDependencies(["c", "a", "b", "end"], current);
@@ -185,10 +152,13 @@ test("chainDependencies: gộp nhánh song song thành tuần tự, Hậu án th
   assert.deepEqual(Object.fromEntries(changed), { b: ["a"], epi: ["b"] });
 });
 
-test("isPhoneLookup: kind phone_lookup cũ hoặc câu Nhiều ô bật unlocksPhone", () => {
-  assert.equal(isPhoneLookup({ id: "a", kind: "phone_lookup" }), true);
-  assert.equal(isPhoneLookup({ id: "b", kind: "multi", unlocksPhone: true }), true);
+test("isPhoneLookup: câu Nhiều ô bật unlocksPhone", () => {
+  assert.equal(
+    isPhoneLookup({ id: "b", kind: "multi", unlocksPhone: true }),
+    true,
+  );
   assert.equal(isPhoneLookup({ id: "c", kind: "multi" }), false);
+  assert.equal(isPhoneLookup({ id: "d", kind: "code" }), false);
 });
 
 test("migrateLegacyProgress: phoneSolved đánh dấu câu Nhiều ô mở khóa điện thoại", () => {

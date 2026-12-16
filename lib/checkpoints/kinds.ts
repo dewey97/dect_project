@@ -17,8 +17,6 @@ import type { MultiField, MultiFieldType } from "./grading-rules";
 // ---------------------------------------------------------------------------
 
 export const CHECKPOINT_KINDS = [
-  "phone_lookup",
-  "indictment",
   "multi",
   "epilogue",
   "choice",
@@ -27,38 +25,16 @@ export const CHECKPOINT_KINDS = [
   "text",
   "name_list",
   "ai_text",
-  "name_evidence",
 ] as const;
 
 export type CheckpointKind = (typeof CHECKPOINT_KINDS)[number];
-
-/** Cấu hình tra cứu SĐT: danh sách ô nhập liệu khớp tên nghi phạm. */
-export interface PhoneLookupConfig {
-  kind: "phone_lookup";
-  textMatchInputs: {
-    id: string;
-    label: string;
-    placeholder: string;
-    validAnswers: string[];
-  }[];
-}
-
-/** Cấu hình cáo trạng kết án. */
-export interface IndictmentConfig {
-  kind: "indictment";
-  validSuspects: string[];
-  validMotives: string[];
-  requiredEvidenceIds: string[];
-  optionalEvidenceIds: string[];
-  unlocksDossier?: string;
-}
 
 /** Cấu hình câu "Nhiều ô": mỗi ô một kiểu chấm; `endsCase` = câu kết thúc vụ (Kết luận). */
 export interface MultiConfig {
   kind: "multi";
   fields: MultiField[];
   endsCase: boolean;
-  /** Giải xong mở khóa điện thoại nạn nhân (thay loại `phone_lookup`). */
+  /** Giải xong mở khóa điện thoại nạn nhân (câu Tra cứu). */
   unlocksPhone: boolean;
   unlocksDossier?: string;
 }
@@ -118,19 +94,7 @@ export interface AiTextConfig {
   aiInputs: AiTextInputItem[];
 }
 
-/** Cấu hình gộp Tên + Mã chứng cứ (chặn chọn thừa mã ngoài). */
-export interface NameEvidenceConfig {
-  kind: "name_evidence";
-  validNames: string[];
-  requiredEvidenceIds: string[];
-  optionalEvidenceIds: string[];
-  nameLabel?: string;
-  evidenceLabel?: string;
-}
-
 export type CheckpointConfig =
-  | PhoneLookupConfig
-  | IndictmentConfig
   | MultiConfig
   | EpilogueConfig
   | ChoiceConfig
@@ -138,8 +102,7 @@ export type CheckpointConfig =
   | TimeConfig
   | TextConfig
   | NameListConfig
-  | AiTextConfig
-  | NameEvidenceConfig;
+  | AiTextConfig;
 
 // ---------------------------------------------------------------------------
 // 2. Parser: raw answer_config + kind → typed config
@@ -182,45 +145,12 @@ export function parseCheckpointConfig(
   const source = raw ?? {};
 
   switch (kind) {
-    case "phone_lookup":
-      return {
-        kind: "phone_lookup",
-        textMatchInputs: Array.isArray(source.textMatchInputs)
-          ? (source.textMatchInputs as Record<string, unknown>[]).map((i) => ({
-              id: asString(i.id),
-              label: asString(i.label) || asString(i.id),
-              placeholder: asString(i.placeholder) || "Nhập tên nghi phạm...",
-              validAnswers: asStringArray(i.validAnswers),
-            }))
-          : [],
-      };
-
     case "multi":
       return {
         kind: "multi",
         fields: parseMultiFields(source.fields),
         endsCase: source.endsCase === true,
         unlocksPhone: source.unlocksPhone === true,
-        unlocksDossier:
-          asString(source.unlocksDossier || source.unlocks_dossier) ||
-          undefined,
-      };
-
-    case "indictment":
-      return {
-        kind: "indictment",
-        validSuspects: asStringArray(
-          source.validSuspects || source.valid_suspects,
-        ),
-        validMotives: asStringArray(
-          source.validMotives || source.valid_motives,
-        ),
-        requiredEvidenceIds: asStringArray(
-          source.requiredEvidenceIds || source.required_evidence_ids,
-        ),
-        optionalEvidenceIds: asStringArray(
-          source.optionalEvidenceIds || source.optional_evidence_ids,
-        ),
         unlocksDossier:
           asString(source.unlocksDossier || source.unlocks_dossier) ||
           undefined,
@@ -293,22 +223,6 @@ export function parseCheckpointConfig(
           : [],
       };
 
-    case "name_evidence":
-      return {
-        kind: "name_evidence",
-        validNames: asStringArray(
-          source.validNames || source.valid_names || source.validSuspects,
-        ),
-        requiredEvidenceIds: asStringArray(
-          source.requiredEvidenceIds || source.required_evidence_ids,
-        ),
-        optionalEvidenceIds: asStringArray(
-          source.optionalEvidenceIds || source.optional_evidence_ids,
-        ),
-        nameLabel: asString(source.nameLabel) || undefined,
-        evidenceLabel: asString(source.evidenceLabel) || undefined,
-      };
-
     case "text":
     default:
       return {
@@ -334,23 +248,6 @@ export function validateCheckpointConfig(
   const errors: ValidationError[] = [];
 
   switch (config.kind) {
-    case "phone_lookup":
-      if (config.textMatchInputs.length === 0) {
-        errors.push({
-          field: "textMatchInputs",
-          message: "Cần ít nhất 1 ô nhập liệu tra cứu SĐT.",
-        });
-      }
-      for (const input of config.textMatchInputs) {
-        if (input.validAnswers.length === 0) {
-          errors.push({
-            field: `textMatchInputs.${input.id}.validAnswers`,
-            message: `Ô "${input.label}" chưa có đáp án hợp lệ.`,
-          });
-        }
-      }
-      break;
-
     case "multi":
       if (config.fields.length === 0) {
         errors.push({ field: "fields", message: "Cần ít nhất 1 ô." });
@@ -362,21 +259,6 @@ export function validateCheckpointConfig(
             message: `Ô "${f.label || f.id}" chưa có đáp án.`,
           });
         }
-      }
-      break;
-
-    case "indictment":
-      if (config.validSuspects.length === 0) {
-        errors.push({
-          field: "validSuspects",
-          message: "Cần ít nhất 1 nghi phạm hợp lệ.",
-        });
-      }
-      if (config.requiredEvidenceIds.length === 0) {
-        errors.push({
-          field: "requiredEvidenceIds",
-          message: "Cần ít nhất 1 mã chứng cứ bắt buộc.",
-        });
       }
       break;
 
@@ -461,21 +343,6 @@ export function validateCheckpointConfig(
         }
       }
       break;
-
-    case "name_evidence":
-      if (config.validNames.length === 0) {
-        errors.push({
-          field: "validNames",
-          message: "Cần ít nhất 1 tên hợp lệ.",
-        });
-      }
-      if (config.requiredEvidenceIds.length === 0) {
-        errors.push({
-          field: "requiredEvidenceIds",
-          message: "Cần ít nhất 1 mã chứng cứ bắt buộc.",
-        });
-      }
-      break;
   }
 
   return errors;
@@ -489,7 +356,6 @@ export const ANSWER_KINDS: readonly CheckpointKind[] = [
   "text",
   "name_list",
   "ai_text",
-  "name_evidence",
 ];
 
 export function isAnswerKind(kind?: string | null): boolean {

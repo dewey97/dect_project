@@ -4,8 +4,8 @@ import { asString, asStringArray } from "@/lib/utils/text";
 /**
  * Lọc row `case_checkpoints` trước khi gửi xuống client gameplay.
  *
- * Allowlist: chỉ giữ dữ liệu hiển thị. Đáp án (`correctAnswer`, `validAnswers`,
- * `validSuspects`, `validMotives`, các mã chứng cứ đúng) và cột `ai_*` ở lại
+ * Allowlist: chỉ giữ dữ liệu hiển thị. Đáp án (`correctAnswer`, `correctAnswers`,
+ * `answers`/`optional` của từng ô Nhiều ô) và cột `ai_*` ở lại
  * server; chấm điểm qua `/api/checkpoints/verify`.
  */
 export type PublicCheckpointRow = Omit<
@@ -21,7 +21,6 @@ export interface PublicAnswerConfig {
   photoCodes?: string[];
   unlocksDossier?: string;
   followupOf?: string;
-  textMatchInputs?: { id: string; label: string; placeholder: string }[];
   aiInputs?: {
     id: string;
     label: string;
@@ -29,8 +28,6 @@ export interface PublicAnswerConfig {
     required: boolean;
   }[];
   placeholder?: string;
-  nameLabel?: string;
-  evidenceLabel?: string;
   availableEvidences?: unknown[];
   epilogueStories?: unknown[];
   /** Trắc nghiệm có từ 2 đáp án đúng: popup cho chọn nhiều. */
@@ -65,14 +62,6 @@ export function toPublicCheckpointRow(
   } = row;
   const cfg = (answer_config ?? {}) as Record<string, unknown>;
 
-  const textMatchInputs = Array.isArray(cfg.textMatchInputs)
-    ? (cfg.textMatchInputs as Record<string, unknown>[]).map((input) => ({
-        id: asString(input.id),
-        label: asString(input.label) || asString(input.id),
-        placeholder: asString(input.placeholder),
-      }))
-    : undefined;
-
   const aiInputs = Array.isArray(cfg.aiInputs)
     ? (cfg.aiInputs as Record<string, unknown>[]).map((input, idx) => ({
         id: asString(input.id) || `ai_${idx}`,
@@ -104,11 +93,8 @@ export function toPublicCheckpointRow(
     unlocksDossier:
       asString(cfg.unlocksDossier || cfg.unlocks_dossier) || undefined,
     followupOf: asString(cfg.followupOf || cfg.followup_of) || undefined,
-    textMatchInputs,
     aiInputs,
     placeholder: asString(cfg.placeholder) || undefined,
-    nameLabel: asString(cfg.nameLabel) || undefined,
-    evidenceLabel: asString(cfg.evidenceLabel) || undefined,
     availableEvidences: Array.isArray(cfg.availableEvidences)
       ? cfg.availableEvidences
       : undefined,

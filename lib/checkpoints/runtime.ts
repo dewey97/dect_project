@@ -86,7 +86,6 @@ function resolveQuestionType(row: PublicCheckpointRow): string | undefined {
   if (["time", "choice", "code", "text", "evidence_picker"].includes(type)) {
     return type;
   }
-  if (cfg.textMatchInputs?.length) return "text_match_3";
   if (cfg.options?.length) return "choice";
   if (cfg.availableEvidences?.length) {
     return "evidence_picker";
@@ -99,19 +98,15 @@ export function toRuntimeCheckpoint(row: PublicCheckpointRow): Checkpoint {
   const hintsList = parseRuntimeHints(row.hints).map((hint) => hint.text);
   const availableEvidences = parseAvailableEvidences(cfg.availableEvidences);
   const narrative = asString(row.narrative);
-  const unlocksPhone = row.kind === "phone_lookup" || cfg.unlocksPhone === true;
-  // Câu Nhiều ô mở khóa điện thoại: ô của câu thành ô nhập của modal Tra cứu trên bảng.
-  const textMatchInputs = (
-    cfg.textMatchInputs && cfg.textMatchInputs.length > 0
-      ? cfg.textMatchInputs
-      : unlocksPhone
-        ? (cfg.fields || []).map((f) => ({
-            id: f.id,
-            label: f.label,
-            placeholder: f.placeholder || "",
-          }))
-        : []
-  ).filter((i) => i.id);
+  const unlocksPhone = cfg.unlocksPhone === true;
+  // Câu mở khóa điện thoại: ô của câu thành ô nhập của modal Tra cứu trên bảng.
+  const textMatchInputs = unlocksPhone
+    ? (cfg.fields || []).map((f) => ({
+        id: f.id,
+        label: f.label,
+        placeholder: f.placeholder || "",
+      }))
+    : [];
   const aiInputs = (cfg.aiInputs || []).filter((i) => i.id);
 
   return {
@@ -131,17 +126,10 @@ export function toRuntimeCheckpoint(row: PublicCheckpointRow): Checkpoint {
     textMatchConfig:
       textMatchInputs.length > 0 ? { inputs: textMatchInputs } : undefined,
     aiInputsConfig: aiInputs.length > 0 ? { inputs: aiInputs } : undefined,
-    nameEvidenceConfig:
-      cfg.nameLabel || cfg.evidenceLabel
-        ? {
-            nameLabel: cfg.nameLabel,
-            evidenceLabel: cfg.evidenceLabel,
-          }
-        : undefined,
     inputPlaceholder: cfg.placeholder,
     multiSelect: Boolean(cfg.multiSelect),
     multiFields: cfg.fields && cfg.fields.length > 0 ? cfg.fields : undefined,
-    endsCase: row.kind === "indictment" || cfg.endsCase === true,
+    endsCase: cfg.endsCase === true,
     unlocksPhone,
     pickerConfig:
       availableEvidences.length > 0 ? { availableEvidences } : undefined,

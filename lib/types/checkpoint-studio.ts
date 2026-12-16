@@ -41,36 +41,15 @@ export interface EpilogueStoryItem {
   monologue: string;
 }
 
-/** Cấu hình đáp án cho checkpoint thẩm tra nghi phạm (2 lớp: Động cơ & Mâu thuẫn) hoặc Hậu án. */
+/** Cấu hình đáp án cho checkpoint (đáp án đơn, nhiều ô, hậu án, AI chấm). */
 export interface EvidencePickerConfig {
-  validSuspects: string[];
-  validMotives: string[];
-  requiredEvidenceIds: string[];
-  optionalEvidenceIds: string[];
-  motiveEvidenceIds: string[];
-  optionalMotiveIds: string[];
-  motiveContext?: string;
-  /** Ví dụ đạt / trượt riêng cho lập luận Động cơ (AI chấm). */
-  motiveValidCases?: string[];
-  motiveInvalidCases?: string[];
-  contradictionEvidenceIds: string[];
-  optionalContradictionIds: string[];
-  contradictionContext?: string;
-  /** Ví dụ đạt / trượt riêng cho lập luận Mâu thuẫn lời khai (AI chấm). */
-  contradictionValidCases?: string[];
-  contradictionInvalidCases?: string[];
+  requiredEvidenceIds?: string[];
+  optionalEvidenceIds?: string[];
   correctAnswer?: string;
   correctAnswers?: string[];
   options?: string[];
   unlocksDossier?: string;
   epilogueStories?: EpilogueStoryItem[];
-  textMatchInputs?: {
-    id: string;
-    label: string;
-    placeholder: string;
-    validAnswers: string[];
-  }[];
-  photoCodes?: string[];
   requiredNames?: string[];
   optionalNames?: string[];
   placeholder?: string;
@@ -82,14 +61,11 @@ export interface EvidencePickerConfig {
     keyPoints: string[];
     fallbackKeywords: string[];
   }[];
-  validNames?: string[];
-  nameLabel?: string;
-  evidenceLabel?: string;
   /** Câu "Nhiều ô" (`kind = multi`). */
   fields?: MultiField[];
   /** Câu kết thúc vụ (Kết luận): giải xong mở Hậu án. */
   endsCase?: boolean;
-  /** Giải xong mở khóa điện thoại (thay loại Tra cứu). */
+  /** Giải xong mở khóa điện thoại (câu Tra cứu). */
   unlocksPhone?: boolean;
 }
 
@@ -127,14 +103,8 @@ export interface CheckpointDependencyUpdate {
 }
 
 export const EMPTY_EVIDENCE_CONFIG: EvidencePickerConfig = {
-  validSuspects: [],
-  validMotives: [],
   requiredEvidenceIds: [],
   optionalEvidenceIds: [],
-  motiveEvidenceIds: [],
-  optionalMotiveIds: [],
-  contradictionEvidenceIds: [],
-  optionalContradictionIds: [],
   correctAnswer: "",
   options: [],
   unlocksDossier: "",
@@ -207,22 +177,8 @@ function parseConfig(
       : {}),
     ...(source.endsCase === true ? { endsCase: true } : {}),
     ...(source.unlocksPhone === true ? { unlocksPhone: true } : {}),
-    validSuspects: asStringArray(source.validSuspects),
-    validMotives: asStringArray(source.validMotives),
     requiredEvidenceIds: asStringArray(source.requiredEvidenceIds),
     optionalEvidenceIds: asStringArray(source.optionalEvidenceIds),
-    motiveEvidenceIds: asStringArray(source.motiveEvidenceIds),
-    optionalMotiveIds: asStringArray(source.optionalMotiveIds),
-    motiveContext: asString(source.motiveContext || source.motive_context),
-    motiveValidCases: asStringArray(source.motiveValidCases),
-    motiveInvalidCases: asStringArray(source.motiveInvalidCases),
-    contradictionEvidenceIds: asStringArray(source.contradictionEvidenceIds),
-    optionalContradictionIds: asStringArray(source.optionalContradictionIds),
-    contradictionContext: asString(
-      source.contradictionContext || source.contradiction_context,
-    ),
-    contradictionValidCases: asStringArray(source.contradictionValidCases),
-    contradictionInvalidCases: asStringArray(source.contradictionInvalidCases),
     correctAnswer:
       asString(source.correctAnswer) || asString(source.correct_answer),
     correctAnswers: asStringArray(
@@ -238,19 +194,6 @@ function parseConfig(
           monologue: asString(s?.monologue || s?.text),
         }))
       : undefined,
-    textMatchInputs: Array.isArray(source.textMatchInputs)
-      ? (source.textMatchInputs as Array<Record<string, unknown>>).map(
-          (inp, idx) => ({
-            id: asString(inp?.id) || `input_${idx}`,
-            label: asString(inp?.label),
-            placeholder: asString(inp?.placeholder),
-            validAnswers: asStringArray(
-              inp?.validAnswers || inp?.valid_answers,
-            ),
-          }),
-        )
-      : undefined,
-    photoCodes: asStringArray(source.photoCodes || source.photo_codes),
     requiredNames: asStringArray(source.requiredNames || source.required_names),
     optionalNames: asStringArray(source.optionalNames || source.optional_names),
     placeholder: asString(source.placeholder) || undefined,
@@ -266,9 +209,6 @@ function parseConfig(
           ),
         }))
       : undefined,
-    validNames: asStringArray(source.validNames || source.valid_names),
-    nameLabel: asString(source.nameLabel) || undefined,
-    evidenceLabel: asString(source.evidenceLabel) || undefined,
   };
 }
 
@@ -361,33 +301,12 @@ export function toRowPayload(
       draft.followupOf.trim() ||
       (draft.kind === "followup" ? draft.dependsOn[0] || null : null),
     answer_config: {
-      validSuspects: cleanList(draft.answerConfig.validSuspects),
-      validMotives: cleanList(draft.answerConfig.validMotives),
-      requiredEvidenceIds: cleanList(draft.answerConfig.requiredEvidenceIds),
-      optionalEvidenceIds: cleanList(draft.answerConfig.optionalEvidenceIds),
-      motiveEvidenceIds: cleanList(draft.answerConfig.motiveEvidenceIds),
-      optionalMotiveIds: cleanList(draft.answerConfig.optionalMotiveIds),
-      ...(draft.answerConfig.motiveContext?.trim()
-        ? { motiveContext: draft.answerConfig.motiveContext.trim() }
-        : {}),
-      ...nonEmptyLists({
-        motiveValidCases: draft.answerConfig.motiveValidCases,
-        motiveInvalidCases: draft.answerConfig.motiveInvalidCases,
-        contradictionValidCases: draft.answerConfig.contradictionValidCases,
-        contradictionInvalidCases: draft.answerConfig.contradictionInvalidCases,
-      }),
-      contradictionEvidenceIds: cleanList(
-        draft.answerConfig.contradictionEvidenceIds,
+      requiredEvidenceIds: cleanList(
+        draft.answerConfig.requiredEvidenceIds || [],
       ),
-      optionalContradictionIds: cleanList(
-        draft.answerConfig.optionalContradictionIds,
+      optionalEvidenceIds: cleanList(
+        draft.answerConfig.optionalEvidenceIds || [],
       ),
-      ...(draft.answerConfig.contradictionContext?.trim()
-        ? {
-            contradictionContext:
-              draft.answerConfig.contradictionContext.trim(),
-          }
-        : {}),
       ...(draft.answerConfig.correctAnswer?.trim()
         ? { correctAnswer: draft.answerConfig.correctAnswer.trim() }
         : {}),
@@ -404,33 +323,12 @@ export function toRowPayload(
       ...(Array.isArray(draft.answerConfig.epilogueStories)
         ? { epilogueStories: draft.answerConfig.epilogueStories }
         : {}),
-      ...(Array.isArray(draft.answerConfig.textMatchInputs)
-        ? {
-            textMatchInputs: draft.answerConfig.textMatchInputs.map((inp) => ({
-              id: inp.id.trim(),
-              label: inp.label.trim(),
-              placeholder: inp.placeholder.trim(),
-              validAnswers: cleanList(inp.validAnswers),
-            })),
-          }
-        : {}),
-      ...(draft.answerConfig.photoCodes &&
-      draft.answerConfig.photoCodes.length > 0
-        ? { photoCodes: cleanList(draft.answerConfig.photoCodes) }
-        : {}),
       ...nonEmptyLists({
         requiredNames: draft.answerConfig.requiredNames,
         optionalNames: draft.answerConfig.optionalNames,
-        validNames: draft.answerConfig.validNames,
       }),
       ...(draft.answerConfig.placeholder?.trim()
         ? { placeholder: draft.answerConfig.placeholder.trim() }
-        : {}),
-      ...(draft.answerConfig.nameLabel?.trim()
-        ? { nameLabel: draft.answerConfig.nameLabel.trim() }
-        : {}),
-      ...(draft.answerConfig.evidenceLabel?.trim()
-        ? { evidenceLabel: draft.answerConfig.evidenceLabel.trim() }
         : {}),
       ...(Array.isArray(draft.answerConfig.fields) &&
       draft.answerConfig.fields.length > 0

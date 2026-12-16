@@ -140,8 +140,7 @@ export function CheckpointStudioClient({
 
   const investigationCheckpoints = useMemo(() => {
     return rows.filter(
-      (r) =>
-        r.kind !== "epilogue" && !r.checkpoint_id.includes("epilogue"),
+      (r) => r.kind !== "epilogue" && !r.checkpoint_id.includes("epilogue"),
     );
   }, [rows]);
 
@@ -328,7 +327,6 @@ export function CheckpointStudioClient({
     };
   }, [caseId]);
 
-
   const formDirty = useMemo(
     () => (draft ? JSON.stringify(draft) !== baseline : false),
     [draft, baseline],
@@ -432,14 +430,6 @@ export function CheckpointStudioClient({
         type: "epilogue",
         question: "Hậu án",
         answerConfig: {
-          validSuspects: [],
-          validMotives: [],
-          requiredEvidenceIds: [],
-          optionalEvidenceIds: [],
-          motiveEvidenceIds: [],
-          optionalMotiveIds: [],
-          contradictionEvidenceIds: [],
-          optionalContradictionIds: [],
           epilogueStories: [{ id: "story_1", title: "Phần 1", monologue: "" }],
         },
       };
@@ -576,12 +566,7 @@ export function CheckpointStudioClient({
   const handleSave = async () => {
     if (!draft) return;
     const effectiveTitle =
-      draft.title.trim() ||
-      (draft.kind === "epilogue"
-        ? "Hậu án"
-        : draft.kind === "indictment" || draft.type === "indictment"
-          ? "Kết luận"
-          : "");
+      draft.title.trim() || (draft.kind === "epilogue" ? "Hậu án" : "");
     if (!effectiveTitle) {
       toast.error("Nhập tiêu đề checkpoint trước khi lưu.");
       return;
@@ -727,12 +712,7 @@ export function CheckpointStudioClient({
 
       for (const cpDraft of Array.from(checkpointsToSaveMap.values())) {
         const effectiveTitle =
-          cpDraft.title.trim() ||
-          (cpDraft.kind === "epilogue"
-            ? "Hậu án"
-            : cpDraft.kind === "indictment" || cpDraft.type === "indictment"
-              ? "Kết luận"
-              : "");
+          cpDraft.title.trim() || (cpDraft.kind === "epilogue" ? "Hậu án" : "");
         const toSave = cpDraft.title.trim()
           ? cpDraft
           : { ...cpDraft, title: effectiveTitle };

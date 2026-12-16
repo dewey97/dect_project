@@ -142,10 +142,6 @@ export interface Checkpoint {
   aiInputsConfig?: {
     inputs: { id: string; label: string; placeholder: string; required: boolean }[];
   };
-  nameEvidenceConfig?: {
-    nameLabel?: string;
-    evidenceLabel?: string;
-  };
   inputPlaceholder?: string;
   /** Trắc nghiệm nhiều đáp án đúng: người chơi phải chọn đủ, không thừa. */
   multiSelect?: boolean;
@@ -158,9 +154,9 @@ export interface Checkpoint {
     options?: string[];
     multiple?: boolean;
   }[];
-  /** Câu kết thúc vụ (Kết luận): `kind = indictment` hoặc câu Nhiều ô bật `endsCase`. */
+  /** Câu kết thúc vụ (Kết luận): câu Nhiều ô bật `endsCase`. */
   endsCase?: boolean;
-  /** Câu mở khóa điện thoại: `kind = phone_lookup` hoặc câu Nhiều ô bật `unlocksPhone`. */
+  /** Câu mở khóa điện thoại (Tra cứu): câu Nhiều ô bật `unlocksPhone`. */
   unlocksPhone?: boolean;
   photoCodes?: string[];
   pickerConfig?: {

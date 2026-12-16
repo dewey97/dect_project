@@ -26,12 +26,6 @@ const KIND_OPTIONS = [
   { value: "multi", label: "Nhiều ô" },
 ];
 
-/** Loại cũ đã gộp vào Nhiều ô: chỉ hiện khi câu đang mở còn dùng (trước migration 60). */
-const LEGACY_KIND_OPTIONS = [
-  { value: "name_evidence", label: "Tên + Mã chứng cứ (cũ)" },
-  { value: "phone_lookup", label: "Tra cứu (cũ)" },
-];
-
 export function CheckpointIdentityForm({
   draft,
   dossiers = [],
@@ -42,9 +36,7 @@ export function CheckpointIdentityForm({
     draft.kind === "epilogue" ||
     draft.type === "epilogue" ||
     draft.checkpointId.includes("epilogue");
-  const isIndictment =
-    draft.kind === "indictment" || draft.type === "indictment";
-  if (isEpilogue || isIndictment) return null;
+  if (isEpilogue) return null;
 
   const rawKind = draft.kind || draft.type || "text";
   // Câu cũ loại `time`/`followup` hiện là So khớp; Danh sách tên là Tự do có bật "Nhiều tên".
@@ -56,17 +48,10 @@ export function CheckpointIdentityForm({
         : rawKind;
 
   const handleKindChange = (nextKind: string) => {
-    let legacyType = nextKind;
-    if (
-      nextKind === "phone_lookup" ||
-      nextKind === "name_list" ||
-      nextKind === "multi" ||
-      nextKind === "ai_text"
-    ) {
-      legacyType = "text";
-    } else if (nextKind === "name_evidence") {
-      legacyType = "evidence_picker";
-    }
+    const legacyType =
+      nextKind === "name_list" || nextKind === "multi" || nextKind === "ai_text"
+        ? "text"
+        : nextKind;
 
     onChange({
       kind: nextKind,
@@ -89,10 +74,7 @@ export function CheckpointIdentityForm({
             onChange={(e) => handleKindChange(e.target.value)}
             className="h-7 w-auto min-w-[170px] max-w-[210px] rounded border border-white/10 bg-black/50 px-2 text-xs font-medium text-amber-300 outline-none focus:border-amber-400 cursor-pointer"
           >
-            {[
-              ...KIND_OPTIONS,
-              ...LEGACY_KIND_OPTIONS.filter((o) => o.value === currentKind),
-            ].map((item) => (
+            {KIND_OPTIONS.map((item) => (
               <option
                 key={item.value}
                 value={item.value}

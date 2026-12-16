@@ -24,6 +24,7 @@ import {
   verifyCheckpointOnServer,
   VERIFY_UNAVAILABLE_MESSAGE,
 } from "@/lib/checkpoints/client-verify";
+import { QuestionSheet } from "@/components/investigation/physical/question-sheet";
 
 interface CustomPinModalProps {
   isOpen: boolean;
@@ -172,9 +173,26 @@ export function CustomPinModal({
   const unlockedEvidence =
     pin?.unlockedEvidenceId || "";
 
-  const checkpointType = matchedCheckpoint?.type || pin?.questionType || "text";
+  const checkpointType = matchedCheckpoint?.unlocksPhone
+    ? "text_match_3"
+    : matchedCheckpoint?.type || pin?.questionType || "text";
 
   if (!isOpen || !pin) return null;
+
+  // Câu "Nhiều ô" (Tên + Mã chứng cứ, Kết luận...): dùng popup câu hỏi chung để có đủ ô.
+  if (matchedCheckpoint?.multiFields?.length && !matchedCheckpoint.unlocksPhone) {
+    return (
+      <QuestionSheet
+        caseId={caseId}
+        checkpoint={matchedCheckpoint}
+        onClose={onClose}
+        onSolved={() => {
+          onSolve?.(pin.id);
+          onClose();
+        }}
+      />
+    );
+  }
 
   // Chấm qua server khi pin gắn checkpoint; pin tự do chấp nhận câu trả lời không rỗng.
   const handleCheckAnswer = async (answerOverride?: string) => {

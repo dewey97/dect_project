@@ -4,15 +4,15 @@
 
 Mở lần lượt, mỗi câu một dot. Khung dựng bằng `db/schema/57_case_000_seven_questions.sql`; đáp án, gợi ý, bộ hồ sơ GM điền trong Checkpoint Studio.
 
-| Câu | Nội dung | Kiểu | Mở khi giải đúng |
-| --- | --- | --- | --- |
-| 1 | Ai đang nói dối về thời gian gặp Khang? | `text` | |
-| 2 | Danh tính của các SĐT | `phone_lookup` | Bộ A |
-| 3 | Bức thư vô danh: nhân vật liên quan (Tùng, Huy, Khang; Mai tùy chọn) | `name_list` | |
-| 4 | Mỗi nhân vật liên quan gì đến sự cố (mỗi người một ô, AI chấm) | `ai_text` | lời khai Tùng + cuống vé |
-| 5 | Ai có mặt tại hiện trường lúc nạn nhân tử vong (tên + mã chứng cứ) | `name_evidence` | Bộ C (khám nhà Hà) |
-| 6 | Mật mã két sắt (cốt truyện két sắt/hộp thiếc chưa chốt) | `code` | |
-| 7 | Cáo trạng, rồi Hậu án (vị trí Vy chưa làm) | `indictment` | |
+| Câu | Nội dung                                                             | Kiểu            | Mở khi giải đúng         |
+| --- | -------------------------------------------------------------------- | --------------- | ------------------------ |
+| 1   | Ai đang nói dối về thời gian gặp Khang?                              | `text`          |                          |
+| 2   | Danh tính của các SĐT                                                | `phone_lookup`  | Bộ A                     |
+| 3   | Bức thư vô danh: nhân vật liên quan (Tùng, Huy, Khang; Mai tùy chọn) | `name_list`     |                          |
+| 4   | Mỗi nhân vật liên quan gì đến sự cố (mỗi người một ô, AI chấm)       | `ai_text`       | lời khai Tùng + cuống vé |
+| 5   | Ai có mặt tại hiện trường lúc nạn nhân tử vong (tên + mã chứng cứ)   | `name_evidence` | Bộ C (khám nhà Hà)       |
+| 6   | Mật mã két sắt (cốt truyện két sắt/hộp thiếc chưa chốt)              | `code`          |                          |
+| 7   | Cáo trạng, rồi Hậu án (vị trí Vy chưa làm)                           | `indictment`    |                          |
 
 Mục I bên dưới là flow cũ theo từng nghi phạm, giữ để tham khảo cốt truyện.
 
@@ -170,7 +170,7 @@ Sau khi hoàn thành Giai đoạn 0, người chơi có thể tự do chọn 1 t
     - **Bước 2 (Chất vấn 2 lớp bằng chứng):**
       - 🎯 _Tile 1 — Động cơ phạm tội:_ `Sổ tay ghi nợ 300M của Khang` (`05`), `Ảnh chân dung Vũ` (`p6`).
       - ⚡ _Tile 2 — Mâu thuẫn lời khai:_ `SMS đòi nợ Lệch Pha` (`dev-00`).
-    - **Quy tắc nghiệm thu:** Áp dụng `validateEvidenceSelection`, bắt buộc thỏa mãn manh mối cốt lõi và không chọn dư mã sai ngoài pool hợp lệ.
+    - **Quy tắc nghiệm thu:** Ô loại `evidence` trong câu Nhiều ô chấm bằng `gradeMulti`, bắt buộc thỏa mãn manh mối cốt lõi và không chọn dư mã sai ngoài pool hợp lệ.
 
 ---
 

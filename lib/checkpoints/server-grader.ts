@@ -2,10 +2,8 @@ import "server-only";
 import { asString, asStringArray, normalizeForMatch } from "@/lib/utils/text";
 import { isAdminBypassCode } from "@/lib/cases/admin-bypass";
 import { isEvidenceMatching } from "@/lib/cases/clues";
-import { isVietnameseTextMatch } from "@/lib/checkpoints/name-match";
 import {
   gradeMulti,
-  gradeNameEvidence,
   gradeNameList,
   matchChoice,
 } from "@/lib/checkpoints/grading-rules";
@@ -51,26 +49,6 @@ export interface GradeResult {
 }
 
 type AnswerInputType = "time" | "choice" | "code" | "text";
-
-/**
- * Thẩm định bộ mã chứng cứ (AGENTS.md §13):
- * 1. Chứa đủ mã bắt buộc (targetCodes).
- * 2. Không chứa mã nào ngoài [targetCodes, optionalCodes].
- */
-function validateEvidenceSelection(
-  selected: string[],
-  targetCodes: string[],
-  optionalCodes: string[] = [],
-): boolean {
-  const validPool = [...targetCodes, ...optionalCodes];
-  const hasAllTargets = targetCodes.every((target) =>
-    selected.some((sel) => isEvidenceMatching(sel, [target])),
-  );
-  if (!hasAllTargets) return false;
-  return selected.every((sel) =>
-    validPool.some((valid) => isEvidenceMatching(sel, [valid])),
-  );
-}
 
 function sameTime(user: string, expected: string): boolean {
   const u = user.replace(/\s+/g, "").toLowerCase();
@@ -162,11 +140,9 @@ export function gradeCheckpoint(
 
   if (allowBypass && hasBypassCode(sub)) {
     const culprit =
-      config.kind === "indictment"
-        ? config.validSuspects[0]
-        : config.kind === "multi"
-          ? config.fields.find((f) => f.isCulprit)?.answers[0]
-          : undefined;
+      config.kind === "multi"
+        ? config.fields.find((f) => f.isCulprit)?.answers[0]
+        : undefined;
     return {
       correct: true,
       feedback: "Admin bypass accepted",
@@ -177,11 +153,8 @@ export function gradeCheckpoint(
 
   // Thiếu đáp án thì chặn, không cho qua (fail-closed).
   if (
-    (config.kind === "phone_lookup" ||
-      config.kind === "indictment" ||
-      config.kind === "multi" ||
+    (config.kind === "multi" ||
       config.kind === "name_list" ||
-      config.kind === "name_evidence" ||
       config.kind === "ai_text" ||
       config.kind === "code" ||
       config.kind === "time" ||
@@ -195,26 +168,6 @@ export function gradeCheckpoint(
   }
 
   switch (config.kind) {
-    case "phone_lookup": {
-      const userInputs = sub.inputs || {};
-      const allMatch = config.textMatchInputs.every((inp) =>
-        inp.validAnswers.some((ans) =>
-          isVietnameseTextMatch(userInputs[inp.id] || "", ans),
-        ),
-      );
-      return allMatch
-        ? {
-            correct: true,
-            feedback: "Xác thực danh tính chủ thể thành công",
-            ...base,
-          }
-        : {
-            correct: false,
-            feedback:
-              "Danh tính chủ thể chưa chính xác. Vui lòng đối chiếu lại tài liệu điều tra.",
-          };
-    }
-
     case "multi": {
       // Ô đọc từ `inputs`; bảng cũ (IndictmentModal) gửi suspect/motive/selectedCodes riêng.
       const legacy: Record<string, string> = {
@@ -243,72 +196,11 @@ export function gradeCheckpoint(
           };
     }
 
-    case "indictment": {
-      const userSuspect = normalizeForMatch(sub.suspect || "").trim();
-      const culprit = config.validSuspects.find(
-        (target) => normalizeForMatch(target).trim() === userSuspect,
-      );
-      if (!culprit) {
-        return {
-          correct: false,
-          feedback:
-            "Kết luận đối tượng chưa chính xác. Vui lòng đối chiếu lại toàn bộ chứng cứ.",
-        };
-      }
-
-      const userMotive = normalizeForMatch(sub.motive || "");
-      const motiveOk =
-        config.validMotives.length === 0 ||
-        config.validMotives.some((m) => {
-          const target = normalizeForMatch(m);
-          return target === userMotive || userMotive.includes(target);
-        });
-      if (!motiveOk) {
-        return { correct: false, feedback: "Động cơ gây án chưa chính xác." };
-      }
-
-      const evidenceOk = validateEvidenceSelection(
-        sub.selectedCodes || [],
-        config.requiredEvidenceIds,
-        config.optionalEvidenceIds,
-      );
-      if (!evidenceOk) {
-        return {
-          correct: false,
-          feedback:
-            "Bộ tài liệu chứng cứ chứng minh hành vi phạm tội chưa đầy đủ hoặc có mã sai.",
-        };
-      }
-
-      return {
-        correct: true,
-        feedback: "Cáo trạng đã được phê chuẩn! Vụ án khép lại.",
-        culprit: culprit || config.validSuspects[0],
-        ...base,
-      };
-    }
-
     case "epilogue":
       return { correct: true, ...base };
 
     case "name_list": {
       const outcome = gradeNameList(sub.answer || "", config);
-      return outcome.correct
-        ? { ...outcome, ...base }
-        : { correct: false, feedback: outcome.feedback };
-    }
-
-    case "name_evidence": {
-      const outcome = gradeNameEvidence(
-        {
-          name: sub.suspect ?? sub.answer ?? "",
-          selectedCodes: sub.selectedCodes || [],
-          validNames: config.validNames,
-          requiredEvidenceIds: config.requiredEvidenceIds,
-          optionalEvidenceIds: config.optionalEvidenceIds,
-        },
-        isEvidenceMatching,
-      );
       return outcome.correct
         ? { ...outcome, ...base }
         : { correct: false, feedback: outcome.feedback };

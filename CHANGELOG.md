@@ -50,6 +50,15 @@ All notable changes to the Detective Case System (dect_project) will be document
 - Ghim nhân vật trên bảng điều tra chỉ mở ảnh. Tiến độ cũ theo nghi phạm không còn được chuyển đổi (chỉ giữ Tra cứu SĐT và Kết luận).
 - Chưa đổi constraint `kind` trong DB; `time` vẫn chấm như cũ.
 
+### Dọn code 3 loại câu gộp vào Nhiều ô
+
+- Xóa kind `indictment`, `name_evidence`, `phone_lookup` khỏi `CHECKPOINT_KINDS`, `ANSWER_KINDS`, parser, validate và server grader; xóa `gradeNameEvidence`, `validateEvidenceSelection`, `PhoneLookupConfig`, `IndictmentConfig`, `NameEvidenceConfig`.
+- Xóa 3 form Studio: `indictment-config-form.tsx`, `name-evidence-config-form.tsx`, `phone-lookup-config-form.tsx`. Dọn import và nhánh legacy trong `checkpoint-editor`, `checkpoint-identity-form`, `checkpoint-flow-view`, `checkpoint-studio-client`.
+- Dọn `EvidencePickerConfig` (bỏ `validSuspects`, `validMotives`, `textMatchInputs`, `photoCodes`, `nameLabel`, `evidenceLabel` và các trường thẩm tra nghi phạm).
+- `isPhoneLookup` và `isConclusion` chỉ dùng flag (`unlocksPhone`/`endsCase`), không dò kind cũ.
+- Giữ nguyên board UI (`IndictmentModal`, `PhoneLookupModal`, `nodeKind`) và legacy fallback trong grader.
+
+
 ## [2026-12-11]
 
 ### Sửa lỗi lưu báo "[object Object]"

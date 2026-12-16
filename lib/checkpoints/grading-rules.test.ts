@@ -1,12 +1,12 @@
-// Unit test chấm điểm cho name_list & name_evidence. Chạy: `pnpm test:unit`.
+// Unit test chấm điểm (name_list, trắc nghiệm, Nhiều ô). Chạy: `pnpm test:unit`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   gradeMulti,
-  gradeNameEvidence,
   gradeNameList,
   matchChoice,
   parseNameListAnswer,
+  type MultiField,
 } from "./grading-rules.ts";
 
 const exactCodeMatch = (sel: string, targets: string[]) =>
@@ -56,65 +56,25 @@ test("name_list: đủ bắt buộc, thêm tùy chọn vẫn đúng, ngoài danh
   );
 });
 
-test("name_evidence: đúng tên + đủ mã (kèm mã bổ trợ) thì đạt, sai tên hoặc dư mã lạ thì trượt", () => {
-  const base = {
-    validNames: ["Trần Thị Hà", "Hà", "ha"],
-    requiredEvidenceIds: ["D04", "C02"],
-    optionalEvidenceIds: ["D01"],
-  };
+test("multi tên + mã chứng cứ: đúng tên + đủ mã (kèm mã bổ trợ) thì đạt, sai tên hoặc dư mã lạ thì trượt", () => {
+  const fields: MultiField[] = [
+    { id: "suspect", label: "Tên", type: "name", answers: ["Trần Thị Hà|Hà|ha"] },
+    {
+      id: "selectedCodes",
+      label: "Mã",
+      type: "evidence",
+      answers: ["D04", "C02"],
+      optional: ["D01"],
+    },
+  ];
+  const grade = (suspect: string, selectedCodes: string) =>
+    gradeMulti(fields, { suspect, selectedCodes }, exactCodeMatch).correct;
 
-  assert.equal(
-    gradeNameEvidence(
-      { ...base, name: "Trần Thị Hà", selectedCodes: ["d04", "C-02"] },
-      exactCodeMatch,
-    ).correct,
-    true,
-  );
-  assert.equal(
-    gradeNameEvidence(
-      { ...base, name: "ha", selectedCodes: ["D04", "C02", "D01"] },
-      exactCodeMatch,
-    ).correct,
-    true,
-  );
-
-  // Sai tên
-  assert.equal(
-    gradeNameEvidence(
-      { ...base, name: "Lê Quang Vũ", selectedCodes: ["D04", "C02"] },
-      exactCodeMatch,
-    ).correct,
-    false,
-  );
-  // Thiếu mã bắt buộc
-  assert.equal(
-    gradeNameEvidence(
-      { ...base, name: "Hà", selectedCodes: ["D04"] },
-      exactCodeMatch,
-    ).correct,
-    false,
-  );
-  // Dư mã ngoài danh sách
-  assert.equal(
-    gradeNameEvidence(
-      { ...base, name: "Hà", selectedCodes: ["D04", "C02", "Z99"] },
-      exactCodeMatch,
-    ).correct,
-    false,
-  );
-  // Chưa cấu hình -> chặn
-  assert.equal(
-    gradeNameEvidence(
-      {
-        validNames: [],
-        requiredEvidenceIds: ["D04"],
-        name: "Hà",
-        selectedCodes: ["D04"],
-      },
-      exactCodeMatch,
-    ).correct,
-    false,
-  );
+  assert.equal(grade("Trần Thị Hà", "d04 C-02"), true);
+  assert.equal(grade("ha", "D04 C02 D01"), true);
+  assert.equal(grade("Lê Quang Vũ", "D04 C02"), false); // sai tên
+  assert.equal(grade("Hà", "D04"), false); // thiếu mã bắt buộc
+  assert.equal(grade("Hà", "D04 C02 Z99"), false); // dư mã ngoài danh sách
 });
 
 test("matchChoice: một đáp án đúng, chấp nhận chỉ số và không phân biệt dấu", () => {

@@ -10,13 +10,10 @@ import type { CheckpointStudioDraft } from "@/lib/types/checkpoint-studio";
 import type { AvailableDocumentItem } from "@/lib/actions/dossier-config-actions";
 import { Button } from "@/components/ui/button";
 import { CheckpointIdentityForm } from "./sections/checkpoint-identity-form";
-import { PhoneLookupConfigForm } from "./sections/phone-lookup-config-form";
-import { IndictmentConfigForm } from "./sections/indictment-config-form";
 import { SimpleAnswerConfigForm } from "./sections/simple-answer-config-form";
 import { NameListConfigForm } from "./sections/name-list-config-form";
 import { MultiConfigForm } from "./sections/multi-config-form";
 import { AiTextConfigForm } from "./sections/ai-text-config-form";
-import { NameEvidenceConfigForm } from "./sections/name-evidence-config-form";
 import { CheckpointHintsForm } from "./sections/checkpoint-hints-form";
 import { CheckpointNarrativeForm } from "./sections/checkpoint-narrative-form";
 import { CheckpointAiCheckForm } from "./sections/checkpoint-ai-check-form";
@@ -99,9 +96,6 @@ export function CheckpointEditor({
     draft.type === "epilogue" ||
     draft.checkpointId.includes("epilogue");
 
-  const isIndictment =
-    draft.kind === "indictment" || draft.type === "indictment";
-
   const rawKind = draft.kind || draft.type || "text";
   // Câu cũ loại `time`/`followup` sửa bằng form So khớp.
   const effectiveKind =
@@ -117,13 +111,7 @@ export function CheckpointEditor({
           )}
           title={isDirty ? "Chưa lưu" : "Đã lưu"}
         />
-        {isIndictment ? (
-          <div className="flex items-center gap-1.5 flex-1 min-w-0">
-            <span className="text-xs font-bold uppercase tracking-wider text-rose-400">
-              Kết luận
-            </span>
-          </div>
-        ) : isEpilogue ? (
+        {isEpilogue ? (
           <div className="flex items-center gap-1.5 flex-1 min-w-0">
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
               Hậu án
@@ -147,7 +135,7 @@ export function CheckpointEditor({
         )}
 
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          {draft.id && !isEpilogue && !isIndictment && (
+          {draft.id && !isEpilogue && (
             <Button
               type="button"
               variant="destructive"
@@ -165,7 +153,7 @@ export function CheckpointEditor({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
         <div className="min-w-0 space-y-4">
-          {!isEpilogue && !isIndictment && (
+          {!isEpilogue && (
             <CheckpointIdentityForm
               draft={draft}
               dossiers={dossiers}
@@ -181,25 +169,9 @@ export function CheckpointEditor({
               checkpoints={checkpoints}
               onChange={onChange}
             />
-          ) : isIndictment ? (
-            <>
-              <IndictmentConfigForm
-                draft={draft}
-                availableDocs={availableDocs}
-                checkpoints={checkpoints}
-                onChange={onChange}
-              />
-              <Section title="Lời dẫn">
-                <CheckpointNarrativeForm draft={draft} onChange={onChange} />
-              </Section>
-            </>
           ) : (
             <>
               {/* Form đáp án theo kind */}
-              {effectiveKind === "phone_lookup" && (
-                <PhoneLookupConfigForm draft={draft} onChange={onChange} />
-              )}
-
               {(effectiveKind === "choice" ||
                 effectiveKind === "code" ||
                 effectiveKind === "text") && (
@@ -209,7 +181,6 @@ export function CheckpointEditor({
                   )}
                   <SimpleAnswerConfigForm draft={draft} onChange={onChange} />
 
-                  {/* Đối với Tự do: AI check thu gọn/mở rộng ngay bên dưới đáp án */}
                   {(effectiveKind === "text" || draft.type === "text") && (
                     <details className="group rounded-md border border-white/5 bg-[#121216] p-2 text-xs">
                       <summary className="flex cursor-pointer select-none items-center justify-between text-zinc-400 hover:text-zinc-200 font-medium">
@@ -234,14 +205,6 @@ export function CheckpointEditor({
                     title="Gợi ý"
                   />
                 </>
-              )}
-
-              {effectiveKind === "phone_lookup" && (
-                <CheckpointHintsForm
-                  draft={draft}
-                  onChange={onChange}
-                  title="Gợi ý"
-                />
               )}
 
               {effectiveKind === "multi" && (
@@ -285,21 +248,6 @@ export function CheckpointEditor({
                       />
                     </div>
                   </details>
-                  <CheckpointHintsForm
-                    draft={draft}
-                    onChange={onChange}
-                    title="Gợi ý"
-                  />
-                </>
-              )}
-
-              {effectiveKind === "name_evidence" && (
-                <>
-                  <NameEvidenceConfigForm
-                    draft={draft}
-                    availableDocs={availableDocs}
-                    onChange={onChange}
-                  />
                   <CheckpointHintsForm
                     draft={draft}
                     onChange={onChange}

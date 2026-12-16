@@ -20,14 +20,14 @@ export interface FlowCheckpoint {
   unlocksPhone?: boolean | null;
 }
 
-/** Câu Tra cứu mở khóa điện thoại: `kind = phone_lookup` (cũ) hoặc câu bật `unlocksPhone`. */
+/** Câu Tra cứu mở khóa điện thoại: câu Nhiều ô bật `unlocksPhone`. */
 export function isPhoneLookup(cp: FlowCheckpoint): boolean {
-  return Boolean(cp.unlocksPhone) || norm(cp.kind) === "phone_lookup";
+  return Boolean(cp.unlocksPhone);
 }
 
-/** Câu Kết luận: `kind = indictment` (cũ) hoặc câu bật "Câu kết thúc vụ". */
+/** Câu Kết luận: câu Nhiều ô bật "Câu kết thúc vụ" (`endsCase`). */
 export function isConclusion(cp: FlowCheckpoint): boolean {
-  return Boolean(cp.endsCase) || norm(cp.kind) === "indictment";
+  return Boolean(cp.endsCase);
 }
 
 /** Kind câu hỏi một đáp án (đồng bộ với `ANSWER_KINDS` trong lib/checkpoints/kinds.ts). */
@@ -38,7 +38,7 @@ const ANSWER_KINDS = new Set([
   "text",
   "name_list",
   "ai_text",
-  "name_evidence",
+  "multi",
 ]);
 
 /** Kind không hiển thị thành câu hỏi trên bảng. */
