@@ -6,7 +6,12 @@ import { cn } from '@/lib/utils'
 import { isScannedMapLocation, type CaseLocation, type RouteResult } from '@/lib/maps/locations'
 import type { MapVectorData } from '@/lib/types/map-vector'
 import { pointsToSvgPath } from '@/lib/maps/vector-utils'
-import { calculateVisibleBounds, renderVectorMapToCanvas } from '@/lib/maps/canvas-renderer'
+import { renderVectorMapToCanvas } from '@/lib/maps/canvas-renderer'
+import { clusterPois } from '@/lib/maps/poi-cluster'
+
+// Zoom = screen px per metre. 0.02 shows the whole 24 km city on a phone, 3 is street level
+export const MAP_MIN_ZOOM = 0.02
+export const MAP_MAX_ZOOM = 3
 
 export interface VectorMapCanvasProps {
   pan: { x: number; y: number }
@@ -91,28 +96,83 @@ function VectorMapCanvasComponent({
   const isCustomVector = Boolean(
     customMapVector && (customMapVector.water.length > 0 || customMapVector.roads.length > 0)
   )
-  const mapWidth = customMapVector?.canvasWidth || 1237
-  const mapHeight = customMapVector?.canvasHeight || 866
 
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null)
+  const [viewSize, setViewSize] = React.useState({ width: 0, height: 0 })
 
-  // Render the vector map onto HTML5 Canvas 2D with Viewport Culling & LOD
-  // Bypasses the DOM tree entirely for 2,000+ buildings and 726 roads.
-  // Only elements inside the visible phone viewport are rasterized by the GPU.
+  // Track the viewport size: the canvas is viewport-sized, not world-sized
   React.useEffect(() => {
-    if (!isCustomVector || !customMapVector) return
+    const container = mapContainerRef.current
+    if (!container) return
+    const update = () => setViewSize({ width: container.clientWidth, height: container.clientHeight })
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [mapContainerRef])
+
+  // Draw the map for the current pan/zoom (culling and level of detail in canvas-renderer)
+  React.useEffect(() => {
+    if (!isCustomVector || !customMapVector || viewSize.width === 0) return
     const canvas = canvasRef.current
     if (!canvas) return
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const w = Math.round(viewSize.width * dpr)
+    const h = Math.round(viewSize.height * dpr)
+    if (canvas.width !== w) canvas.width = w
+    if (canvas.height !== h) canvas.height = h
     const ctx = canvas.getContext('2d', { alpha: false })
     if (!ctx) return
+    renderVectorMapToCanvas(
+      ctx,
+      customMapVector,
+      { pan, zoom, width: viewSize.width, height: viewSize.height, dpr },
+      mapLayer
+    )
+  }, [isCustomVector, customMapVector, pan, zoom, mapLayer, viewSize])
 
-    const container = mapContainerRef.current
-    const viewW = container ? container.clientWidth : 400
-    const viewH = container ? container.clientHeight : 700
+  // Map space (metres) to screen px
+  const toScreen = (p: { x: number; y: number }) => ({ x: pan.x + p.x * zoom, y: pan.y + p.y * zoom })
+  const routePoints = (
+    activeRoute.points && activeRoute.points.length >= 2
+      ? activeRoute.points
+      : [{ x: origin.x, y: origin.y }, { x: destination.x, y: destination.y }]
+  ).map(toScreen)
+  const altPoints = activeRoute.alternativePoints?.map(toScreen)
+  const originPx = toScreen(origin)
+  const destinationPx = toScreen(destination)
+  const vehiclePx = toScreen(vehiclePos)
+  const midpointPx = toScreen(routeMidpoint ?? { x: (origin.x + destination.x) / 2, y: (origin.y + destination.y) / 2 })
+  const showPinLabels = zoom >= 0.2
 
-    const visibleBounds = calculateVisibleBounds(pan, zoom, viewW, viewH, 120)
-    renderVectorMapToCanvas(ctx, customMapVector, visibleBounds, zoom, mapLayer)
-  }, [isCustomVector, customMapVector, pan, zoom, mapLayer, mapContainerRef])
+  // Nearby pins fold into one with a count when zoomed out; route ends and the selected place stay visible
+  const pinClusters = React.useMemo(
+    () => clusterPois(caseLocations.map((l, i) => ({ id: l.id, x: l.x, y: l.y, priority: i })), zoom, 22),
+    [caseLocations, zoom]
+  )
+
+  // Tap on a cluster: zoom in around it until its pins separate
+  const zoomIntoCluster = (memberIds: string[]) => {
+    const pts = caseLocations.filter((l) => memberIds.includes(l.id))
+    const xs = pts.map((p) => p.x)
+    const ys = pts.map((p) => p.y)
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2
+    const cy = (Math.min(...ys) + Math.max(...ys)) / 2
+    const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 50)
+    const next = Math.min(MAP_MAX_ZOOM, Math.max(zoom * 2, (viewSize.width * 0.5) / span))
+    setZoom(next)
+    setPan({ x: viewSize.width / 2 - cx * next, y: viewSize.height / 2 - cy * next })
+    setIsCentered(false)
+  }
+
+  // +/- buttons: zoom keeping the viewport centre fixed
+  const zoomAroundCenter = (factor: number) => {
+    const next = Math.min(MAP_MAX_ZOOM, Math.max(MAP_MIN_ZOOM, zoom * factor))
+    const cx = viewSize.width / 2
+    const cy = viewSize.height / 2
+    setPan({ x: cx - ((cx - pan.x) / zoom) * next, y: cy - ((cy - pan.y) / zoom) * next })
+    setZoom(next)
+  }
 
   return (
     <div
@@ -125,61 +185,43 @@ function VectorMapCanvasComponent({
       onWheel={handleWheel}
       className={cn(
         'w-full h-full relative overflow-hidden cursor-grab active:cursor-grabbing select-none touch-none',
-        mapLayer === 'satellite' ? 'bg-[#18232c]' : ''
+        isDragging && 'cursor-grabbing'
       )}
       style={{
         backgroundColor: mapLayer === 'satellite' ? '#18232c' : (customMapVector?.backgroundColor || '#F3F2EE')
       }}
     >
-      {/* World Layer Transformed by Pan & Zoom & 3D Tilt in Navigation mode */}
+      {/* Map layers in screen space; the 3D tilt applies to the whole layer stack */}
       <div
-        className="absolute inset-0 origin-top-left pointer-events-none will-change-transform"
+        className="absolute inset-0 pointer-events-none"
         style={{
-          transform: `translate3d(${pan.x}px, ${pan.y}px, 0px) scale(${zoom}) ${
-            is3DView ? 'perspective(700px) rotateX(28deg)' : ''
-          }`,
-          width: `${mapWidth}px`,
-          height: `${mapHeight}px`,
-          backfaceVisibility: 'hidden',
-          WebkitBackfaceVisibility: 'hidden',
+          transform: is3DView ? 'perspective(700px) rotateX(28deg)' : undefined,
+          transformOrigin: '50% 60%',
         }}
       >
-        {/* =================================================================== */}
-        {/* 1. MASTER WORLD MAP LAYER — HIGH-PERFORMANCE 2D CANVAS              */}
-        {/* =================================================================== */}
         {isCustomVector && customMapVector ? (
           <canvas
             ref={canvasRef}
-            width={mapWidth}
-            height={mapHeight}
-            className="absolute inset-0 w-full h-full pointer-events-none select-none"
-            style={{ width: `${mapWidth}px`, height: `${mapHeight}px` }}
+            className="absolute inset-0 pointer-events-none select-none"
+            style={{ width: `${viewSize.width}px`, height: `${viewSize.height}px` }}
           />
         ) : null}
 
-        {/* =================================================================== */}
-        {/* 2. DYNAMIC INTERACTIVE OVERLAY CANVAS                               */}
-        {/* =================================================================== */}
-        <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox={`0 0 ${mapWidth} ${mapHeight}`}>
+        <svg className="absolute inset-0 w-full h-full pointer-events-none">
           <defs>
             <linearGradient id="riverGrad" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stopColor="#55CBE8" />
               <stop offset="50%" stopColor="#56CCF2" />
               <stop offset="100%" stopColor="#49C2E8" />
             </linearGradient>
-
-            <filter id="routeGlow" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#1A73E8" floodOpacity="0.45" />
-            </filter>
           </defs>
 
-          {/* 13. Real-World Road Route Polyline using Dijkstra */}
+          {/* Route polyline along the road network (Dijkstra) */}
           {showRoutePolyline && origin && destination && origin.id !== destination.id && (
             <g className="pointer-events-none">
-              {/* Optional Alternative Route Path */}
-              {activeRoute.alternativePoints && activeRoute.alternativePoints.length >= 2 && (
+              {altPoints && altPoints.length >= 2 && (
                 <path
-                  d={pointsToSvgPath(activeRoute.alternativePoints, false, false)}
+                  d={pointsToSvgPath(altPoints, false, false)}
                   fill="none"
                   stroke="#94A3B8"
                   strokeWidth={5}
@@ -188,99 +230,74 @@ function VectorMapCanvasComponent({
                   opacity={0.55}
                 />
               )}
-
-              {/* High-visibility white casing for road path */}
               <path
-                d={pointsToSvgPath(
-                  activeRoute.points && activeRoute.points.length >= 2
-                    ? activeRoute.points
-                    : [{ x: origin.x, y: origin.y }, { x: destination.x, y: destination.y }],
-                  false,
-                  false
-                )}
+                d={pointsToSvgPath(routePoints, false, false)}
                 fill="none"
                 stroke="#FFFFFF"
                 strokeWidth={8}
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-
-              {/* Main vibrant GPS Route along real roads */}
               <path
-                d={pointsToSvgPath(
-                  activeRoute.points && activeRoute.points.length >= 2
-                    ? activeRoute.points
-                    : [{ x: origin.x, y: origin.y }, { x: destination.x, y: destination.y }],
-                  false,
-                  false
-                )}
+                d={pointsToSvgPath(routePoints, false, false)}
                 fill="none"
                 stroke="#1A73E8"
                 strokeWidth={4.5}
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-
-              {/* Directional Endpoint Anchors */}
-              <circle cx={origin.x} cy={origin.y} r={7} fill="#1A73E8" stroke="#FFFFFF" strokeWidth={2.5} />
-              <circle cx={destination.x} cy={destination.y} r={7} fill="#EA4335" stroke="#FFFFFF" strokeWidth={2.5} />
+              <circle cx={originPx.x} cy={originPx.y} r={7} fill="#1A73E8" stroke="#FFFFFF" strokeWidth={2.5} />
+              <circle cx={destinationPx.x} cy={destinationPx.y} r={7} fill="#EA4335" stroke="#FFFFFF" strokeWidth={2.5} />
             </g>
           )}
 
-          {/* Real-Time Moving Vehicle / Navigation Puck */}
+          {/* Navigation puck */}
           {isNavigating && (
             <g
-              transform={`translate(${vehiclePos.x}, ${vehiclePos.y})`}
+              transform={`translate(${vehiclePx.x}, ${vehiclePx.y})`}
               className="transition-transform duration-700 pointer-events-none"
             >
-              <path
-                d="M 0,-6 L -20,-45 L 20,-45 Z"
-                fill="url(#riverGrad)"
-                opacity="0.35"
-              />
-              <circle cx="0" cy="0" r="10" fill="#1A73E8" stroke="#FFFFFF" strokeWidth="3" className="shadow-2xl" />
+              <path d="M 0,-6 L -20,-45 L 20,-45 Z" fill="url(#riverGrad)" opacity="0.35" />
+              <circle cx="0" cy="0" r="10" fill="#1A73E8" stroke="#FFFFFF" strokeWidth="3" />
               <path d="M 0,-4 L 3.5,4 L 0,2 L -3.5,4 Z" fill="#FFFFFF" />
             </g>
           )}
         </svg>
 
-        {/* =================================================================== */}
-        {/* FLOATING POINT-TO-POINT DISTANCE BUBBLE                             */}
-        {/* =================================================================== */}
+        {/* Distance / duration bubble at the route midpoint */}
         {showRoutePolyline && origin && destination && origin.id !== destination.id && (
           <div
-            className="absolute pointer-events-auto transform -translate-x-1/2 -translate-y-1/2 shadow-xl rounded-full px-3 py-1 bg-[#1A73E8] text-white flex items-center gap-1.5 text-[11px] font-bold border-2 border-white animate-in zoom-in-75 cursor-default select-none z-20"
-            style={{
-              left: routeMidpoint?.x ?? (origin.x + destination.x) / 2,
-              top: (routeMidpoint?.y ?? (origin.y + destination.y) / 2) - 14
-            }}
+            className="absolute pointer-events-auto transform -translate-x-1/2 -translate-y-1/2 shadow-xl rounded-full px-3 py-1 bg-[#1A73E8] text-white flex items-center gap-1.5 text-[11px] font-bold border-2 border-white animate-in zoom-in-75 cursor-default select-none z-20 whitespace-nowrap"
+            style={{ left: midpointPx.x, top: midpointPx.y - 14 }}
           >
             <Compass className="size-3 text-white" />
             <span>{activeRoute.distanceText} {activeRoute.durationText ? `• ${activeRoute.durationText}` : ''}</span>
           </div>
         )}
 
-        {/* =================================================================== */}
-        {/* INTERACTIVE OVERLAYS DIRECTLY ON TOP OF SCANNED MAP DOTS             */}
-        {/* =================================================================== */}
+        {/* Location pins */}
         {caseLocations
           .filter((loc) => (isCustomVector ? true : isScannedMapLocation(loc.id)))
           .map((loc) => {
             const isOrigin = showRoutePolyline && loc.id === origin.id
-            const isDestination = (showRoutePolyline && loc.id === destination.id)
+            const isDestination = showRoutePolyline && loc.id === destination.id
             const isSelected = loc.id === selectedPlace?.id
+            const clusterMembers = pinClusters.members.get(loc.id)
+            if (!isOrigin && !isDestination && !isSelected && pinClusters.hiddenBy.has(loc.id)) return null
+            const at = toScreen(loc)
+            if (at.x < -40 || at.y < -40 || at.x > viewSize.width + 40 || at.y > viewSize.height + 40) return null
 
             return (
               <div
                 key={loc.id}
                 className="map-pin-btn absolute pointer-events-auto -translate-x-1/2 -translate-y-1/2 cursor-pointer z-10 transition-transform active:scale-95 group"
-                style={{ left: loc.x, top: loc.y }}
+                style={{ left: at.x, top: at.y }}
                 onClick={(e) => {
                   e.stopPropagation()
-                  handlePinClick(loc)
+                  if (clusterMembers && !isOrigin && !isDestination && !isSelected) zoomIntoCluster(clusterMembers)
+                  else handlePinClick(loc)
                 }}
               >
-                {/* 1. Origin Pin A: Pulsing Blue Selection Ring (Chỉ hiện khi đang bật Chỉ đường) */}
                 {isOrigin ? (
                   <div className="relative size-7 flex items-center justify-center">
                     <div className="absolute inset-0 rounded-full bg-[#1A73E8]/35 animate-ping opacity-75" />
@@ -289,7 +306,6 @@ function VectorMapCanvasComponent({
                     </div>
                   </div>
                 ) : isDestination ? (
-                  /* 2. Destination Pin B: Pulsing Red Selection Ring (Chỉ hiện khi đang bật Chỉ đường) */
                   <div className="relative size-7 flex items-center justify-center">
                     <div className="absolute inset-0 rounded-full bg-[#EA4335]/35 animate-ping opacity-75" />
                     <div className="size-5 rounded-full border-2 border-white bg-[#EA4335] shadow-lg ring-2 ring-[#EA4335] flex items-center justify-center">
@@ -297,7 +313,6 @@ function VectorMapCanvasComponent({
                     </div>
                   </div>
                 ) : isSelected ? (
-                  /* 3. Ghim tìm kiếm khi Người chơi Tra cứu địa điểm (Ghim đỏ giọt nước chuẩn Apple/Google Maps) */
                   <div className="relative -translate-y-3.5 cursor-pointer z-30 transition-transform animate-in zoom-in-75 duration-200">
                     <div className="flex flex-col items-center">
                       <div className="size-8 rounded-full bg-[#EA4335] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(234,67,53,0.55)] border-2 border-white ring-2 ring-[#EA4335]/30">
@@ -308,12 +323,17 @@ function VectorMapCanvasComponent({
                     </div>
                   </div>
                 ) : (
-                  /* 4. Default Clean POI Pin: Điểm mốc bản đồ trang nhã, đồng nhất cho mọi POI, không phân màu số */
                   <div className="flex flex-col items-center transition-transform group-hover:scale-110">
-                    <div className="size-3.5 rounded-full border border-white shadow-xs flex items-center justify-center transition-all bg-[#475569]">
-                      <div className="size-1 rounded-full bg-white" />
-                    </div>
-                    {zoom >= 0.38 && (
+                    {clusterMembers ? (
+                      <div className="min-w-5 h-5 px-1 rounded-full border-2 border-white shadow-md flex items-center justify-center bg-[#475569] text-white text-[10px] font-bold">
+                        {clusterMembers.length}
+                      </div>
+                    ) : (
+                      <div className="size-3.5 rounded-full border border-white shadow-xs flex items-center justify-center transition-all bg-[#475569]">
+                        <div className="size-1 rounded-full bg-white" />
+                      </div>
+                    )}
+                    {showPinLabels && (
                       <span className="mt-0.5 px-1 py-0.2 text-[8.5px] font-medium text-slate-700 bg-white/95 rounded shadow-xs border border-slate-200/50 whitespace-nowrap max-w-[100px] truncate pointer-events-none">
                         {loc.shortName || loc.name}
                       </span>
@@ -339,7 +359,7 @@ function VectorMapCanvasComponent({
         <div className="flex flex-col bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden">
           <button
             onClick={() => {
-              setZoom((z) => Math.min(2.5, z + 0.25))
+              zoomAroundCenter(1.5)
               setIsCentered(false)
             }}
             className="size-8 flex items-center justify-center text-gray-700 hover:bg-gray-100 border-b border-gray-100 font-bold text-sm cursor-pointer"
@@ -349,7 +369,7 @@ function VectorMapCanvasComponent({
           </button>
           <button
             onClick={() => {
-              setZoom((z) => Math.max(0.35, z - 0.25))
+              zoomAroundCenter(1 / 1.5)
               setIsCentered(false)
             }}
             className="size-8 flex items-center justify-center text-gray-700 hover:bg-gray-100 font-bold text-sm cursor-pointer"

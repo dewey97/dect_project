@@ -13,26 +13,41 @@ import type {
   AnyMapFeature,
   MapStudioTool,
   WaterFeature,
-  WaterType,
   RoadFeature,
-  RoadType,
   RailwayFeature,
   ZoneFeature,
-  ZoneCategory,
   PoiFeature,
   PoiCategory,
   LabelFeature,
 } from "@/lib/types/map-vector";
-import {
-  snapPoint,
-  getEmptyMapVectorData,
-} from "@/lib/maps/vector-utils";
+import { snapPoint, getEmptyMapVectorData } from "@/lib/maps/vector-utils";
 import { simplifyPolyline } from "@/lib/maps/simplify-polyline";
 import { MapStudioSidebar, type FeatureLayerItem } from "./map-studio-sidebar";
 import { MapStudioHeader, MapStudioToolsPalette } from "./map-studio-toolbar";
 import { MapStudioCanvas } from "./map-studio-canvas";
 
 // Color palettes for authentic Apple Maps-style urban vector map aesthetic
+
+const NO_HIDDEN_FEATURES: Record<string, boolean> = {};
+const MIN_ZOOM = 0.02;
+
+// Put one edited feature back into the map (used when a drag is committed)
+function replaceFeature(
+  data: MapVectorData,
+  feat: AnyMapFeature,
+): MapVectorData {
+  const swap = <T extends { id: string }>(list: T[]): T[] =>
+    list.map((f) => (f.id === feat.id ? (feat as unknown as T) : f));
+  return {
+    ...data,
+    water: swap(data.water),
+    zones: swap(data.zones),
+    roads: swap(data.roads),
+    railways: swap(data.railways),
+    pois: swap(data.pois),
+    labels: swap(data.labels),
+  };
+}
 
 export function MapStudioClient() {
   // Core Map Vector Data (Khởi tạo rỗng, nạp 100% dữ liệu thật từ Database)
@@ -59,12 +74,14 @@ export function MapStudioClient() {
   }, [historyIndex]);
 
   // Canvas Viewport Pan & Zoom
-  const [zoom, setZoom] = useState<number>(0.75);
-  const [pan, setPan] = useState<Point>({ x: 80, y: 50 });
+  // Zoom cao hơn để không render toàn bộ bản đồ lúc mở, pan vào trung tâm thế giới
+  const [zoom, setZoom] = useState<number>(1.8);
+  const [pan, setPan] = useState<Point>({ x: -4000, y: -8000 });
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   const panRef = useRef(pan);
   panRef.current = pan;
+  const pendingFitRef = useRef(false);
   const [isPanning, setIsPanning] = useState(false);
   const isPanningRef = useRef(false);
   const panStart = useRef<Point>({ x: 0, y: 0 });
@@ -86,49 +103,50 @@ export function MapStudioClient() {
   const [isDraggingFeature, setIsDraggingFeature] = useState(false);
   const dragFeatureStartRef = useRef<Point>({ x: 0, y: 0 });
   const initialFeatureRef = useRef<AnyMapFeature | null>(null);
+  // While dragging a vertex or a whole feature, only this copy changes; mapData,
+  // history, layer list and spatial indexes are updated once on mouse up.
+  const [dragPreview, setDragPreview] = useState<AnyMapFeature | null>(null);
+  const dragPreviewRef = useRef<AnyMapFeature | null>(null);
+  const showDragPreview = (feat: AnyMapFeature) => {
+    dragPreviewRef.current = feat;
+    setDragPreview(feat);
+  };
+  const commitDragPreview = () => {
+    const feat = dragPreviewRef.current;
+    if (!feat) return;
+    dragPreviewRef.current = null;
+    setDragPreview(null);
+    pushHistory(replaceFeature(mapDataRef.current, feat));
+  };
   const hasFeatureMovedRef = useRef<boolean>(false);
 
   // In-progress Drawing State
   const [drawingPoints, setDrawingPoints] = useState<Point[]>([]);
+  // Freehand stroke being dragged (draw tools and pen), kept out of React state
+  const strokeRef = useRef<Point[] | null>(null);
+  const strokePreviewRef = useRef<SVGPolylineElement>(null);
+  // Vertex handles are hidden until the author asks for them (E)
+  const [editPoints, setEditPoints] = useState(false);
 
   // Tool Sub-options
-  const [waterType, setWaterType] = useState<WaterType>("river");
-  const [roadType, setRoadType] = useState<RoadType>("highway");
-  const [zoneCategory, setZoneCategory] = useState<ZoneCategory>("port");
   const [poiCategory, setPoiCategory] = useState<PoiCategory>("crime_scene");
 
   // Canvas Settings
   const [showGrid, setShowGrid] = useState(false);
   const gridSize = 25;
-  const [hiddenFeatureIds, setHiddenFeatureIds] = useState<
-    Record<string, boolean>
-  >({});
   const [showPhoneOverlay, setShowPhoneOverlay] = useState(false);
   const [viewMode, setViewMode] = useState<"admin" | "player">("admin");
-  const [filterLayer, setFilterLayer] = useState<
-    "all" | "water" | "roads" | "railways" | "zones" | "pois" | "labels"
-  >("all");
-  const [layerSearchText, setLayerSearchText] = useState("");
+  // Inspector panel opens on double-click of a feature and closes with the selection
+  const [inspectorOpen, setInspectorOpen] = useState(false);
 
   // UI state
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "success" | "error">(
     "idle",
   );
-  const [draftStatus, setDraftStatus] = useState<"saved" | "saving" | "idle">(
-    "idle",
-  );
-  const [draftRecoveryAvailable, setDraftRecoveryAvailable] = useState<{
-    timestamp: number;
-    data: MapVectorData;
-  } | null>(null);
-  const [editingLayerId, setEditingLayerId] = useState<string | null>(null);
-  const [editingLayerName, setEditingLayerName] = useState("");
 
   const [isSpacePressed, setIsSpacePressed] = useState(false);
   const isSpacePressedRef = useRef(false);
-  const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const draftCheckedRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const containerRectRef = useRef<DOMRect | null>(null);
   const coordRef = useRef<HTMLSpanElement>(null);
@@ -140,11 +158,10 @@ export function MapStudioClient() {
     setSelectedVertexIndex(null);
   }, []);
 
-  // Key định danh localStorage bản nháp theo Case ID
-  const draftStorageKey = `map_studio_draft_${mapData.caseId || "case_000"}`;
-
-  // 1. Load initial data from API and check LocalStorage draft
+  // 1. Load initial data from API
   useEffect(() => {
+    // Local draft recovery was removed: free the old ~700 KB draft left in browsers
+    localStorage.removeItem("map_studio_draft_case_000");
     let isMounted = true;
     async function loadData() {
       try {
@@ -157,25 +174,7 @@ export function MapStudioClient() {
           historyRef.current = [json.data];
           setHistoryIndex(0);
           historyIndexRef.current = 0;
-
-          // Kiểm tra xem trong LocalStorage có bản nháp chưa lưu không
-          if (typeof window !== "undefined" && !draftCheckedRef.current) {
-            draftCheckedRef.current = true;
-            try {
-              const rawDraft = localStorage.getItem(
-                `map_studio_draft_${json.data.caseId || "case_000"}`,
-              );
-              if (rawDraft) {
-                const parsed = JSON.parse(rawDraft);
-                if (parsed && parsed.data && parsed.timestamp) {
-                  // Nếu bản nháp mới hơn hoặc có dữ liệu, hiển thị cảnh báo cứu hộ bản nháp
-                  setDraftRecoveryAvailable(parsed);
-                }
-              }
-            } catch {
-              // LocalStorage quota or parse error ignored
-            }
-          }
+          pendingFitRef.current = true;
         }
       } catch (err) {
         console.warn("Could not load map vector from server:", err);
@@ -206,57 +205,6 @@ export function MapStudioClient() {
       window.removeEventListener("scroll", updateRect, true);
     };
   }, []);
-
-  // Auto-Save ngầm vào LocalStorage (Debounce 2s sau khi người dùng dừng thao tác)
-  useEffect(() => {
-    if (isLoading || typeof window === "undefined") return;
-
-    // Không auto-save khi history ở trạng thái khởi đầu chưa có thay đổi nào
-    if (history.length <= 1) return;
-
-    setDraftStatus("saving");
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current);
-    }
-
-    autoSaveTimerRef.current = setTimeout(() => {
-      try {
-        const draftPayload = {
-          timestamp: Date.now(),
-          data: mapDataRef.current,
-        };
-        localStorage.setItem(draftStorageKey, JSON.stringify(draftPayload));
-        setDraftStatus("saved");
-      } catch {
-        // QuotaExceededError handling
-        setDraftStatus("idle");
-      }
-    }, 2000);
-
-    return () => {
-      if (autoSaveTimerRef.current) {
-        clearTimeout(autoSaveTimerRef.current);
-      }
-    };
-  }, [mapData, history.length, isLoading, draftStorageKey]);
-
-  // Khôi phục bản nháp từ LocalStorage
-  const handleRestoreDraft = () => {
-    if (!draftRecoveryAvailable) return;
-    const restoredData = draftRecoveryAvailable.data;
-    setMapData(restoredData);
-    mapDataRef.current = restoredData;
-    pushHistory(restoredData);
-    setDraftRecoveryAvailable(null);
-  };
-
-  // Bỏ qua / xóa bản nháp cũ
-  const handleDismissDraft = () => {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem(draftStorageKey);
-    }
-    setDraftRecoveryAvailable(null);
-  };
 
   // Push state to undo/redo history
   const pushHistory = useCallback((newData: MapVectorData) => {
@@ -305,37 +253,6 @@ export function MapStudioClient() {
     }
   }, []);
 
-  // Đổi tên layer trực tiếp từ danh sách layers
-  const handleRenameFeature = useCallback(
-    (id: string, newName: string) => {
-      const trimmed = newName.trim();
-      if (!trimmed) return;
-
-      pushHistory({
-        ...mapDataRef.current,
-        water: mapDataRef.current.water.map((w) =>
-          w.id === id ? { ...w, name: trimmed } : w,
-        ),
-        zones: mapDataRef.current.zones.map((z) =>
-          z.id === id ? { ...z, name: trimmed } : z,
-        ),
-        roads: mapDataRef.current.roads.map((r) =>
-          r.id === id ? { ...r, name: trimmed } : r,
-        ),
-        railways: mapDataRef.current.railways.map((rw) =>
-          rw.id === id ? { ...rw, name: trimmed } : rw,
-        ),
-        pois: mapDataRef.current.pois.map((p) =>
-          p.id === id ? { ...p, name: trimmed } : p,
-        ),
-        labels: mapDataRef.current.labels.map((l) =>
-          l.id === id ? { ...l, text: trimmed } : l,
-        ),
-      });
-    },
-    [pushHistory],
-  );
-
   // Save map data to API
   const handleSave = async () => {
     setIsSaving(true);
@@ -352,11 +269,6 @@ export function MapStudioClient() {
       const json = await res.json();
       if (json.success) {
         setSaveStatus("success");
-        // Xóa bản nháp LocalStorage sau khi đã lưu thành công lên Server Database
-        if (typeof window !== "undefined") {
-          localStorage.removeItem(draftStorageKey);
-        }
-        setDraftStatus("idle");
         setTimeout(() => setSaveStatus("idle"), 3000);
       } else {
         setSaveStatus("error");
@@ -478,7 +390,10 @@ export function MapStudioClient() {
 
   // Screen to Canvas Coordinates Converter (Zero layout thrashing & O(1) snapping)
   const getCanvasCoords = useCallback(
-    (e: React.MouseEvent | React.TouchEvent | MouseEvent): Point => {
+    (
+      e: React.MouseEvent | React.TouchEvent | MouseEvent,
+      snap = true,
+    ): Point => {
       if (!containerRef.current) return { x: 0, y: 0 };
       const rect =
         containerRectRef.current ||
@@ -490,6 +405,7 @@ export function MapStudioClient() {
       const curZoom = zoomRef.current;
       const rawX = (clientX - rect.left - curPan.x) / curZoom;
       const rawY = (clientY - rect.top - curPan.y) / curZoom;
+      if (!snap) return { x: rawX, y: rawY };
 
       // O(1) Snap candidates: check only 3x3 surrounding spatial cells (10-20 points max instead of 10,000)
       const candidatePoints: Point[] = [];
@@ -550,7 +466,10 @@ export function MapStudioClient() {
 
         const currentZoom = zoomRef.current;
         const currentPan = currentPanRef.current;
-        const newZoom = Math.min(4.0, Math.max(0.15, currentZoom * zoomFactor));
+        const newZoom = Math.min(
+          4.0,
+          Math.max(MIN_ZOOM, currentZoom * zoomFactor),
+        );
 
         const rect = container.getBoundingClientRect();
         const mouseX = e.clientX - rect.left;
@@ -570,6 +489,7 @@ export function MapStudioClient() {
           rafZoomId.current = requestAnimationFrame(() => {
             if (svgRef.current) {
               svgRef.current.style.transform = `translate3d(${currentPanRef.current.x}px, ${currentPanRef.current.y}px, 0px) scale(${zoomRef.current})`;
+              svgRef.current.style.setProperty("--map-zoom", String(zoomRef.current));
             }
             rafZoomId.current = null;
           });
@@ -597,6 +517,7 @@ export function MapStudioClient() {
           rafPanId.current = requestAnimationFrame(() => {
             if (svgRef.current) {
               svgRef.current.style.transform = `translate3d(${currentPanRef.current.x}px, ${currentPanRef.current.y}px, 0px) scale(${zoomRef.current})`;
+              svgRef.current.style.setProperty("--map-zoom", String(zoomRef.current));
             }
             rafPanId.current = null;
           });
@@ -722,7 +643,13 @@ export function MapStudioClient() {
       return;
     }
 
-    // Tool: WATER / ROAD / RAILWAY / ZONE (Multi-point drawing)
+    // Tool: WATER / ROAD / RAILWAY / ZONE / RESHAPE: start a stroke.
+    // Mouse up decides: a short press adds one vertex, a drag becomes a freehand line.
+    strokeRef.current = [pt];
+  };
+
+  // Click (no drag) with a draw tool: add one vertex to the multi-point line
+  const addClickPoint = (pt: Point) => {
     setDrawingPoints((prev) => {
       if (prev.length > 0) {
         const last = prev[prev.length - 1];
@@ -757,6 +684,21 @@ export function MapStudioClient() {
 
     const pt = getCanvasCoords(e);
 
+    // Freehand stroke: sample raw (unsnapped) points, at most one every 2 screen px
+    const stroke = strokeRef.current;
+    if (stroke) {
+      const raw = getCanvasCoords(e, false);
+      const last = stroke[stroke.length - 1];
+      if (Math.hypot(raw.x - last.x, raw.y - last.y) >= 2 / zoomRef.current) {
+        stroke.push(raw);
+        strokePreviewRef.current?.setAttribute(
+          "points",
+          stroke.map((p) => `${p.x},${p.y}`).join(" "),
+        );
+      }
+      return;
+    }
+
     // Direct DOM update for zero-cost coordinate tracking (no React re-renders during hover)
     if (coordRef.current) {
       coordRef.current.textContent = `X: ${Math.round(pt.x)} Y: ${Math.round(pt.y)}`;
@@ -788,42 +730,21 @@ export function MapStudioClient() {
       if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
         hasFeatureMovedRef.current = true;
         const initial = initialFeatureRef.current;
-        setMapData((prev) => {
-          if ("points" in initial) {
-            const newPoints = (initial.points as Point[]).map((p) => ({
+        if ("points" in initial) {
+          showDragPreview({
+            ...initial,
+            points: (initial.points as Point[]).map((p) => ({
               x: Math.round(p.x + dx),
               y: Math.round(p.y + dy),
-            }));
-            return {
-              ...prev,
-              water: prev.water.map((w) =>
-                w.id === selectedFeatureId ? { ...w, points: newPoints } : w,
-              ),
-              zones: prev.zones.map((z) =>
-                z.id === selectedFeatureId ? { ...z, points: newPoints } : z,
-              ),
-              roads: prev.roads.map((r) =>
-                r.id === selectedFeatureId ? { ...r, points: newPoints } : r,
-              ),
-              railways: prev.railways.map((rw) =>
-                rw.id === selectedFeatureId ? { ...rw, points: newPoints } : rw,
-              ),
-            };
-          } else if ("x" in initial && "y" in initial) {
-            const newX = Math.round(initial.x + dx);
-            const newY = Math.round(initial.y + dy);
-            return {
-              ...prev,
-              pois: prev.pois.map((p) =>
-                p.id === selectedFeatureId ? { ...p, x: newX, y: newY } : p,
-              ),
-              labels: prev.labels.map((l) =>
-                l.id === selectedFeatureId ? { ...l, x: newX, y: newY } : l,
-              ),
-            };
-          }
-          return prev;
-        });
+            })),
+          } as AnyMapFeature);
+        } else if ("x" in initial && "y" in initial) {
+          showDragPreview({
+            ...initial,
+            x: Math.round(initial.x + dx),
+            y: Math.round(initial.y + dy),
+          } as AnyMapFeature);
+        }
       }
       return;
     }
@@ -831,6 +752,30 @@ export function MapStudioClient() {
 
   // Pointer Up
   const handleCanvasMouseUp = () => {
+    const stroke = strokeRef.current;
+    if (stroke) {
+      strokeRef.current = null;
+      strokePreviewRef.current?.setAttribute("points", "");
+      let length = 0;
+      for (let i = 1; i < stroke.length; i++) {
+        length += Math.hypot(
+          stroke[i].x - stroke[i - 1].x,
+          stroke[i].y - stroke[i - 1].y,
+        );
+      }
+      const isDrag = length > 6 / zoomRef.current;
+      // Simplify in screen space: ~1.5 screen px of error at any zoom level
+      const tolerance = Math.max(0.8, 1.5 / zoomRef.current);
+      if (activeTool === "pen") {
+        if (isDrag) reshapeSelected(simplifyPolyline(stroke, tolerance, false));
+      } else if (!isDrag) {
+        addClickPoint(stroke[0]);
+      } else {
+        finishDrawing([...drawingPoints, ...stroke], tolerance);
+      }
+      return;
+    }
+
     if (isPanningRef.current) {
       isPanningRef.current = false;
       setIsPanning(false);
@@ -844,84 +789,70 @@ export function MapStudioClient() {
     if (isDraggingVertex) {
       setIsDraggingVertex(false);
       // Lưu lại vị trí đỉnh sau khi kéo vào lịch sử Undo
-      pushHistory(mapDataRef.current);
+      commitDragPreview();
     }
     if (isDraggingFeature) {
       setIsDraggingFeature(false);
       if (hasFeatureMovedRef.current) {
-        pushHistory(mapDataRef.current);
+        commitDragPreview();
       }
       initialFeatureRef.current = null;
     }
   };
 
+  // Double-click: open the inspector for the selected feature (select tool),
+  // or finish a click-by-click line (draw tools)
+  const handleCanvasDoubleClick = () => {
+    if (activeTool === "select") {
+      if (selectedFeatureId) setInspectorOpen(true);
+      return;
+    }
+    finishDrawing();
+  };
+
+  useEffect(() => {
+    if (!selectedFeatureId) setInspectorOpen(false);
+  }, [selectedFeatureId]);
+
   // Finish multi-point drawing (Double click or Enter)
-  const finishDrawing = () => {
-    if (drawingPoints.length < 2) {
+  const finishDrawing = (
+    rawPoints: Point[] = drawingPoints,
+    tolerance = 1.2,
+  ) => {
+    if (rawPoints.length < 2) {
       setDrawingPoints([]);
       return;
     }
 
     // Auto-simplify polyline using RDP & Radial distance (simplify-js algorithm)
     // Compresses redundant collinear vertices by 70-85% while preserving true visual curves
-    const simplified = simplifyPolyline(drawingPoints, 1.2, false);
-    const pts = simplified.length >= 2 ? simplified : drawingPoints;
+    const simplified = simplifyPolyline(rawPoints, tolerance, false);
+    const pts = simplified.length >= 2 ? simplified : rawPoints;
 
     const id = `${activeTool}-${Date.now()}`;
 
-    if (activeTool === "water") {
-      const isLake = waterType === "lake" || waterType === "ocean";
-      const newWater: WaterFeature = {
-        id,
-        name: isLake
-          ? `Hồ nước #${mapData.water.length + 1}`
-          : `Sông #${mapData.water.length + 1}`,
-        type: waterType,
-        points: pts,
-        closed: isLake,
-        width: isLake ? undefined : 80,
-        color: "#76C3E8",
-        opacity: 1.0,
-        smooth: true,
-        zIndex: 2,
-      };
-      pushHistory({ ...mapData, water: [...mapData.water, newWater] });
-      setSelectedFeatureId(newWater.id);
-    } else if (activeTool === "road") {
+    if (activeTool === "line") {
       const newRoad: RoadFeature = {
         id,
-        name: `Tuyến đường #${mapData.roads.length + 1}`,
-        type: roadType,
+        name: "",
+        type: "avenue",
         points: pts,
-        width: roadType === "highway" ? 14 : roadType === "avenue" ? 10 : 6,
+        width: 10,
         color: "#FFFFFF",
-        casingColor: "#CBD5E1",
+        casingColor: "#B8CBD8",
         casingWidth: 2,
         smooth: true,
         zIndex: 12,
       };
       pushHistory({ ...mapData, roads: [...mapData.roads, newRoad] });
       setSelectedFeatureId(newRoad.id);
-    } else if (activeTool === "railway") {
-      const newRailway: RailwayFeature = {
-        id,
-        name: `Tuyến đường sắt #${mapData.railways.length + 1}`,
-        points: pts,
-        width: 8,
-        color: "#334155",
-        sleeperSpacing: 12,
-        smooth: true,
-        zIndex: 14,
-      };
-      pushHistory({ ...mapData, railways: [...mapData.railways, newRailway] });
-      setSelectedFeatureId(newRailway.id);
-    } else if (activeTool === "zone") {
+    } else if (activeTool === "shape") {
       const newZone: ZoneFeature = {
         id,
-        name: `Phân khu #${mapData.zones.length + 1}`,
-        category: zoneCategory,
+        name: "",
+        category: "residential",
         points: pts,
-        fillColor: zoneCategory === "park" ? "#D1E7DD" : "#E2E8F0",
+        fillColor: "#E2E8F0",
         strokeColor: "#CBD5E1",
         strokeWidth: 1.5,
         opacity: 0.85,
@@ -932,7 +863,6 @@ export function MapStudioClient() {
     }
 
     setDrawingPoints([]);
-    setActiveTool("select");
   };
 
   // Update vertex of selected feature
@@ -941,29 +871,80 @@ export function MapStudioClient() {
     vertexIdx: number,
     newPoint: Point,
   ) => {
-    setMapData((prev) => {
-      const updatePts = (pts: Point[]) => {
-        const copy = [...pts];
-        copy[vertexIdx] = newPoint;
-        return copy;
-      };
+    const base =
+      dragPreviewRef.current?.id === featureId
+        ? dragPreviewRef.current
+        : selectedFeature;
+    if (!base || base.id !== featureId || !("points" in base)) return;
+    const points = [...base.points];
+    points[vertexIdx] = newPoint;
+    showDragPreview({ ...base, points } as AnyMapFeature);
+  };
 
-      return {
-        ...prev,
-        water: prev.water.map((w) =>
-          w.id === featureId ? { ...w, points: updatePts(w.points) } : w,
-        ),
-        zones: prev.zones.map((z) =>
-          z.id === featureId ? { ...z, points: updatePts(z.points) } : z,
-        ),
-        roads: prev.roads.map((r) =>
-          r.id === featureId ? { ...r, points: updatePts(r.points) } : r,
-        ),
-        railways: prev.railways.map((rw) =>
-          rw.id === featureId ? { ...rw, points: updatePts(rw.points) } : rw,
-        ),
-      };
+  // Reshape tool (Illustrator pencil style): a stroke that starts and ends near the
+  // selected line replaces the section between those two points. On an open line,
+  // a stroke that only starts near it redraws the nearer end.
+  const reshapeSelected = (stroke: Point[]) => {
+    const feat = selectedFeature;
+    if (!feat || !("points" in feat) || stroke.length < 2) return;
+    const id = feat.id;
+    const pts = feat.points as Point[];
+    const closed =
+      mapData.zones.some((z) => z.id === id) ||
+      ("closed" in feat && feat.closed === true);
+
+    const nearest = (p: Point) => {
+      let index = -1;
+      let dist = Infinity;
+      pts.forEach((q, i) => {
+        const d = Math.hypot(q.x - p.x, q.y - p.y);
+        if (d < dist) {
+          dist = d;
+          index = i;
+        }
+      });
+      return { index, dist };
+    };
+
+    const reach = 24 / zoomRef.current;
+    const start = nearest(stroke[0]);
+    const end = nearest(stroke[stroke.length - 1]);
+    if (start.dist > reach) return;
+
+    let next: Point[];
+    if (end.dist > reach) {
+      if (closed) return;
+      next =
+        start.index >= pts.length / 2
+          ? [...pts.slice(0, start.index), ...stroke]
+          : [...[...stroke].reverse(), ...pts.slice(start.index + 1)];
+    } else {
+      let i = start.index;
+      let j = end.index;
+      let s = stroke;
+      if (i > j) {
+        [i, j] = [j, i];
+        s = [...stroke].reverse();
+      }
+      if (closed && j - i > pts.length / 2) {
+        // Shorter side of a closed shape is the wrap-around part: keep i..j
+        next = [...pts.slice(i + 1, j), ...[...s].reverse()];
+      } else {
+        next = [...pts.slice(0, i), ...s, ...pts.slice(j + 1)];
+      }
+    }
+    if (next.length < 2) return;
+
+    const withPoints = <T extends { id: string; points: Point[] }>(f: T): T =>
+      f.id === id ? { ...f, points: next } : f;
+    pushHistory({
+      ...mapData,
+      water: mapData.water.map(withPoints),
+      zones: mapData.zones.map(withPoints),
+      roads: mapData.roads.map(withPoints),
+      railways: mapData.railways.map(withPoints),
     });
+    setSelectedVertexIndex(null);
   };
 
   // Delete selected feature or active vertex
@@ -1024,6 +1005,8 @@ export function MapStudioClient() {
       } else if (e.key === "Enter") {
         finishDrawing();
       } else if (e.key === "Escape") {
+        strokeRef.current = null;
+        strokePreviewRef.current?.setAttribute("points", "");
         setDrawingPoints([]);
         setSelectedFeatureId(null);
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
@@ -1037,23 +1020,24 @@ export function MapStudioClient() {
         e.preventDefault();
         handleDuplicateSelected();
       } else if (e.key === "v") setActiveTool("select");
-      else if (e.key === "w") setActiveTool("water");
-      else if (e.key === "r") setActiveTool("road");
-      else if (e.key === "t") setActiveTool("railway");
-      else if (e.key === "z") setActiveTool("zone");
+      else if (e.key === "l") setActiveTool("line");
+      else if (e.key === "s") setActiveTool("shape");
+      else if (e.key === "b") setActiveTool("pen");
       else if (e.key === "p") setActiveTool("poi");
-      else if (e.key === "l") setActiveTool("label");
+      else if (e.key === "n") setActiveTool("label");
       else if (e.key === "h") setActiveTool("pan");
+      else if (e.key === "e") setEditPoints((v) => !v);
       else if (e.key === "+" || e.key === "=") {
         if (e.ctrlKey || e.metaKey) e.preventDefault();
         setZoom((z) => Math.min(4.0, z + 0.15));
       } else if (e.key === "-" || e.key === "_") {
         if (e.ctrlKey || e.metaKey) e.preventDefault();
-        setZoom((z) => Math.max(0.15, z - 0.15));
+        setZoom((z) => Math.max(MIN_ZOOM, z - 0.15));
       } else if ((e.ctrlKey || e.metaKey) && e.key === "0") {
         e.preventDefault();
-        setZoom(0.75);
-        setPan({ x: 80, y: 50 });
+        fitAllFeatures();
+      } else if (e.key === "f" && !e.ctrlKey && !e.metaKey) {
+        fitAllFeatures();
       }
     };
 
@@ -1111,31 +1095,15 @@ export function MapStudioClient() {
     return list.sort((a, b) => (a.item.zIndex || 0) - (b.item.zIndex || 0));
   }, [mapData]);
 
-  // Filtered features for layers list
-  const filteredLayers = useMemo(() => {
-    return allFeaturesSorted.filter(({ type, item }) => {
-      if (filterLayer !== "all") {
-        if (filterLayer === "water" && type !== "water") return false;
-        if (filterLayer === "roads" && type !== "road") return false;
-        if (filterLayer === "railways" && type !== "railway") return false;
-        if (filterLayer === "zones" && type !== "zone" && type !== "building")
-          return false;
-        if (filterLayer === "pois" && type !== "poi") return false;
-        if (filterLayer === "labels" && type !== "label") return false;
-      }
-      if (layerSearchText.trim()) {
-        const q = layerSearchText.toLowerCase();
-        const rawName =
-          ("name" in item && item.name) ||
-          ("text" in item && item.text) ||
-          item.id ||
-          "";
-        const name = rawName.toLowerCase();
-        return name.includes(q);
-      }
-      return true;
-    });
-  }, [allFeaturesSorted, filterLayer, layerSearchText]);
+  // Canvas draws the drag preview in place of the committed feature
+  const renderFeatures = useMemo(() => {
+    if (!dragPreview) return allFeaturesSorted;
+    return allFeaturesSorted.map((layer) =>
+      layer.item.id === dragPreview.id
+        ? ({ ...layer, item: dragPreview } as FeatureLayerItem)
+        : layer,
+    );
+  }, [allFeaturesSorted, dragPreview]);
 
   // =========================================================================
   // VIEWPORT CULLING ENGINE (LEVEL 2 OPTIMIZATION)
@@ -1163,10 +1131,64 @@ export function MapStudioClient() {
     return () => ro.disconnect();
   }, []);
 
-  // Khung chữ nhật toạ độ thế giới thực tế đang nhìn thấy (+ đệm 1200px an toàn tránh giật hình/popping khi zoom nhanh)
+  // Fit toàn bộ bản đồ vào viewport (phím F hoặc Ctrl+0)
+  const fitAllFeatures = useCallback(() => {
+    let minX = Infinity,
+      maxX = -Infinity,
+      minY = Infinity,
+      maxY = -Infinity;
+    const scan = (pts: Point[]) => {
+      for (const p of pts) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+    };
+    mapData.roads.forEach((r) => scan(r.points));
+    mapData.water.forEach((w) => scan(w.points));
+    mapData.zones.forEach((z) => scan(z.points));
+    mapData.pois.forEach((p) => {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    });
+    if (!isFinite(minX)) return;
+    const w = maxX - minX || 1;
+    const h = maxY - minY || 1;
+    const vw = viewportSize.width || 1920;
+    const vh = viewportSize.height || 1080;
+    const pad = 60;
+    const newZoom = Math.min(
+      2.0,
+      Math.max(MIN_ZOOM, Math.min((vw - pad * 2) / w, (vh - pad * 2) / h)),
+    );
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    const newPan = { x: vw / 2 - cx * newZoom, y: vh / 2 - cy * newZoom };
+    setZoom(newZoom);
+    setPan(newPan);
+    zoomRef.current = newZoom;
+    currentPanRef.current = newPan;
+    if (svgRef.current) {
+      svgRef.current.style.transform = `translate3d(${newPan.x}px, ${newPan.y}px, 0px) scale(${newZoom})`;
+      svgRef.current.style.setProperty("--map-zoom", String(newZoom));
+    }
+  }, [mapData, viewportSize]);
+
+  // Fit once after the server data arrives and the canvas has measured itself
+  useEffect(() => {
+    if (pendingFitRef.current && viewportSize.width > 0) {
+      pendingFitRef.current = false;
+      fitAllFeatures();
+    }
+  }, [fitAllFeatures, viewportSize.width]);
+
+  // Khung chữ nhật toạ độ thế giới thực tế đang nhìn thấy (+ đệm 400px an toàn tránh giật hình/popping khi zoom nhanh)
   const visibleBounds = useMemo(() => {
-    const safeZoom = Math.max(0.15, zoom);
-    const buffer = 1200 / safeZoom;
+    const safeZoom = Math.max(MIN_ZOOM, zoom);
+    const buffer = 400 / safeZoom;
     return {
       minX: -pan.x / safeZoom - buffer,
       minY: -pan.y / safeZoom - buffer,
@@ -1179,10 +1201,42 @@ export function MapStudioClient() {
   const featureBBoxes = useMemo(() => {
     const map = new Map<
       string,
-      { minX: number; minY: number; maxX: number; maxY: number }
+      {
+        minX: number;
+        minY: number;
+        maxX: number;
+        maxY: number;
+        minZoom?: number;
+        maxZoom?: number;
+      }
     >();
 
-    const addPointsBBox = (id: string, points: Point[], extra = 40) => {
+    // Level of detail: small features drop out when zoomed far out, like web maps do
+    const ROAD_MIN_ZOOM: Partial<Record<RoadFeature["type"], number>> = {
+      avenue: 0.06,
+      street: 0.35,
+      alley: 0.6,
+    };
+    const sizeMinZoom = (points: Point[], minScreenPx: number) => {
+      let minX = Infinity,
+        maxX = -Infinity,
+        minY = Infinity,
+        maxY = -Infinity;
+      for (const pt of points) {
+        if (pt.x < minX) minX = pt.x;
+        if (pt.x > maxX) maxX = pt.x;
+        if (pt.y < minY) minY = pt.y;
+        if (pt.y > maxY) maxY = pt.y;
+      }
+      return minScreenPx / Math.max(1, Math.hypot(maxX - minX, maxY - minY));
+    };
+
+    const addPointsBBox = (
+      id: string,
+      points: Point[],
+      extra = 40,
+      minZoom?: number,
+    ) => {
       if (!points || points.length === 0) return;
       let minX = points[0].x;
       let maxX = points[0].x;
@@ -1200,18 +1254,27 @@ export function MapStudioClient() {
         minY: minY - extra,
         maxX: maxX + extra,
         maxY: maxY + extra,
+        minZoom,
       });
     };
 
     mapData.water.forEach((w) =>
-      addPointsBBox(w.id, w.points, (w.width || 80) + 50),
+      addPointsBBox(
+        w.id,
+        w.points,
+        (w.width || 80) + 50,
+        sizeMinZoom(w.points, 6),
+      ),
     );
-    mapData.zones.forEach((z) => addPointsBBox(z.id, z.points, 50));
+    mapData.zones.forEach((z) =>
+      addPointsBBox(z.id, z.points, 50, sizeMinZoom(z.points, 12)),
+    );
     mapData.roads.forEach((r) =>
       addPointsBBox(
         r.id,
         r.points,
         (r.width || 14) + (r.casingWidth || 2) * 2 + 40,
+        ROAD_MIN_ZOOM[r.type],
       ),
     );
     mapData.railways.forEach((rw) =>
@@ -1231,6 +1294,7 @@ export function MapStudioClient() {
         minY: l.y - 80,
         maxX: l.x + 250,
         maxY: l.y + 80,
+        maxZoom: l.maxZoom,
       });
     });
 
@@ -1245,6 +1309,8 @@ export function MapStudioClient() {
 
       const bbox = featureBBoxes.get(id);
       if (!bbox) return true;
+      if (bbox.minZoom !== undefined && zoom < bbox.minZoom) return false;
+      if (bbox.maxZoom !== undefined && zoom > bbox.maxZoom) return false;
 
       return (
         bbox.minX <= visibleBounds.maxX &&
@@ -1253,7 +1319,7 @@ export function MapStudioClient() {
         bbox.maxY >= visibleBounds.minY
       );
     },
-    [selectedFeatureId, featureBBoxes, visibleBounds],
+    [selectedFeatureId, featureBBoxes, visibleBounds, zoom],
   );
 
   return (
@@ -1275,10 +1341,6 @@ export function MapStudioClient() {
         drawingPoints={drawingPoints}
         finishDrawing={finishDrawing}
         setDrawingPoints={setDrawingPoints}
-        draftRecoveryAvailable={draftRecoveryAvailable}
-        handleRestoreDraft={handleRestoreDraft}
-        handleDismissDraft={handleDismissDraft}
-        draftStatus={draftStatus}
         handleSave={handleSave}
         isSaving={isSaving}
         saveStatus={saveStatus}
@@ -1295,12 +1357,6 @@ export function MapStudioClient() {
           activeTool={activeTool}
           setActiveTool={setActiveTool}
           setDrawingPoints={setDrawingPoints}
-          waterType={waterType}
-          setWaterType={setWaterType}
-          roadType={roadType}
-          setRoadType={setRoadType}
-          zoneCategory={zoneCategory}
-          setZoneCategory={setZoneCategory}
           poiCategory={poiCategory}
           setPoiCategory={setPoiCategory}
           coordRef={coordRef}
@@ -1308,63 +1364,54 @@ export function MapStudioClient() {
 
         {/* MAIN CANVAS VIEWPORT */}
         <MapStudioCanvas
-  containerRef={containerRef}
-  handleCanvasMouseDown={handleCanvasMouseDown}
-  handleCanvasMouseMove={handleCanvasMouseMove}
-  handleCanvasMouseUp={handleCanvasMouseUp}
-  finishDrawing={finishDrawing}
-  isDraggingFeature={isDraggingFeature}
-  activeTool={activeTool}
-  isSpacePressed={isSpacePressed}
-  mapData={mapData}
-  isLoading={isLoading}
-  svgRef={svgRef}
-  pan={pan}
-  zoom={zoom}
-  gridSize={gridSize}
-  showGrid={showGrid}
-  viewMode={viewMode}
-  allFeaturesSorted={allFeaturesSorted}
-  hiddenFeatureIds={hiddenFeatureIds}
-  isFeatureInView={isFeatureInView}
-  selectedFeatureId={selectedFeatureId}
-  handleSelectFeature={handleSelectFeature}
-  handleFeatureMouseDown={handleFeatureMouseDown}
-  isPanning={isPanning}
-  drawingPoints={drawingPoints}
-  candidateLineRef={candidateLineRef}
-  candidateDotRef={candidateDotRef}
-  selectedFeature={selectedFeature}
-  selectedVertexIndex={selectedVertexIndex}
-  setSelectedVertexIndex={setSelectedVertexIndex}
-  setIsDraggingVertex={setIsDraggingVertex}
-  showPhoneOverlay={showPhoneOverlay}
-/>
+          containerRef={containerRef}
+          handleCanvasMouseDown={handleCanvasMouseDown}
+          handleCanvasMouseMove={handleCanvasMouseMove}
+          handleCanvasMouseUp={handleCanvasMouseUp}
+          onCanvasDoubleClick={handleCanvasDoubleClick}
+          isDraggingFeature={isDraggingFeature}
+          activeTool={activeTool}
+          isSpacePressed={isSpacePressed}
+          mapData={mapData}
+          isLoading={isLoading}
+          svgRef={svgRef}
+          pan={pan}
+          zoom={zoom}
+          gridSize={gridSize}
+          showGrid={showGrid}
+          viewMode={viewMode}
+          allFeaturesSorted={renderFeatures}
+          hiddenFeatureIds={NO_HIDDEN_FEATURES}
+          isFeatureInView={isFeatureInView}
+          selectedFeatureId={selectedFeatureId}
+          handleSelectFeature={handleSelectFeature}
+          handleFeatureMouseDown={handleFeatureMouseDown}
+          isPanning={isPanning}
+          drawingPoints={drawingPoints}
+          candidateLineRef={candidateLineRef}
+          candidateDotRef={candidateDotRef}
+          selectedFeature={dragPreview ?? selectedFeature}
+          selectedVertexIndex={selectedVertexIndex}
+          setSelectedVertexIndex={setSelectedVertexIndex}
+          setIsDraggingVertex={setIsDraggingVertex}
+          showPhoneOverlay={showPhoneOverlay}
+          strokePreviewRef={strokePreviewRef}
+          editPoints={editPoints}
+        />
 
         {/* ========================================================================= */}
         {/* 3. RIGHT SIDEBAR (UNIFIED LAYERS HIERARCHY + BOTTOM INSPECTOR)           */}
         {/* ========================================================================= */}
-        <MapStudioSidebar
-          allFeaturesSorted={allFeaturesSorted}
-          filteredLayers={filteredLayers}
-          selectedFeatureId={selectedFeatureId}
-          selectedFeature={selectedFeature}
-          hiddenFeatureIds={hiddenFeatureIds}
-          editingLayerId={editingLayerId}
-          editingLayerName={editingLayerName}
-          filterLayer={filterLayer}
-          layerSearchText={layerSearchText}
-          setFilterLayer={setFilterLayer}
-          setLayerSearchText={setLayerSearchText}
-          setSelectedFeatureId={setSelectedFeatureId}
-          setHiddenFeatureIds={setHiddenFeatureIds}
-          setEditingLayerId={setEditingLayerId}
-          setEditingLayerName={setEditingLayerName}
-          handleRenameFeature={handleRenameFeature}
-          handleDeleteSelected={handleDeleteSelected}
-          handleReorder={handleReorder}
-          setMapData={setMapData}
-        />
+        {inspectorOpen && selectedFeature && (
+          <MapStudioSidebar
+            selectedFeature={selectedFeature}
+            mapData={mapData}
+            onClose={() => setInspectorOpen(false)}
+            handleDeleteSelected={handleDeleteSelected}
+            handleReorder={handleReorder}
+            setMapData={setMapData}
+          />
+        )}
       </div>
     </div>
   );

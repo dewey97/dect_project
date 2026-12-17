@@ -96,6 +96,8 @@
 | Upsert `onConflict` khi RLS anon chỉ cho INSERT                                    | Lỗi RLS 42501                                                             | `ignoreDuplicates: true` hoặc INSERT thuần                          |
 | Playwright so chữ chính xác trên nút CSS `uppercase`                               | Không tìm thấy nút                                                        | Regex không phân biệt hoa thường                                    |
 | Spec chọn ô nhập theo placeholder                                                  | Studio đổi placeholder, spec gãy                                          | Gắn `aria-label`, spec dùng `getByRole`                             |
+| Tin rằng Next.js tự nén mọi response                                               | Route Handler trả JSON lớn không nén (bản đồ 3,7 MB nguyên khối)          | Payload lớn: tự nén br/gzip trong route (xem `/api/map-vector`)     |
+| Rút gọn nét (Douglas-Peucker) từng đường riêng                                     | Mất đỉnh chung ở nút giao, đồ thị đường đứt thành nghìn mảnh              | Routing tự tìm giao cắt (`buildRoadGraph`), kiểm tra số thành phần liên thông |
 
 ---
 

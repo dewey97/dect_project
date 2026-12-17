@@ -2,14 +2,52 @@
 
 All notable changes to the Detective Case System (dect_project) will be documented in this file.
 
+## [2026-12-16]
+
+### Bản đồ TP. Hà Khê (case_000) trên nền OSM
+
+- Bản đồ thế giới thay bằng nền Hà Nội từ OpenStreetMap, dựng lại thành thành phố hư cấu: gốc (0,0) là Số 14 Đường Bờ Sông (chân cầu Long Biên), nền xoay 75,7° để sông Hồng chạy đúng hướng bản đồ vụ án, 1 đơn vị = 1 m. Phạm vi 24 × 26 km (mở rộng xuống phía nam tới −16 km). Gồm cây xanh nhiều sắc độ, đường sắt, metro, sông hồ.
+- 32 địa điểm đặt đúng toạ độ km của bản đồ vụ án, 8 tên quận, 6 đoạn kênh/mương; phố gần địa điểm đổi sang tên trong truyện (Trần Nhật Duật thành Đường Bờ Sông…). Hai điểm rơi vào hồ (Công an Quận Sông Hồng, Khu tập thể Lạc Hà) được nối bờ bằng mũi đất.
+- Script tái tạo: `scripts/ops/osm-import-map.mjs` (nền, 3 tầng chi tiết) và `scripts/ops/hakhe-story-overlay.mjs` (lớp truyện).
+- Loại địa điểm mới: Cơ sở kinh doanh, Công an, Giải trí, Đất tranh chấp, Cơ quan tư pháp, Tiệm vàng, Công trường, Kênh mương.
+
+### Map Studio: nhìn được cả thành phố
+
+- Ghim địa điểm kiểu Google Maps: màu theo loại, số thứ tự, tên và dòng phụ; giữ cỡ cố định khi zoom. Nhãn đè nhau thì nhãn ưu tiên thấp tự ẩn (hiện trường trước, rồi theo số).
+- Zoom xa: đường lớn, sông, ray giữ nét tối thiểu trên màn hình; phố, ngõ, mảng xanh nhỏ tự ẩn theo mức zoom; tên quận hiện khi zoom xa, ẩn khi zoom gần.
+- Mở Studio tự vừa khung toàn bản đồ (phím F làm lại). Zoom xa tối đa 0,02.
+- Tên đường và tên sông luôn đọc xuôi, không còn chữ lộn ngược.
+- Đường ray, nhãn và ghim địa điểm nằm trên mặt đường (trước đó lượt vẽ mặt đường trắng đè lên tất cả); cầu vẫn nằm trên ray theo `zIndex`.
+
+### App Bản đồ trên điện thoại chạy với bản đồ Hà Khê
+
+- Bản đồ vẽ theo khung màn hình: thu nhỏ được ra cả thành phố, phóng to tới mức phố; đường, sông, ray không mất nét khi zoom xa; ghim giữ cỡ cố định.
+- Chỉ đường tính đúng quãng đường theo tỷ lệ mét (ví dụ hiện trường tới Công trường Phú An 16,6 km, 26 phút). Đồ thị đường tự nối nút giao nên mọi địa điểm đều tìm được đường; trước đó 17/32 địa điểm rơi vào mảnh đường rời.
+- Chọn điểm đến xa thì bản đồ tự thu nhỏ để thấy cả hai đầu tuyến. Nút +/− zoom theo tỷ lệ.
+- Ghim gần nhau gom thành cụm khi zoom xa (Studio hiện "+N", điện thoại hiện số địa điểm, chạm để phóng tới).
+- Điện thoại hiện tên đường khi phóng tới mức phố.
+- Địa danh lộ Hà Nội thật được đổi sang tên hư cấu: Cầu Long Biên thành Cầu Sắt Hà Khê, Cầu Chương Dương thành Cầu Bến Cảng, Hồ Tây thành Hồ Lớn, Hồ Hoàn Kiếm thành Hồ Trung Tâm, metro "Tuyến metro số N", "Hà Nội" thành "Hà Khê" (353 tên).
+- Mở app Bản đồ và bấm Chỉ đường không còn đứng hình: tính lộ trình chạy nền (Web Worker), trong lúc chờ hiện "Đang tính lộ trình…".
+- Bản đồ tải nhanh hơn: `/api/map-vector` nén br/gzip, 3,7 MB xuống khoảng 500 KB (Next.js không tự nén Route Handler, production trước đó gửi nguyên khối).
+
 ## [2026-12-12]
+
+### Map Studio: vẽ bằng nét, bản đồ nhẹ hơn
+
+- Vẽ tự do: với Đường, Đường sắt, Hồ & sông, Phân khu, giữ chuột kéo để vẽ nét; nhả chuột là xong, nét tự rút gọn và làm mượt. Bấm từng điểm vẫn dùng được.
+- Công cụ Vẽ đè (B): vẽ nét bắt đầu và kết thúc sát nét đang chọn để thay đoạn giữa, không cần kéo từng chấm.
+- Chấm đỉnh ẩn mặc định, bật bằng phím E; chấm giữ cỡ cố định khi zoom và gộp các đỉnh sát nhau.
+- Bớt giật khi sửa: kéo điểm/nét chỉ vẽ lại đối tượng đang kéo, ghi vào bản đồ khi thả chuột; tên đường không còn tắt/bật mỗi lần kéo bản đồ (ẩn khi zoom xa).
+- Bỏ danh sách layer bên phải; Inspector chỉ mở khi nhấp đúp vào đối tượng trên bản đồ và đóng khi bỏ chọn, bản đồ được rộng hơn.
+- Bỏ bản nháp tự lưu trên trình duyệt và thông báo "Tìm thấy bản nháp chưa lưu"; thay đổi chỉ giữ khi bấm LƯU.
+- Dữ liệu bản đồ thế giới: gộp đoạn đường vụn và rút gọn nét (`scripts/ops/simplify-world-map.mjs`): 1978 → 583 đường, JSON 700 KB → 369 KB. Lộ trình chỉ đường giữ nguyên ở 66/70 cặp thử, lệch tối đa 4,5%.
 
 ### Bản đồ: app Bản đồ không còn crash khi thiếu dữ liệu
 
 - `maps-app.tsx`: khi `/api/map-vector` lỗi hoặc bản đồ chưa có POI, hiện "Đang tải / Không tải được bản đồ" kèm nút Thử lại thay vì crash (`origin` undefined). Fetch dùng `no-store`.
 - `/api/map-vector`: `dynamic = 'force-dynamic'`, `Cache-Control: no-store`, bỏ cache trong tiến trình 10 phút để bản lưu từ Map Studio hiện ngay.
 - `scripts/ops/import-runtime-data.mjs`: sửa `ROOT_DIR` (script đã chuyển vào `scripts/ops/`, trước đó đọc nhầm `scripts/data/` và sinh SQL rỗng).
-- Dữ liệu: bảng `map_vectors` vẫn cần nạp dòng `world` bằng `.tmp/import_runtime_data.sql` (TECHDEBT #18).
+- Dữ liệu: đã nạp dòng `world` vào `map_vectors` từ `data/maps/world_vector_map.json` (28 POI, 1978 đường).
 
 ### Gộp "Tên + Mã chứng cứ" và "Tra cứu" vào "Nhiều ô"
 

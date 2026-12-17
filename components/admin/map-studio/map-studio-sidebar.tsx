@@ -1,23 +1,7 @@
 "use client";
 
 import React from "react";
-import {
-  Layers,
-  Sliders,
-  Milestone,
-  Waves,
-  LandPlot,
-  MapPin,
-  TrainTrack,
-  Type,
-  Eye,
-  EyeOff,
-  Trash2,
-  ArrowUp,
-  ArrowDown,
-  MousePointer,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Sliders, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import type {
   AnyMapFeature,
   MapVectorData,
@@ -29,6 +13,7 @@ import type {
   LabelFeature,
   PoiFeature,
   PoiCategory,
+  Point,
 } from "@/lib/types/map-vector";
 import { POI_CATEGORY_CONFIG } from "./map-features";
 
@@ -41,286 +26,141 @@ export type FeatureLayerItem =
   | { type: "label"; item: LabelFeature }
   | { type: "poi"; item: PoiFeature };
 
+type FeatureKind = "road" | "water" | "railway" | "zone";
+
+function detectKind(
+  feat: AnyMapFeature,
+  mapData: MapVectorData,
+): FeatureKind | null {
+  if (mapData.roads.some((r) => r.id === feat.id)) return "road";
+  if (mapData.water.some((w) => w.id === feat.id)) return "water";
+  if (mapData.railways.some((rw) => rw.id === feat.id)) return "railway";
+  if (mapData.zones.some((z) => z.id === feat.id)) return "zone";
+  return null;
+}
+
+const LINE_KINDS: { value: FeatureKind; label: string }[] = [
+  { value: "road", label: "Đường" },
+  { value: "water", label: "Sông / Nước" },
+  { value: "railway", label: "Đường sắt" },
+];
+const SHAPE_KINDS: { value: FeatureKind; label: string }[] = [
+  { value: "zone", label: "Khu vực" },
+  { value: "water", label: "Hồ / Nước" },
+];
+
 export interface MapStudioSidebarProps {
-  allFeaturesSorted: FeatureLayerItem[];
-  filteredLayers: FeatureLayerItem[];
-  selectedFeatureId: string | null;
-  selectedFeature: AnyMapFeature | null;
-  hiddenFeatureIds: Record<string, boolean>;
-  editingLayerId: string | null;
-  editingLayerName: string;
-  filterLayer:
-    "all" | "water" | "roads" | "railways" | "zones" | "pois" | "labels";
-  layerSearchText: string;
-  setFilterLayer: (
-    filter:
-      "all" | "water" | "roads" | "railways" | "zones" | "pois" | "labels",
-  ) => void;
-  setLayerSearchText: (text: string) => void;
-  setSelectedFeatureId: (id: string | null) => void;
-  setHiddenFeatureIds: React.Dispatch<
-    React.SetStateAction<Record<string, boolean>>
-  >;
-  setEditingLayerId: (id: string | null) => void;
-  setEditingLayerName: (name: string) => void;
-  handleRenameFeature: (id: string, name: string) => void;
+  selectedFeature: AnyMapFeature;
+  mapData: MapVectorData;
+  onClose: () => void;
   handleDeleteSelected: () => void;
   handleReorder: (direction: "up" | "down") => void;
   setMapData: React.Dispatch<React.SetStateAction<MapVectorData>>;
 }
 
+// Inspector only: opened by double-clicking a feature on the canvas.
 export const MapStudioSidebar = React.memo(function MapStudioSidebarComponent({
-  allFeaturesSorted,
-  filteredLayers,
-  selectedFeatureId,
   selectedFeature,
-  hiddenFeatureIds,
-  editingLayerId,
-  editingLayerName,
-  filterLayer,
-  layerSearchText,
-  setFilterLayer,
-  setLayerSearchText,
-  setSelectedFeatureId,
-  setHiddenFeatureIds,
-  setEditingLayerId,
-  setEditingLayerName,
-  handleRenameFeature,
+  mapData,
+  onClose,
   handleDeleteSelected,
   handleReorder,
   setMapData,
 }: MapStudioSidebarProps) {
+  const convertFeature = (toKind: FeatureKind) => {
+    const id = selectedFeature.id;
+    const name =
+      "name" in selectedFeature
+        ? (selectedFeature as { name: string }).name
+        : "";
+    const pts: Point[] =
+      "points" in selectedFeature
+        ? (selectedFeature as { points: Point[] }).points
+        : [];
+    const smooth =
+      "smooth" in selectedFeature
+        ? Boolean((selectedFeature as { smooth?: boolean }).smooth)
+        : true;
+    const zIndex =
+      "zIndex" in selectedFeature
+        ? (selectedFeature as { zIndex: number }).zIndex
+        : 10;
+
+    setMapData((prev) => {
+      const without = {
+        ...prev,
+        water: prev.water.filter((w) => w.id !== id),
+        roads: prev.roads.filter((r) => r.id !== id),
+        railways: prev.railways.filter((rw) => rw.id !== id),
+        zones: prev.zones.filter((z) => z.id !== id),
+      };
+      if (toKind === "road") {
+        const road: RoadFeature = {
+          id,
+          name,
+          type: "avenue",
+          points: pts,
+          width: 10,
+          color: "#FFFFFF",
+          casingColor: "#B8CBD8",
+          casingWidth: 2,
+          smooth,
+          zIndex,
+        };
+        return { ...without, roads: [...without.roads, road] };
+      }
+      if (toKind === "railway") {
+        const rw: RailwayFeature = {
+          id,
+          name,
+          points: pts,
+          width: 8,
+          color: "#334155",
+          sleeperSpacing: 12,
+          smooth,
+          zIndex,
+        };
+        return { ...without, railways: [...without.railways, rw] };
+      }
+      if (toKind === "water") {
+        const closed =
+          prev.zones.some((z) => z.id === id) ||
+          ("closed" in selectedFeature &&
+            (selectedFeature as WaterFeature).closed);
+        const w: WaterFeature = {
+          id,
+          name,
+          type: closed ? "lake" : "river",
+          points: pts,
+          closed: Boolean(closed),
+          width: closed ? undefined : 80,
+          color: "#76C3E8",
+          opacity: 1,
+          smooth,
+          zIndex,
+        };
+        return { ...without, water: [...without.water, w] };
+      }
+      if (toKind === "zone") {
+        const z: ZoneFeature = {
+          id,
+          name,
+          category: "residential",
+          points: pts,
+          fillColor: "#E2E8F0",
+          strokeColor: "#CBD5E1",
+          strokeWidth: 1.5,
+          opacity: 0.85,
+          zIndex,
+        };
+        return { ...without, zones: [...without.zones, z] };
+      }
+      return prev;
+    });
+  };
   return (
     <aside className="w-80 bg-zinc-950 border-l border-white/10 flex flex-col shrink-0 z-20 shadow-xl overflow-hidden">
-      {/* TOP SECTION: LAYERS TREE */}
-      <div className="flex-1 min-h-[220px] flex flex-col p-3 space-y-2.5 overflow-hidden">
-        {/* Header: Title */}
-        <div className="flex items-center gap-2 pb-2 border-b border-white/10 shrink-0">
-          <Layers className="size-4 text-blue-400" />
-          <span className="text-xs font-bold text-white uppercase tracking-wider">
-            Layers
-          </span>
-        </div>
-
-        {/* Filter Pills */}
-        <div className="space-y-2 shrink-0">
-          <div className="flex flex-wrap gap-1.5 pb-0.5">
-            {[
-              { id: "all" as const, label: "Tất cả", icon: null, color: "" },
-              {
-                id: "roads" as const,
-                label: "Đường",
-                icon: Milestone,
-                color: "text-amber-400",
-              },
-              {
-                id: "water" as const,
-                label: "Sông hồ",
-                icon: Waves,
-                color: "text-sky-400",
-              },
-              {
-                id: "zones" as const,
-                label: "Phân khu",
-                icon: LandPlot,
-                color: "text-emerald-400",
-              },
-              {
-                id: "pois" as const,
-                label: "POI",
-                icon: MapPin,
-                color: "text-red-400",
-              },
-              {
-                id: "railways" as const,
-                label: "Đường sắt",
-                icon: TrainTrack,
-                color: "text-zinc-400",
-              },
-              {
-                id: "labels" as const,
-                label: "Nhãn",
-                icon: Type,
-                color: "text-violet-400",
-              },
-            ].map((pill) => {
-              const Icon = pill.icon;
-              const isActive = filterLayer === pill.id;
-              return (
-                <button
-                  key={pill.id}
-                  onClick={() => setFilterLayer(pill.id)}
-                  className={cn(
-                    "px-2.5 py-1 rounded-full text-[11px] font-medium transition-all flex items-center gap-1.5 cursor-pointer border",
-                    isActive
-                      ? "bg-blue-600 text-white border-blue-500 shadow-sm"
-                      : "bg-zinc-900/90 text-zinc-400 border-white/5 hover:bg-zinc-800 hover:text-zinc-200",
-                  )}
-                >
-                  {Icon && (
-                    <Icon
-                      className={cn(
-                        "size-3.5",
-                        isActive ? "text-white" : pill.color,
-                      )}
-                    />
-                  )}
-                  <span>{pill.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="Tìm kiếm lớp..."
-              value={layerSearchText}
-              onChange={(e) => setLayerSearchText(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-blue-500"
-            />
-            {layerSearchText && (
-              <button
-                onClick={() => setLayerSearchText("")}
-                className="absolute right-2 top-1.5 text-slate-400 hover:text-white text-xs"
-              >
-                ×
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Scrollable Layers List */}
-        <div className="flex-1 min-h-0 rounded-lg border border-white/5 bg-zinc-950/60 divide-y divide-white/5 overflow-y-auto text-xs">
-          {filteredLayers.length === 0 ? (
-            <div className="py-8 text-center text-zinc-600 text-[11px]">
-              Không tìm thấy layer phù hợp
-            </div>
-          ) : (
-            filteredLayers.map(({ type, item }, idx) => {
-              const isSelected = selectedFeatureId === item.id;
-              const isHidden = hiddenFeatureIds[item.id];
-
-              const CategoryIcon =
-                type === "water"
-                  ? Waves
-                  : type === "road"
-                    ? Milestone
-                    : type === "railway"
-                      ? TrainTrack
-                      : type === "zone"
-                        ? LandPlot
-                        : type === "poi"
-                          ? MapPin
-                          : Type;
-
-              const iconColorClass =
-                type === "water"
-                  ? "text-sky-400"
-                  : type === "road"
-                    ? "text-amber-400"
-                    : type === "railway"
-                      ? "text-zinc-400"
-                      : type === "zone"
-                        ? "text-emerald-400"
-                        : type === "poi"
-                          ? "text-red-400"
-                          : "text-violet-400";
-
-              return (
-                <div
-                  key={item.id}
-                  onClick={() => setSelectedFeatureId(item.id)}
-                  className={cn(
-                    "group flex items-center justify-between px-2.5 py-1.5 transition-colors cursor-pointer text-xs select-none",
-                    isSelected
-                      ? "bg-blue-600/20 text-white font-medium border-l-2 border-blue-500 pl-2"
-                      : "text-zinc-300 hover:bg-white/[0.04] hover:text-white",
-                    isHidden && "opacity-40",
-                  )}
-                >
-                  <div className="flex items-center gap-2 min-w-0 pr-1 flex-1">
-                    <CategoryIcon
-                      className={cn("size-3.5 shrink-0", iconColorClass)}
-                    />
-                    {editingLayerId === item.id ? (
-                      <input
-                        type="text"
-                        value={editingLayerName}
-                        onChange={(e) => setEditingLayerName(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            handleRenameFeature(item.id, editingLayerName);
-                            setEditingLayerId(null);
-                          } else if (e.key === "Escape") {
-                            e.preventDefault();
-                            setEditingLayerId(null);
-                          }
-                        }}
-                        onBlur={() => {
-                          handleRenameFeature(item.id, editingLayerName);
-                          setEditingLayerId(null);
-                        }}
-                        autoFocus
-                        onClick={(e) => e.stopPropagation()}
-                        className="bg-zinc-900 border border-blue-500 rounded px-1.5 py-0.5 text-xs text-white outline-none w-full font-sans tracking-tight"
-                      />
-                    ) : (
-                      <span
-                        onDoubleClick={(e) => {
-                          e.stopPropagation();
-                          setEditingLayerId(item.id);
-                          const currentName =
-                            ("name" in item && item.name) ||
-                            ("text" in item && item.text) ||
-                            item.id ||
-                            "";
-                          setEditingLayerName(currentName);
-                        }}
-                        className="truncate font-sans tracking-tight cursor-text"
-                        title="Nhấp đúp chuột để đổi tên nhanh"
-                      >
-                        {("name" in item && item.name) ||
-                          ("text" in item && item.text) ||
-                          item.id}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-0.5 shrink-0">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setHiddenFeatureIds((prev) => ({
-                          ...prev,
-                          [item.id]: !prev[item.id],
-                        }));
-                      }}
-                      className={cn(
-                        "p-1 rounded hover:bg-white/10 transition-colors cursor-pointer",
-                        isHidden
-                          ? "text-amber-400 opacity-100"
-                          : "text-zinc-500 opacity-0 group-hover:opacity-100 hover:text-zinc-200",
-                      )}
-                      title={isHidden ? "Hiện layer" : "Ẩn layer"}
-                    >
-                      {isHidden ? (
-                        <EyeOff className="size-3.5" />
-                      ) : (
-                        <Eye className="size-3.5" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </div>
-
-      {/* BOTTOM SECTION: INSPECTOR PANEL */}
-      <div className="border-t border-white/10 bg-zinc-950 flex flex-col shrink-0 h-[44%] min-h-[220px] max-h-[50%] overflow-hidden">
+      <div className="bg-zinc-950 flex flex-col flex-1 min-h-0 overflow-hidden">
         {/* Inspector Panel Header */}
         <div className="px-3.5 py-2 bg-zinc-900/70 border-b border-white/10 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
@@ -336,9 +176,9 @@ export const MapStudioSidebar = React.memo(function MapStudioSidebarComponent({
           </div>
           {selectedFeature && (
             <button
-              onClick={() => setSelectedFeatureId(null)}
+              onClick={onClose}
               className="text-zinc-400 hover:text-white text-[11px] px-2 py-0.5 rounded hover:bg-white/10 transition-colors cursor-pointer"
-              title="Bỏ chọn (Đóng inspector)"
+              title="Đóng inspector"
             >
               Đóng
             </button>
@@ -396,6 +236,129 @@ export const MapStudioSidebar = React.memo(function MapStudioSidebarComponent({
                       }));
                     }}
                     className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white outline-none focus:border-blue-500"
+                  />
+                </div>
+              )}
+
+              {/* Feature Kind Conversion */}
+              {(() => {
+                const kind = detectKind(selectedFeature, mapData);
+                if (!kind || !("points" in selectedFeature)) return null;
+                const isClosed =
+                  kind === "zone" ||
+                  ("closed" in selectedFeature &&
+                    (selectedFeature as WaterFeature).closed);
+                const options = isClosed ? SHAPE_KINDS : LINE_KINDS;
+                return (
+                  <div className="space-y-1">
+                    <label className="text-slate-400 font-semibold block">
+                      Loại:
+                    </label>
+                    <select
+                      value={kind}
+                      onChange={(e) =>
+                        convertFeature(e.target.value as FeatureKind)
+                      }
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white outline-none"
+                    >
+                      {options.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              })()}
+
+              {/* Zone Category */}
+              {mapData.zones.some((z) => z.id === selectedFeature.id) && (
+                <div className="space-y-1">
+                  <label className="text-slate-400 font-semibold block">
+                    Phân khu:
+                  </label>
+                  <select
+                    value={(selectedFeature as ZoneFeature).category}
+                    onChange={(e) => {
+                      const cat = e.target.value as ZoneFeature["category"];
+                      setMapData((prev) => ({
+                        ...prev,
+                        zones: prev.zones.map((z) =>
+                          z.id === selectedFeature.id
+                            ? { ...z, category: cat }
+                            : z,
+                        ),
+                      }));
+                    }}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white outline-none"
+                  >
+                    <option value="residential">Dân cư</option>
+                    <option value="commercial">Thương mại</option>
+                    <option value="industrial">Công nghiệp</option>
+                    <option value="park">Công viên</option>
+                    <option value="port">Cảng</option>
+                    <option value="military">Quân sự</option>
+                    <option value="custom">Tùy chỉnh</option>
+                  </select>
+                </div>
+              )}
+
+              {/* Water Closed Toggle */}
+              {mapData.water.some((w) => w.id === selectedFeature.id) && (
+                <div className="flex items-center justify-between py-1">
+                  <span className="text-slate-300">Khép kín (hồ):</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean((selectedFeature as WaterFeature).closed)}
+                    onChange={(e) => {
+                      const cl = e.target.checked;
+                      setMapData((prev) => ({
+                        ...prev,
+                        water: prev.water.map((w) =>
+                          w.id === selectedFeature.id
+                            ? { ...w, closed: cl, type: cl ? "lake" : "river" }
+                            : w,
+                        ),
+                      }));
+                    }}
+                    className="size-4 rounded accent-blue-600"
+                  />
+                </div>
+              )}
+
+              {/* Opacity slider */}
+              {"opacity" in selectedFeature && (
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-slate-400">
+                    <span>Độ trong suốt:</span>
+                    <span className="font-mono">
+                      {Math.round((selectedFeature.opacity as number) * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={Math.round(
+                      (selectedFeature.opacity as number) * 100,
+                    )}
+                    onChange={(e) => {
+                      const op = Number(e.target.value) / 100;
+                      setMapData((prev) => ({
+                        ...prev,
+                        water: prev.water.map((w) =>
+                          w.id === selectedFeature.id
+                            ? { ...w, opacity: op }
+                            : w,
+                        ),
+                        zones: prev.zones.map((z) =>
+                          z.id === selectedFeature.id
+                            ? { ...z, opacity: op }
+                            : z,
+                        ),
+                      }));
+                    }}
+                    className="w-full accent-blue-500"
                   />
                 </div>
               )}
@@ -554,6 +517,97 @@ export const MapStudioSidebar = React.memo(function MapStudioSidebarComponent({
                 </div>
               )}
 
+              {/* Color fields */}
+              {(() => {
+                const kind = detectKind(selectedFeature, mapData);
+                if (!kind) return null;
+                const colorField = (
+                  label: string,
+                  key: string,
+                  value: string,
+                  arrayKey: "water" | "roads" | "railways" | "zones",
+                ) => (
+                  <div className="flex items-center justify-between" key={key}>
+                    <span className="text-slate-400">{label}:</span>
+                    <input
+                      type="color"
+                      value={value}
+                      onChange={(e) => {
+                        const c = e.target.value;
+                        setMapData((prev) => ({
+                          ...prev,
+                          [arrayKey]: (prev[arrayKey] as { id: string }[]).map(
+                            (item) =>
+                              item.id === selectedFeature.id
+                                ? { ...item, [key]: c }
+                                : item,
+                          ),
+                        }));
+                      }}
+                      className="size-7 rounded border border-slate-600 bg-transparent cursor-pointer"
+                    />
+                  </div>
+                );
+                if (kind === "water")
+                  return (
+                    <div className="space-y-2 pt-2 border-t border-slate-800">
+                      {colorField(
+                        "Màu nước",
+                        "color",
+                        (selectedFeature as WaterFeature).color,
+                        "water",
+                      )}
+                    </div>
+                  );
+                if (kind === "road")
+                  return (
+                    <div className="space-y-2 pt-2 border-t border-slate-800">
+                      {colorField(
+                        "Màu đường",
+                        "color",
+                        (selectedFeature as RoadFeature).color,
+                        "roads",
+                      )}
+                      {colorField(
+                        "Viền",
+                        "casingColor",
+                        (selectedFeature as RoadFeature).casingColor,
+                        "roads",
+                      )}
+                    </div>
+                  );
+                if (kind === "railway")
+                  return (
+                    <div className="space-y-2 pt-2 border-t border-slate-800">
+                      {colorField(
+                        "Màu ray",
+                        "color",
+                        (selectedFeature as RailwayFeature).color,
+                        "railways",
+                      )}
+                    </div>
+                  );
+                if (kind === "zone")
+                  return (
+                    <div className="space-y-2 pt-2 border-t border-slate-800">
+                      {colorField(
+                        "Màu nền",
+                        "fillColor",
+                        (selectedFeature as ZoneFeature).fillColor,
+                        "zones",
+                      )}
+                      {colorField(
+                        "Viền",
+                        "strokeColor",
+                        (selectedFeature as ZoneFeature).strokeColor ||
+                          "#CBD5E1",
+                        "zones",
+                      )}
+                    </div>
+                  );
+                return null;
+              })()}
+
               {/* Curve Smoothing Toggle */}
               {"smooth" in selectedFeature && (
                 <div className="flex items-center justify-between py-1">
@@ -635,19 +689,7 @@ export const MapStudioSidebar = React.memo(function MapStudioSidebarComponent({
                 </div>
               </div>
             </div>
-          ) : (
-            /* NO SELECTION EMPTY STATE */
-            <div className="h-full flex flex-col items-center justify-center text-center text-slate-500 gap-1.5 py-6">
-              <MousePointer className="size-6 stroke-1 text-slate-600" />
-              <p className="text-xs font-medium text-slate-400">
-                Chưa chọn đối tượng nào
-              </p>
-              <p className="text-[11px] text-slate-600 max-w-[200px]">
-                Nhấp vào một layer ở trên hoặc click trên bản đồ để sửa thuộc
-                tính
-              </p>
-            </div>
-          )}
+          ) : null}
         </div>
       </div>
     </aside>

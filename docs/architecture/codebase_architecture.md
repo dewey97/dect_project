@@ -36,7 +36,7 @@ lib/
   progress/              Tiến độ, luồng câu hỏi, mở bộ hồ sơ
   cases/                 Mã vụ án, nhân vật, mã chứng cứ, mã bypass
   hooks/                 Hook nạp dữ liệu (checkpoint, hồ sơ, vật chứng, điện thoại)
-  maps/                  Engine bản đồ vector, type địa điểm (locations.ts)
+  maps/                  Engine bản đồ vector: canvas điện thoại, chỉ đường (Web Worker), gom cụm ghim, type địa điểm
   payments/              PayOS, mã hộp, quyền sở hữu
   rooms/                 Chơi nhóm v3 (server + client): mã phòng, Host, phase, xếp hạng
   play/                  Đường dẫn /play (routes.ts), chọn giao diện UI 2.x
@@ -53,7 +53,7 @@ lib/
   types/                 Nguồn type duy nhất (barrel index.ts)
 db/schema/               Migration SQL đánh số
 e2e/                     Playwright
-scripts/ops/             Script vận hành: chạy SQL, sinh mã hộp, smoke test phòng, webhook PayOS, cổng E2E
+scripts/ops/             Script vận hành: chạy SQL, sinh mã hộp, smoke test phòng, webhook PayOS, cổng E2E, dựng bản đồ từ OSM (osm-import-map, hakhe-story-overlay)
 case_factory/            Bộ công cụ viết vụ án mới (luật, khung, template); không thuộc runtime
 deploy/ deploy.sh        Caddy, systemd; deploy.sh chạy tay trên VPS khi CI hỏng
 ```

@@ -11,27 +11,18 @@ import {
   AlertCircle,
   Save,
   MousePointer,
-  Waves,
-  Milestone,
-  TrainTrack,
-  LandPlot,
+  Spline,
+  Pentagon,
   MapPin,
   Type,
+  PenLine,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type {
-  MapStudioTool,
-  WaterType,
-  RoadType,
-  ZoneCategory,
-  PoiCategory,
-  Point,
-  MapVectorData,
-} from "@/lib/types/map-vector";
+import type { MapStudioTool, PoiCategory, Point } from "@/lib/types/map-vector";
 import { POI_CATEGORY_CONFIG } from "./map-features";
 
 // =============================================================================
-// 1. TOOL BUTTON (Sleek Cloud Island Style)
+// 1. TOOL BUTTON (Bottom Bar Style — Figma-like)
 // =============================================================================
 export function ToolButton({
   active,
@@ -49,15 +40,15 @@ export function ToolButton({
       onClick={onClick}
       title={label}
       className={cn(
-        "size-10 rounded-xl flex items-center justify-center transition-all cursor-pointer relative group",
+        "size-9 rounded-lg flex items-center justify-center transition-all cursor-pointer relative group",
         active
-          ? "bg-blue-600 text-white shadow-lg shadow-blue-500/30 scale-105"
+          ? "bg-blue-600 text-white shadow-lg shadow-blue-500/30"
           : "text-zinc-400 hover:text-white hover:bg-white/10 active:scale-95",
       )}
     >
       {icon}
-      {/* Tooltip on right */}
-      <span className="absolute left-full ml-3 px-2 py-1 bg-zinc-900 border border-white/10 text-white text-[11px] font-medium rounded-md whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 shadow-xl">
+      {/* Tooltip above */}
+      <span className="absolute bottom-full mb-2 px-2 py-1 bg-zinc-900 border border-white/10 text-white text-[11px] font-medium rounded-md whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 shadow-xl">
         {label}
       </span>
     </button>
@@ -81,10 +72,6 @@ export interface MapStudioHeaderProps {
   drawingPoints: Point[];
   finishDrawing: () => void;
   setDrawingPoints: (pts: Point[]) => void;
-  draftRecoveryAvailable: { timestamp: number; data: MapVectorData } | null;
-  handleRestoreDraft: () => void;
-  handleDismissDraft: () => void;
-  draftStatus: "idle" | "saving" | "saved";
   handleSave: () => void;
   isSaving: boolean;
   saveStatus: "idle" | "success" | "error";
@@ -106,10 +93,6 @@ export const MapStudioHeader = React.memo(function MapStudioHeaderComponent({
   drawingPoints,
   finishDrawing,
   setDrawingPoints,
-  draftRecoveryAvailable,
-  handleRestoreDraft,
-  handleDismissDraft,
-  draftStatus,
   handleSave,
   isSaving,
   saveStatus,
@@ -241,45 +224,8 @@ export const MapStudioHeader = React.memo(function MapStudioHeaderComponent({
         )}
       </div>
 
-      {/* Right actions: Draft status, Recovery button, and Save */}
+      {/* Right actions: Save */}
       <div className="flex items-center gap-2">
-        {/* Draft recovery pill */}
-        {draftRecoveryAvailable && (
-          <div className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/20 border border-amber-500/40 rounded-lg text-amber-300 text-xs animate-pulse">
-            <span className="font-medium">Tìm thấy bản nháp chưa lưu!</span>
-            <button
-              onClick={handleRestoreDraft}
-              className="px-2 py-0.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded text-[11px] transition-colors"
-            >
-              Khôi phục
-            </button>
-            <button
-              onClick={handleDismissDraft}
-              className="text-amber-400/70 hover:text-white px-1 text-xs"
-              title="Bỏ qua bản nháp này"
-            >
-              ✕
-            </button>
-          </div>
-        )}
-
-        {/* Auto-save status badge */}
-        {draftStatus !== "idle" && !draftRecoveryAvailable && (
-          <div className="flex items-center gap-1.5 px-2 py-0.5 text-[11px] text-zinc-400 font-mono">
-            {draftStatus === "saving" ? (
-              <>
-                <RefreshCw className="size-2.5 animate-spin text-zinc-500" />
-                <span className="text-zinc-500">Đang lưu nháp...</span>
-              </>
-            ) : (
-              <>
-                <span className="size-1.5 rounded-full bg-emerald-500" />
-                <span className="text-zinc-400">Đã lưu nháp ngầm</span>
-              </>
-            )}
-          </div>
-        )}
-
         {/* Save Button */}
         <button
           onClick={handleSave}
@@ -327,12 +273,6 @@ export interface MapStudioToolsPaletteProps {
   activeTool: MapStudioTool;
   setActiveTool: (tool: MapStudioTool) => void;
   setDrawingPoints: (pts: Point[]) => void;
-  waterType: WaterType;
-  setWaterType: (type: WaterType) => void;
-  roadType: RoadType;
-  setRoadType: (type: RoadType) => void;
-  zoneCategory: ZoneCategory;
-  setZoneCategory: (cat: ZoneCategory) => void;
   poiCategory: PoiCategory;
   setPoiCategory: (cat: PoiCategory) => void;
   coordRef: React.RefObject<HTMLSpanElement | null>;
@@ -343,232 +283,69 @@ export const MapStudioToolsPalette = React.memo(
     activeTool,
     setActiveTool,
     setDrawingPoints,
-    waterType,
-    setWaterType,
-    roadType,
-    setRoadType,
-    zoneCategory,
-    setZoneCategory,
     poiCategory,
     setPoiCategory,
     coordRef,
   }: MapStudioToolsPaletteProps) {
     return (
       <>
-        {/* FLOATING TOOLS PALETTE (Cloud Island Style) */}
-        <div className="absolute top-4 left-4 z-20 flex flex-col items-center p-1.5 gap-1.5 rounded-2xl bg-zinc-950/80 backdrop-blur-xl border border-white/10 shadow-2xl shadow-black/80 ring-1 ring-white/5">
+        {/* FLOATING BOTTOM-CENTER TOOLBAR (Figma-style) */}
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 p-1 rounded-xl bg-zinc-950/85 backdrop-blur-xl border border-white/10 shadow-2xl shadow-black/80 ring-1 ring-white/5">
           <ToolButton
             active={activeTool === "select"}
             onClick={() => setActiveTool("select")}
             icon={<MousePointer className="size-4" />}
-            label="Chọn / Sửa đỉnh (V)"
+            label="Chọn (V)"
           />
 
-          <div className="w-6 h-px bg-white/10 my-0.5" />
+          <div className="w-px h-6 bg-white/10 mx-0.5" />
 
           <ToolButton
-            active={activeTool === "water"}
+            active={activeTool === "line"}
             onClick={() => {
-              setActiveTool("water");
+              setActiveTool("line");
               setDrawingPoints([]);
             }}
-            icon={<Waves className="size-4" />}
-            label="Vẽ Hồ & Sông (W)"
+            icon={<Spline className="size-4" />}
+            label="Nét (L)"
           />
           <ToolButton
-            active={activeTool === "road"}
+            active={activeTool === "shape"}
             onClick={() => {
-              setActiveTool("road");
+              setActiveTool("shape");
               setDrawingPoints([]);
             }}
-            icon={<Milestone className="size-4" />}
-            label="Vẽ Tuyến Đường (R)"
+            icon={<Pentagon className="size-4" />}
+            label="Vùng (S)"
           />
           <ToolButton
-            active={activeTool === "railway"}
-            onClick={() => {
-              setActiveTool("railway");
-              setDrawingPoints([]);
-            }}
-            icon={<TrainTrack className="size-4" />}
-            label="Vẽ Đường Sắt (T)"
-          />
-          <ToolButton
-            active={activeTool === "zone"}
-            onClick={() => {
-              setActiveTool("zone");
-              setDrawingPoints([]);
-            }}
-            icon={<LandPlot className="size-4" />}
-            label="Vẽ Phân Khu (Z)"
+            active={activeTool === "pen"}
+            onClick={() => setActiveTool("pen")}
+            icon={<PenLine className="size-4" />}
+            label="Bút sửa (B)"
           />
 
-          <div className="w-6 h-px bg-white/10 my-0.5" />
+          <div className="w-px h-6 bg-white/10 mx-0.5" />
 
           <ToolButton
             active={activeTool === "poi"}
             onClick={() => setActiveTool("poi")}
             icon={<MapPin className="size-4" />}
-            label="Cắm Địa Danh / Hotspot (P)"
+            label="Địa Danh (P)"
           />
           <ToolButton
             active={activeTool === "label"}
             onClick={() => setActiveTool("label")}
             icon={<Type className="size-4" />}
-            label="Đặt Nhãn Chữ (L)"
+            label="Nhãn (N)"
           />
         </div>
 
-        {/* ACTIVE TOOL OPTIONS STRIP (Top floating pill) */}
-        <div className="absolute top-4 left-20 z-10 bg-zinc-950/80 backdrop-blur-xl border border-white/10 px-3.5 py-1.5 rounded-xl shadow-2xl flex items-center gap-3 text-xs ring-1 ring-white/5">
-          {activeTool === "water" && (
+        {/* ACTIVE TOOL OPTIONS (floating above toolbar) — only POI needs a preset picker */}
+        {activeTool === "poi" && (
+          <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-10 bg-zinc-950/85 backdrop-blur-xl border border-white/10 px-3 py-1.5 rounded-xl shadow-2xl flex items-center gap-2 text-xs ring-1 ring-white/5">
             <div className="flex items-center gap-2">
-              <span className="text-sky-400 font-semibold">Sông / Hồ:</span>
-              <div className="flex rounded-lg bg-slate-800 p-0.5 border border-slate-700">
-                <button
-                  onClick={() => setWaterType("river")}
-                  className={cn(
-                    "px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer",
-                    waterType === "river"
-                      ? "bg-sky-600 text-white"
-                      : "text-slate-400",
-                  )}
-                >
-                  Sông lớn (Đường)
-                </button>
-                <button
-                  onClick={() => setWaterType("lake")}
-                  className={cn(
-                    "px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer",
-                    waterType === "lake"
-                      ? "bg-sky-600 text-white"
-                      : "text-slate-400",
-                  )}
-                >
-                  Hồ nước (Đa giác)
-                </button>
-                <button
-                  onClick={() => setWaterType("stream")}
-                  className={cn(
-                    "px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer",
-                    waterType === "stream"
-                      ? "bg-sky-600 text-white"
-                      : "text-slate-400",
-                  )}
-                >
-                  Con suối (Nét nhỏ)
-                </button>
-              </div>
-            </div>
-          )}
-
-          {activeTool === "road" && (
-            <div className="flex items-center gap-2">
-              <span className="text-amber-400 font-semibold">Loại đường:</span>
-              <div className="flex rounded-lg bg-slate-800 p-0.5 border border-slate-700">
-                <button
-                  onClick={() => setRoadType("highway")}
-                  className={cn(
-                    "px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer",
-                    roadType === "highway"
-                      ? "bg-amber-600 text-white"
-                      : "text-slate-400",
-                  )}
-                >
-                  Đại lộ lớn
-                </button>
-                <button
-                  onClick={() => setRoadType("avenue")}
-                  className={cn(
-                    "px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer",
-                    roadType === "avenue"
-                      ? "bg-amber-600 text-white"
-                      : "text-slate-400",
-                  )}
-                >
-                  Đường phố
-                </button>
-                <button
-                  onClick={() => setRoadType("alley")}
-                  className={cn(
-                    "px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer",
-                    roadType === "alley"
-                      ? "bg-amber-600 text-white"
-                      : "text-slate-400",
-                  )}
-                >
-                  Ngõ hẻm
-                </button>
-                <button
-                  onClick={() => setRoadType("bridge")}
-                  className={cn(
-                    "px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer",
-                    roadType === "bridge"
-                      ? "bg-amber-600 text-white"
-                      : "text-slate-400",
-                  )}
-                >
-                  Cầu vượt sông
-                </button>
-              </div>
-            </div>
-          )}
-
-          {activeTool === "zone" && (
-            <div className="flex items-center gap-2">
-              <span className="text-emerald-400 font-semibold">Phân khu:</span>
-              <div className="flex rounded-lg bg-slate-800 p-0.5 border border-slate-700">
-                <button
-                  onClick={() => setZoneCategory("port")}
-                  className={cn(
-                    "px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer",
-                    zoneCategory === "port"
-                      ? "bg-slate-600 text-white"
-                      : "text-slate-400",
-                  )}
-                >
-                  Cảng biển
-                </button>
-                <button
-                  onClick={() => setZoneCategory("park")}
-                  className={cn(
-                    "px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer",
-                    zoneCategory === "park"
-                      ? "bg-emerald-600 text-white"
-                      : "text-slate-400",
-                  )}
-                >
-                  Công viên
-                </button>
-                <button
-                  onClick={() => setZoneCategory("industrial")}
-                  className={cn(
-                    "px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer",
-                    zoneCategory === "industrial"
-                      ? "bg-slate-600 text-white"
-                      : "text-slate-400",
-                  )}
-                >
-                  Khu công nghiệp
-                </button>
-                <button
-                  onClick={() => setZoneCategory("residential")}
-                  className={cn(
-                    "px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer",
-                    zoneCategory === "residential"
-                      ? "bg-amber-700 text-white"
-                      : "text-slate-400",
-                  )}
-                >
-                  Khu dân cư
-                </button>
-              </div>
-            </div>
-          )}
-
-          {activeTool === "poi" && (
-            <div className="flex items-center gap-2">
-              <span className="text-red-400 font-semibold">Loại địa danh:</span>
+              <span className="text-red-400 font-semibold">Địa danh:</span>
               <select
                 value={poiCategory}
                 onChange={(e) => setPoiCategory(e.target.value as PoiCategory)}
@@ -581,17 +358,14 @@ export const MapStudioToolsPalette = React.memo(
                 ))}
               </select>
             </div>
-          )}
-
-          {/* Coordinate Readout */}
-          <div className="ml-auto flex items-center">
-            <span
-              ref={coordRef}
-              className="font-mono text-[11px] text-slate-400"
-            >
-              X: 0 Y: 0
-            </span>
           </div>
+        )}
+
+        {/* Coordinate readout — bottom-right */}
+        <div className="absolute bottom-4 right-4 z-10 bg-zinc-950/70 backdrop-blur-sm border border-white/10 px-2.5 py-1 rounded-lg">
+          <span ref={coordRef} className="font-mono text-[11px] text-slate-400">
+            X: 0 Y: 0
+          </span>
         </div>
       </>
     );

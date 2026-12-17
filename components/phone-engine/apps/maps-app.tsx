@@ -24,7 +24,11 @@ import {
 } from "@/lib/maps/routing-engine";
 import type { MapVectorData } from "@/lib/types/map-vector";
 import { transformPoiToCaseLocation } from "@/lib/maps/vector-utils";
-import { VectorMapCanvas } from "./vector-map-canvas";
+import {
+  MAP_MAX_ZOOM,
+  MAP_MIN_ZOOM,
+  VectorMapCanvas,
+} from "./vector-map-canvas";
 
 interface MapsAppProps {
   onBackToHome?: () => void;
@@ -32,6 +36,29 @@ interface MapsAppProps {
 
 // Client-side module cache so opening and closing MapsApp doesn't trigger 1.5MB network requests & re-parsing
 let _clientMapCache: MapVectorData | null = null;
+
+// Road routing runs in a Web Worker (graph build takes seconds on a phone). One worker per page,
+// kept across app opens so the graph is built once. `null` where workers are unavailable.
+let _routeWorker: Worker | null | undefined;
+let _routeWorkerRoads: MapVectorData["roads"] | null = null;
+let _routeRequestId = 0;
+
+function getRouteWorker(roads: MapVectorData["roads"]): Worker | null {
+  if (_routeWorker === undefined) {
+    try {
+      _routeWorker = new Worker(
+        new URL("../../../lib/maps/route-worker.ts", import.meta.url),
+      );
+    } catch {
+      _routeWorker = null;
+    }
+  }
+  if (_routeWorker && _routeWorkerRoads !== roads) {
+    _routeWorker.postMessage({ type: "roads", roads });
+    _routeWorkerRoads = roads;
+  }
+  return _routeWorker;
+}
 
 export function MapsApp({ onBackToHome }: MapsAppProps) {
   // Custom Map Studio Vector Data Integration (Nạp 100% từ Database/API, không dùng seed hardcode)
@@ -131,9 +158,9 @@ export function MapsApp({ onBackToHome }: MapsAppProps) {
     useState<boolean>(false);
   const [isBookmarked, setIsBookmarked] = useState<boolean>(false);
 
-  // Map Pan & Zoom state (Overview centered on Crime Scene & Phân khu Cảng: 2500, 750)
-  const [zoom, setZoom] = useState(0.45);
-  const [pan, setPan] = useState({ x: -930, y: 12 });
+  // Map Pan & Zoom state: zoom = screen px per metre; opens on the crime scene at (0,0), ~2 km across
+  const [zoom, setZoom] = useState(0.2);
+  const [pan, setPan] = useState({ x: 195, y: 350 });
   const [isDragging, setIsDragging] = useState(false);
   const [isCentered, setIsCentered] = useState(true);
   const isDraggingRef = useRef(false);
@@ -171,19 +198,65 @@ export function MapsApp({ onBackToHome }: MapsAppProps) {
     [caseLocations, destinationId],
   );
 
-  // Computed Route & Distance from A to B via Real Vector Road Network & Dijkstra
-  const baseRoute: RouteResult | null = useMemo(
-    () =>
-      origin && destination
-        ? calculateVectorRoute(
-            origin,
-            destination,
-            customMapVector,
-            transportMode,
-          )
-        : null,
-    [origin, destination, customMapVector, transportMode],
-  );
+  // Computed Route & Distance from A to B via Real Vector Road Network & Dijkstra.
+  // The road graph (~40k nodes) is built only once Directions is opened: in Explore no route
+  // is shown, so a straight-line placeholder (mapData null) keeps opening the app instant.
+  const needsRoadRoute = activeTab === "directions";
+  const routeKey =
+    origin && destination
+      ? `${origin.id}>${destination.id}:${transportMode}`
+      : "";
+  const [roadRoute, setRoadRoute] = useState<{
+    key: string;
+    route: RouteResult;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!needsRoadRoute || !origin || !destination || !customMapVector) return;
+    if (roadRoute?.key === routeKey) return;
+    const worker = getRouteWorker(customMapVector.roads);
+    if (!worker) {
+      // No worker support: compute on the main thread
+      setRoadRoute({
+        key: routeKey,
+        route: calculateVectorRoute(origin, destination, customMapVector, transportMode),
+      });
+      return;
+    }
+    const id = ++_routeRequestId;
+    const onMessage = (e: MessageEvent<{ id: number; route: RouteResult }>) => {
+      if (e.data.id !== id) return;
+      worker.removeEventListener("message", onMessage);
+      setRoadRoute({ key: routeKey, route: e.data.route });
+    };
+    worker.addEventListener("message", onMessage);
+    worker.postMessage({
+      type: "route",
+      id,
+      origin,
+      destination,
+      mode: transportMode,
+    });
+    return () => worker.removeEventListener("message", onMessage);
+  }, [
+    needsRoadRoute,
+    routeKey,
+    origin,
+    destination,
+    customMapVector,
+    transportMode,
+    roadRoute?.key,
+  ]);
+
+  const baseRoute: RouteResult | null = useMemo(() => {
+    if (!origin || !destination) return null;
+    if (roadRoute?.key === routeKey) return roadRoute.route;
+    // Straight line until the road route arrives (Explore shows no route at all)
+    const straight = calculateVectorRoute(origin, destination, null, transportMode);
+    return needsRoadRoute
+      ? { ...straight, distanceText: "…", durationText: "", viaRoute: "Đang tính lộ trình…" }
+      : straight;
+  }, [origin, destination, transportMode, roadRoute, routeKey, needsRoadRoute]);
 
   // Active route points & duration depending on whether alternative route is selected
   const activeRoute = useMemo(() => {
@@ -218,6 +291,23 @@ export function MapsApp({ onBackToHome }: MapsAppProps) {
     const midIdx = Math.floor(activeRoute.points.length / 2);
     return activeRoute.points[midIdx];
   }, [activeRoute?.points, origin, destination]);
+
+  // Frame two places (route ends) on the phone screen: zoom out if needed, never zoom in
+  const frameBetween = (
+    a: { x: number; y: number },
+    b: { x: number; y: number },
+  ) => {
+    const fit = Math.min(
+      300 / Math.max(1, Math.abs(a.x - b.x)),
+      420 / Math.max(1, Math.abs(a.y - b.y)),
+    );
+    const nextZoom = Math.max(MAP_MIN_ZOOM, Math.min(zoom, fit));
+    setZoom(nextZoom);
+    setPan({
+      x: 195 - ((a.x + b.x) / 2) * nextZoom,
+      y: 350 - ((a.y + b.y) / 2) * nextZoom,
+    });
+  };
 
   // Swap A and B
   const handleSwapLocations = () => {
@@ -311,7 +401,10 @@ export function MapsApp({ onBackToHome }: MapsAppProps) {
     // Smooth exponential zoom factor
     const zoomFactor = e.deltaY < 0 ? 1.15 : 0.87;
     setZoom((prevZoom) => {
-      const nextZoom = Math.min(3.0, Math.max(0.35, prevZoom * zoomFactor));
+      const nextZoom = Math.min(
+        MAP_MAX_ZOOM,
+        Math.max(MAP_MIN_ZOOM, prevZoom * zoomFactor),
+      );
       if (Math.abs(nextZoom - prevZoom) < 0.001) return prevZoom;
 
       // Điều chỉnh pan để điểm dưới con trỏ chuột giữ nguyên vị trí trên màn hình
@@ -321,7 +414,7 @@ export function MapsApp({ onBackToHome }: MapsAppProps) {
         y: cursorY - (cursorY - prevPan.y) * scaleChange,
       }));
 
-      return Math.round(nextZoom * 1000) / 1000;
+      return nextZoom;
     });
     setIsCentered(false);
   };
@@ -379,13 +472,8 @@ export function MapsApp({ onBackToHome }: MapsAppProps) {
     setSelectorSearch("");
     setActiveTab("directions");
 
-    // Center camera smoothly between origin and destination
-    const midX = (origin.x + loc.x) / 2;
-    const midY = (origin.y + loc.y) / 2;
-    setPan({
-      x: 195 - midX * zoom,
-      y: 350 - midY * zoom,
-    });
+    // Frame origin and destination
+    frameBetween(origin, loc);
     setIsCentered(false);
   };
 
@@ -407,12 +495,7 @@ export function MapsApp({ onBackToHome }: MapsAppProps) {
       setDestinationId(loc.id);
       setSelectingStep(1);
       setSelectedPlace(null);
-      const midX = (origin.x + loc.x) / 2;
-      const midY = (origin.y + loc.y) / 2;
-      setPan({
-        x: 195 - midX * zoom,
-        y: 350 - midY * zoom,
-      });
+      frameBetween(origin, loc);
       setIsCentered(false);
       return;
     }
@@ -424,7 +507,7 @@ export function MapsApp({ onBackToHome }: MapsAppProps) {
     setPickingTarget("destination");
   };
 
-  // Dynamic Scale text in meters based on real-world vector ratio (1px ≈ 1.70m)
+  // Scale bar: 48 px on screen, in metres
   const scaleMeters = Math.round((48 / zoom) * METERS_PER_PIXEL);
 
   // No map yet (loading, API error or map without POIs): show status instead of a broken canvas
