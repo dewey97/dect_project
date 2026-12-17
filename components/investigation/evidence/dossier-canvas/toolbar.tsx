@@ -85,8 +85,6 @@ export interface DossierCanvasToolbarProps {
   searchButtonRef: React.RefObject<HTMLButtonElement | null>;
   setIsSearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
   onOpenNotebook: (() => void) | undefined;
-  renderInvestigationBoard: React.ReactNode;
-  focusOnElement: (elementId: string, smoothZoom?: number) => void;
   handleToggleAudio: () => void;
   isAudioMuted: boolean;
   handleZoomOut: () => void;
@@ -145,8 +143,6 @@ export function DossierCanvasToolbar({
   searchButtonRef,
   setIsSearchOpen,
   onOpenNotebook,
-  renderInvestigationBoard,
-  focusOnElement,
   handleToggleAudio,
   isAudioMuted,
   handleZoomOut,
@@ -730,28 +726,6 @@ export function DossierCanvasToolbar({
         >
           <BookOpen className="size-4.5 text-amber-500 hover:text-amber-400 transition-colors" />
         </button>
-
-        {/* NÚT TẬP TRUNG VÀO BẢNG ĐIỀU TRA TRÊN BÀN */}
-        {renderInvestigationBoard && (
-          <button
-            type="button"
-            onClick={() => {
-              setIsPenPopupOpen(false);
-              setIsHighlighterPopupOpen(false);
-              setIsEraserPopupOpen(false);
-              setIsNotePopupOpen(false);
-              setIsThemePopupOpen(false);
-              focusOnElement("board-investigation-canvas", 0.75);
-            }}
-            className={cn(
-              "p-2 rounded-xl transition-colors cursor-pointer flex items-center justify-center shrink-0",
-              isLight ? "text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100" : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70"
-            )}
-            title="Đến vị trí Bảng điều tra trên bàn"
-          >
-            <SquareKanban className="size-4.5 text-amber-500 hover:text-amber-400 transition-colors" />
-          </button>
-        )}
 
         {/* NÚT BẬT / TẮT ÂM THANH */}
         <button

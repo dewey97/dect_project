@@ -28,6 +28,7 @@ import type {
 import {
   deleteCaseDossier,
   saveCaseDossier,
+  saveDossiersLayoutConfig,
   type AvailableDocumentItem,
 } from "@/lib/actions/dossier-config-actions";
 import {
@@ -113,6 +114,10 @@ export function DossierStudioClient({
   const [activeDossierFilterKey, setActiveDossierFilterKey] = useState<
     string | null
   >(null);
+  const [viewMode, setViewMode] = useState<"by_type" | "by_dossier">("by_type");
+  const [dirtyLayoutDossierKeys, setDirtyLayoutDossierKeys] = useState<
+    Set<string>
+  >(() => new Set());
   // Case from the sidebar picker; the page remounts this client when it changes.
   const caseId = initialCaseId;
 
@@ -326,7 +331,66 @@ export function DossierStudioClient({
   const [sealAngle, setSealAngle] = useState(-5);
   const [highlightEditable, setHighlightEditable] = useState(true);
 
-  // Lưu toàn bộ dữ liệu Lời Khai, Lý Lịch & Vật Chứng vào Database Supabase (Batch Save)
+  const handleUpdateDossierItemPosition = useCallback(
+    (dossierKey: string, itemKey: string, pos: { x: number; y: number }) => {
+      const normalizedDossierKey = dossierKey.trim().toLowerCase();
+      setDossiers((prev) =>
+        prev.map((d) => {
+          if (d.dossier_key.trim().toLowerCase() !== normalizedDossierKey) {
+            return d;
+          }
+          return {
+            ...d,
+            layout_config: {
+              ...(d.layout_config || {}),
+              [itemKey]: pos,
+            },
+          };
+        }),
+      );
+      setDirtyLayoutDossierKeys((prev) => {
+        const next = new Set(prev);
+        next.add(normalizedDossierKey);
+        return next;
+      });
+    },
+    [],
+  );
+
+  const handleBatchUpdateDossierLayout = useCallback(
+    (
+      updates: Array<{
+        dossierKey: string;
+        layoutConfig: Record<string, { x: number; y: number }>;
+      }>,
+    ) => {
+      if (updates.length === 0) return;
+      const updateMap = new Map(
+        updates.map((u) => [u.dossierKey.trim().toLowerCase(), u.layoutConfig]),
+      );
+      setDossiers((prev) =>
+        prev.map((d) => {
+          const nextCfg = updateMap.get(d.dossier_key.trim().toLowerCase());
+          if (!nextCfg) return d;
+          return {
+            ...d,
+            layout_config: {
+              ...(d.layout_config || {}),
+              ...nextCfg,
+            },
+          };
+        }),
+      );
+      setDirtyLayoutDossierKeys((prev) => {
+        const next = new Set(prev);
+        for (const key of updateMap.keys()) next.add(key);
+        return next;
+      });
+    },
+    [],
+  );
+
+  // Lưu toàn bộ dữ liệu Lời Khai, Lý Lịch, Vật Chứng & Vị trí Bộ hồ sơ vào Database Supabase (Batch Save)
   const handleSaveData = useCallback(async () => {
     setIsSavingDb(true);
     try {
@@ -353,12 +417,35 @@ export function DossierStudioClient({
         })),
       ];
 
-      const [resDocs, resEv] = await Promise.all([
+      const layoutUpdates = Array.from(dirtyLayoutDossierKeys)
+        .map((key) => {
+          const d = dossiers.find(
+            (item) => item.dossier_key.trim().toLowerCase() === key,
+          );
+          if (!d) return null;
+          return {
+            dossierKey: d.dossier_key,
+            layoutConfig: d.layout_config || {},
+          };
+        })
+        .filter(
+          (
+            u,
+          ): u is {
+            dossierKey: string;
+            layoutConfig: Record<string, { x: number; y: number }>;
+          } => u !== null,
+        );
+
+      const [resDocs, resEv, resLayout] = await Promise.all([
         saveDossierDocumentsBatch(allDocs),
         upsertMultipleCaseEvidence(caseId, evidenceList),
+        layoutUpdates.length > 0
+          ? saveDossiersLayoutConfig(caseId, layoutUpdates)
+          : Promise.resolve({ ok: true } as { ok: boolean; error?: string }),
       ]);
 
-      if (resDocs.success && resEv.success) {
+      if (resDocs.success && resEv.success && resLayout.ok) {
         setSavedNotification(true);
         setTimeout(() => setSavedNotification(false), 2500);
         if (resDocs.data && resDocs.data.length > 0) {
@@ -368,9 +455,16 @@ export function DossierStudioClient({
         if (resEv.data && resEv.data.length > 0) {
           setEvidenceList(resEv.data);
         }
-        toast.success("Đã lưu toàn bộ tài liệu & chứng cứ!");
+        if (layoutUpdates.length > 0) {
+          setDirtyLayoutDossierKeys(new Set());
+        }
+        toast.success(
+          layoutUpdates.length > 0
+            ? "Đã lưu tài liệu, chứng cứ & vị trí bàn chơi!"
+            : "Đã lưu toàn bộ tài liệu & chứng cứ!",
+        );
       } else {
-        const errorMsg = [resDocs.error, resEv.error]
+        const errorMsg = [resDocs.error, resEv.error, resLayout.error]
           .filter(Boolean)
           .join("; ");
         toast.error(
@@ -383,7 +477,16 @@ export function DossierStudioClient({
     } finally {
       setIsSavingDb(false);
     }
-  }, [caseId, hsDocuments, lkDocuments, evidenceList, hsData, lkData]);
+  }, [
+    caseId,
+    hsDocuments,
+    lkDocuments,
+    evidenceList,
+    hsData,
+    lkData,
+    dossiers,
+    dirtyLayoutDossierKeys,
+  ]);
 
   // Kéo thả sắp xếp lại thứ tự hồ sơ (cho từng nhóm)
   const handleReorderDocuments = useCallback(
@@ -1137,6 +1240,8 @@ export function DossierStudioClient({
       <DossierStudioHeader
         caseId={caseId}
         initialCases={initialCases}
+        viewMode={viewMode}
+        setViewMode={setViewMode}
         highlightEditable={highlightEditable}
         setHighlightEditable={setHighlightEditable}
         zoomScale={zoomScale}
@@ -1170,6 +1275,10 @@ export function DossierStudioClient({
 
         {/* Center Workspace: Infinite Vector Canvas chứa cả Lý Lịch, Lời Khai & Vật Chứng */}
         <DossierStudioWorkspace
+          viewMode={viewMode}
+          dossiers={dossiers}
+          onUpdateDossierItemPosition={handleUpdateDossierItemPosition}
+          onBatchUpdateDossierLayout={handleBatchUpdateDossierLayout}
           canvasContainerRef={canvasContainerRef}
           handleMouseDown={handleMouseDown}
           handleMouseMove={handleMouseMove}

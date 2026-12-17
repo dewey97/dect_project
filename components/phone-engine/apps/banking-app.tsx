@@ -16,6 +16,8 @@ import {
   RefreshCw,
   Smartphone,
   AlertCircle,
+  Search,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePhoneData } from "@/lib/hooks/use-phone-data";
@@ -95,6 +97,8 @@ export function BankingApp({ onBackToHome }: BankingAppProps) {
   const [showBalance, setShowBalance] = useState(false);
   const [selectedTx, setSelectedTx] = useState<BankTransaction | null>(null);
   const [filterType, setFilterType] = useState<"all" | "in" | "out">("all");
+  const [showFullHistory, setShowFullHistory] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
   const { data: rawData, loading, error, refetch } = usePhoneData("bank");
@@ -146,20 +150,102 @@ export function BankingApp({ onBackToHome }: BankingAppProps) {
   }, [transactions]);
 
   const groups = useMemo(() => {
-    const visible = transactions.filter((tx) =>
-      filterType === "in"
-        ? tx.amount > 0
-        : filterType === "out"
-          ? tx.amount < 0
-          : true,
-    );
+    const q = showFullHistory ? searchQuery.trim().toLowerCase() : "";
+    const visible = transactions.filter((tx) => {
+      if (showFullHistory) {
+        if (filterType === "in" && tx.amount <= 0) return false;
+        if (filterType === "out" && tx.amount >= 0) return false;
+      }
+      if (q) {
+        const match =
+          tx.counterparty.toLowerCase().includes(q) ||
+          tx.note.toLowerCase().includes(q) ||
+          tx.dateKey.toLowerCase().includes(q) ||
+          formatVnd(tx.amount).includes(q);
+        if (!match) return false;
+      }
+      return true;
+    });
     const map = new Map<string, BankTransaction[]>();
     for (const tx of visible) {
       const key = tx.dateKey || "Không rõ ngày";
       map.set(key, [...(map.get(key) ?? []), tx]);
     }
     return [...map.entries()];
-  }, [transactions, filterType]);
+  }, [transactions, filterType, showFullHistory, searchQuery]);
+
+  const filteredTotals = useMemo(() => {
+    let totalIn = 0;
+    let totalOut = 0;
+    let count = 0;
+    for (const [, txs] of groups) {
+      for (const tx of txs) {
+        count += 1;
+        if (tx.amount > 0) totalIn += tx.amount;
+        else totalOut += Math.abs(tx.amount);
+      }
+    }
+    return { totalIn, totalOut, count };
+  }, [groups]);
+
+  const renderTransactionGroups = (list: [string, BankTransaction[]][]) =>
+    list.map(([date, txs]) => (
+      <section key={date}>
+        <div className="px-4 pb-1 pt-2 text-[11px] font-medium text-[#5B6878]">
+          {date}
+        </div>
+        <div className="mx-3 overflow-hidden rounded-xl bg-white">
+          {txs.map((tx, i) => {
+            const isIncome = tx.amount > 0;
+            return (
+              <EvidenceAnchorItem key={tx.id} code={tx.code}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTx(tx)}
+                  className={cn(
+                    "flex w-full items-center gap-2.5 px-3 py-2.5 text-left active:bg-[#F2F4F7] cursor-pointer",
+                    i > 0 && "border-t border-[#EEF0F3]",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "grid size-9 shrink-0 place-items-center rounded-full text-[11px] font-bold",
+                      isIncome
+                        ? "bg-[#E3F5EA] text-[#1E8E4E]"
+                        : "bg-[#EAF1F7] text-[#0F3B5F]",
+                    )}
+                  >
+                    {initials(tx.counterparty)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12.5px] font-medium">
+                      {tx.counterparty}
+                    </span>
+                    <span className="block truncate text-[10.5px] text-[#5B6878]">
+                      {tx.note || (isIncome ? "Nhận tiền" : "Chuyển tiền")}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span
+                      className={cn(
+                        "block text-[12.5px] font-semibold tabular-nums",
+                        isIncome ? "text-[#1E8E4E]" : "text-[#14202E]",
+                      )}
+                    >
+                      {isIncome ? "+" : "-"}
+                      {formatVnd(tx.amount)}
+                    </span>
+                    <span className="block text-[10px] tabular-nums text-[#8A95A3]">
+                      {tx.clock}
+                    </span>
+                  </span>
+                </button>
+              </EvidenceAnchorItem>
+            );
+          })}
+        </div>
+      </section>
+    ));
 
   const flash = (text: string) => {
     setNotice(text);
@@ -266,29 +352,16 @@ export function BankingApp({ onBackToHome }: BankingAppProps) {
       {/* History */}
       <div className="mt-3 flex shrink-0 items-center justify-between px-4">
         <span className="text-[13px] font-semibold">Lịch sử giao dịch</span>
-        <div className="flex rounded-full bg-[#E4E8EE] p-0.5 text-[10.5px] font-medium">
-          {(
-            [
-              ["all", "Tất cả"],
-              ["in", "Tiền vào"],
-              ["out", "Tiền ra"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setFilterType(key)}
-              className={cn(
-                "rounded-full px-2.5 py-1 transition-colors cursor-pointer",
-                filterType === key
-                  ? "bg-white text-[#14202E] shadow-sm"
-                  : "text-[#5B6878]",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {transactions.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowFullHistory(true)}
+            className="flex items-center text-[11.5px] font-medium text-[#0F3B5F] hover:underline cursor-pointer"
+          >
+            Xem tất cả
+            <ChevronRight className="size-3.5" />
+          </button>
+        )}
       </div>
 
       <div className="mt-2 flex-1 overflow-y-auto pb-10">
@@ -314,66 +387,104 @@ export function BankingApp({ onBackToHome }: BankingAppProps) {
             Không có giao dịch
           </div>
         ) : (
-          groups.map(([date, txs]) => (
-            <section key={date}>
-              <div className="px-4 pb-1 pt-2 text-[11px] font-medium text-[#5B6878]">
-                {date}
-              </div>
-              <div className="mx-3 overflow-hidden rounded-xl bg-white">
-                {txs.map((tx, i) => {
-                  const isIncome = tx.amount > 0;
-                  return (
-                    <EvidenceAnchorItem key={tx.id} code={tx.code}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedTx(tx)}
-                        className={cn(
-                          "flex w-full items-center gap-2.5 px-3 py-2.5 text-left active:bg-[#F2F4F7] cursor-pointer",
-                          i > 0 && "border-t border-[#EEF0F3]",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "grid size-9 shrink-0 place-items-center rounded-full text-[11px] font-bold",
-                            isIncome
-                              ? "bg-[#E3F5EA] text-[#1E8E4E]"
-                              : "bg-[#EAF1F7] text-[#0F3B5F]",
-                          )}
-                        >
-                          {initials(tx.counterparty)}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[12.5px] font-medium">
-                            {tx.counterparty}
-                          </span>
-                          <span className="block truncate text-[10.5px] text-[#5B6878]">
-                            {tx.note ||
-                              (isIncome ? "Nhận tiền" : "Chuyển tiền")}
-                          </span>
-                        </span>
-                        <span className="shrink-0 text-right">
-                          <span
-                            className={cn(
-                              "block text-[12.5px] font-semibold tabular-nums",
-                              isIncome ? "text-[#1E8E4E]" : "text-[#14202E]",
-                            )}
-                          >
-                            {isIncome ? "+" : "-"}
-                            {formatVnd(tx.amount)}
-                          </span>
-                          <span className="block text-[10px] tabular-nums text-[#8A95A3]">
-                            {tx.clock}
-                          </span>
-                        </span>
-                      </button>
-                    </EvidenceAnchorItem>
-                  );
-                })}
-              </div>
-            </section>
-          ))
+          renderTransactionGroups(groups)
         )}
       </div>
+
+      {/* Full-screen Transaction History / Statement */}
+      {showFullHistory && (
+        <div className="absolute inset-0 z-40 flex flex-col bg-[#F2F4F7] animate-in slide-in-from-right-8 fade-in-50 duration-200">
+          <div
+            className="shrink-0 px-2 py-2.5 text-white flex items-center justify-between"
+            style={{ backgroundColor: BRAND }}
+          >
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowFullHistory(false);
+                  setSearchQuery("");
+                  setFilterType("all");
+                }}
+                aria-label="Quay lại"
+                className="grid size-8 place-items-center rounded-full hover:bg-white/10 cursor-pointer"
+              >
+                <ChevronLeft className="size-5" />
+              </button>
+              <span className="text-[14px] font-semibold">
+                Toàn bộ lịch sử giao dịch ({filteredTotals.count})
+              </span>
+            </div>
+          </div>
+
+          {/* Search & Filter */}
+          <div className="shrink-0 bg-white px-3 py-2.5 border-b border-[#E4E8EE] space-y-2">
+            <div className="flex items-center gap-2 rounded-lg bg-[#F2F4F7] px-2.5 py-1.5">
+              <Search className="size-3.5 text-[#5B6878] shrink-0" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm tên, nội dung, ngày, số tiền..."
+                className="w-full bg-transparent text-[12px] text-[#14202E] placeholder:text-[#8A95A3] outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="text-[#8A95A3] hover:text-[#14202E] cursor-pointer"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex rounded-full bg-[#E4E8EE] p-0.5 text-[10.5px] font-medium">
+                {(
+                  [
+                    ["all", "Tất cả"],
+                    ["in", "Tiền vào"],
+                    ["out", "Tiền ra"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setFilterType(key)}
+                    className={cn(
+                      "rounded-full px-2.5 py-1 transition-colors cursor-pointer",
+                      filterType === key
+                        ? "bg-white text-[#14202E] shadow-sm"
+                        : "text-[#5B6878]",
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="text-right text-[10px] leading-tight tabular-nums">
+                <div className="text-[#1E8E4E] font-medium">
+                  +{formatVnd(filteredTotals.totalIn)}
+                </div>
+                <div className="text-[#5B6878]">
+                  -{formatVnd(filteredTotals.totalOut)}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto pb-10">
+            {groups.length === 0 ? (
+              <div className="py-12 text-center text-[12px] text-[#5B6878]">
+                Không tìm thấy giao dịch phù hợp
+              </div>
+            ) : (
+              renderTransactionGroups(groups)
+            )}
+          </div>
+        </div>
+      )}
 
       {notice && (
         <div className="pointer-events-none absolute inset-x-0 bottom-8 z-40 flex justify-center">

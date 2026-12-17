@@ -45,7 +45,7 @@ export function PhysicalShell({
       )}
       <div
         className={cn(
-          "relative mx-auto flex min-h-full w-full max-w-[402px] flex-col justify-center px-[11px] py-10",
+          "relative mx-auto flex min-h-full w-full max-w-[402px] flex-col justify-center px-[11px] py-10 md:max-w-2xl md:px-6",
           className,
         )}
       >
@@ -145,7 +145,9 @@ export function PhysicalField({
         className="h-[38px] w-full rounded-(--px-r) border border-(--px-field-line) bg-(--px-field) px-[15px] text-[13px] text-(--px-field-ink) outline-none placeholder:text-(--px-field-muted) focus-visible:ring-2 focus-visible:ring-(--px-accent)"
       />
       {help && (
-        <p className="text-[11px] leading-[13px] text-(--px-cream)/80">{help}</p>
+        <p className="text-[11px] leading-[13px] text-(--px-cream)/80">
+          {help}
+        </p>
       )}
     </div>
   );

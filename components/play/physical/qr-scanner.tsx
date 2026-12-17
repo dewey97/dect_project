@@ -1,9 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { parseRoomQr } from "@/lib/rooms/code";
-
-type ScanResult = NonNullable<ReturnType<typeof parseRoomQr>>;
 
 /** BarcodeDetector của trình duyệt (Chrome/Android); chưa có trong lib DOM của TS. */
 interface NativeDetector {
@@ -26,7 +23,6 @@ async function createDecoder(): Promise<
     const detector = new Native({ formats: ["qr_code"] });
     return async (video) => (await detector.detect(video))[0]?.rawValue ?? null;
   }
-  // Safari/iOS chưa có BarcodeDetector: giải mã bằng jsQR, chỉ tải khi cần.
   const { default: jsQR } = await import("jsqr");
   return async (video, canvas) => {
     const w = video.videoWidth;
@@ -49,20 +45,28 @@ async function createDecoder(): Promise<
 function cameraError(err: unknown): string {
   const name = err instanceof DOMException ? err.name : "";
   if (name === "NotAllowedError" || name === "SecurityError")
-    return "Chưa được phép dùng camera. Cho phép camera trong cài đặt trình duyệt, hoặc nhập mã phòng bên dưới.";
+    return "Chưa được phép dùng camera. Cho phép camera trong cài đặt trình duyệt, hoặc nhập mã bên dưới.";
   if (name === "NotFoundError" || name === "OverconstrainedError")
-    return "Không tìm thấy camera. Nhập mã phòng bên dưới.";
-  return "Không mở được camera. Nhập mã phòng bên dưới.";
+    return "Không tìm thấy camera. Nhập mã bên dưới.";
+  return "Không mở được camera. Nhập mã bên dưới.";
 }
 
 /**
- * Khung quét QR phòng (Figma UIUX New 1.3): chạm để bật camera sau, đọc link mời
- * hoặc mã phòng. Camera chỉ bật khi người chơi chạm, tắt ngay khi đọc được mã.
+ * Khung quét QR tổng quát: chạm bật camera sau, đọc QR, trả raw text cho
+ * parent qua `parse`. `parse(raw)` trả `T | null`; null = QR không hợp lệ.
  */
-export function QrScanner({
+export function QrScanner<T>({
   onResult,
+  parse,
+  rejectMessage = "Mã QR không hợp lệ.",
+  prompt = "Quét mã QR để tiếp tục",
+  hint = "Chạm để bật camera",
 }: {
-  onResult: (result: ScanResult) => void;
+  onResult: (result: T) => void;
+  parse: (raw: string) => T | null;
+  rejectMessage?: string;
+  prompt?: string;
+  hint?: string;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -71,6 +75,8 @@ export function QrScanner({
   const [message, setMessage] = useState<string | null>(null);
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
+  const parseRef = useRef(parse);
+  parseRef.current = parse;
 
   const stop = () => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -93,15 +99,13 @@ export function QrScanner({
         try {
           const raw = await decode(video, canvas);
           if (raw) {
-            const parsed = parseRoomQr(raw);
+            const parsed = parseRef.current(raw);
             if (parsed) {
               stop();
               onResultRef.current(parsed);
               return;
             }
-            setMessage(
-              "Mã QR này không phải mã phòng. Quét QR trong phòng chờ của chủ phòng.",
-            );
+            setMessage(rejectMessage);
           }
         } catch {
           // Khung hình chưa sẵn sàng: thử lại ở nhịp sau.
@@ -114,12 +118,12 @@ export function QrScanner({
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [scanning]);
+  }, [scanning, rejectMessage]);
 
   const start = async () => {
     setMessage(null);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setMessage("Trình duyệt không mở được camera. Nhập mã phòng bên dưới.");
+      setMessage("Trình duyệt không mở được camera. Nhập mã bên dưới.");
       return;
     }
     try {
@@ -146,7 +150,7 @@ export function QrScanner({
         type="button"
         onClick={scanning ? stop : start}
         aria-label={scanning ? "Tắt camera" : "Bật camera quét mã QR"}
-        className="relative aspect-square w-full overflow-hidden rounded-(--px-r-panel) bg-(--px-ink)"
+        className="relative aspect-square w-full max-w-xs overflow-hidden rounded-(--px-r-panel) bg-(--px-ink) md:mx-auto"
       >
         <video
           ref={videoRef}
@@ -176,9 +180,9 @@ export function QrScanner({
         />
         {!scanning && (
           <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 px-16 text-center text-[13px] font-medium text-(--px-cream)">
-            Quét mã QR để tiếp tục
+            {prompt}
             <span className="mt-1 block text-[11px] font-normal text-(--px-cream)/70">
-              Chạm để bật camera
+              {hint}
             </span>
           </span>
         )}

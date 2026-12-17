@@ -1,7 +1,14 @@
 "use client";
 
 import React, { useState, useEffect, useTransition } from "react";
-import { Users, Plus, Trash2, AlertCircle } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  AlertCircle,
+  Pencil,
+  X,
+  Check,
+} from "lucide-react";
 import type { DbPhoneContact } from "@/lib/types/database";
 import {
   upsertPhoneContact,
@@ -16,7 +23,7 @@ interface ContactsEditorProps {
 }
 
 const inputClass =
-  "w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-sky-500";
+  "w-full px-2.5 py-1.5 bg-zinc-900 rounded-lg text-xs text-zinc-200 outline-none placeholder:text-zinc-600 focus:ring-1 focus:ring-sky-500/60";
 
 export function ContactsEditor({
   caseId,
@@ -37,18 +44,42 @@ export function ContactsEditor({
   const [phoneNumber, setPhoneNumber] = useState("");
   const [category, setCategory] = useState("");
   const [note, setNote] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setName("");
+    setDisplayName("");
+    setPhoneNumber("");
+    setCategory("");
+    setNote("");
+  };
+
+  const handleEditContact = (c: DbPhoneContact) => {
+    setEditingId(c.id);
+    setName(c.name || "");
+    setDisplayName(c.display_name || "");
+    setPhoneNumber(c.phone_number || "");
+    setCategory(c.category || "");
+    setNote(c.note || "");
+  };
 
   const handleAddContact = () => {
     if (!name.trim()) return;
 
-    const nextSlot =
-      contacts.length > 0
+    const editing = editingId
+      ? contacts.find((c) => c.id === editingId)
+      : undefined;
+    const nextSlot = editing
+      ? editing.slot_index
+      : contacts.length > 0
         ? Math.max(...contacts.map((c) => c.slot_index)) + 1
         : 0;
 
     startTransition(async () => {
       setError(null);
       const res = await upsertPhoneContact({
+        ...(editing ? { id: editing.id, avatar_url: editing.avatar_url } : {}),
         case_slug: caseId,
         name: name.trim(),
         display_name: displayName.trim() || null,
@@ -58,27 +89,27 @@ export function ContactsEditor({
         // A contact with a name is a saved contact.
         is_saved: true,
         is_suspicious: false,
-        avatar_url: null,
+        ...(editing ? {} : { avatar_url: null }),
         slot_index: nextSlot,
       });
 
       if (res.success && res.data) {
-        const updated = [...contacts, res.data];
+        const saved = res.data;
+        const updated = editing
+          ? contacts.map((c) => (c.id === editing.id ? saved : c))
+          : [...contacts, saved];
         setContacts(updated);
         onContactsChange(updated);
-        setName("");
-        setDisplayName("");
-        setPhoneNumber("");
-        setCategory("");
-        setNote("");
+        resetForm();
       } else {
-        setError(res.error || "Không thể thêm liên hệ.");
+        setError(res.error || "Không lưu được liên hệ.");
       }
     });
   };
 
   const handleDeleteContact = (id: string) => {
     if (!confirm("Xóa liên hệ này?")) return;
+    if (editingId === id) resetForm();
 
     const filtered = contacts.filter((c) => c.id !== id);
     setContacts(filtered);
@@ -92,19 +123,41 @@ export function ContactsEditor({
 
   return (
     <div className="space-y-3 text-sm">
-      <h2 className="text-sm font-semibold text-zinc-100 flex items-center gap-2">
-        <Users className="size-4 text-sky-400" />
-        Contacts
-      </h2>
-
       {/* Add form */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           handleAddContact();
         }}
-        className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-3 space-y-2"
+        className="sticky -top-4 z-10 -mx-4 -mt-4 px-4 pt-4 pb-3 bg-zinc-950/95 backdrop-blur-sm space-y-2 border-b border-zinc-800/70"
       >
+        <div className="flex items-center justify-end gap-2">
+          {editingId && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="px-2 py-1.5 text-xs text-zinc-400 hover:text-zinc-200 flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <X className="size-3.5" /> Hủy sửa
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={isPending || !name.trim()}
+            className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            {editingId ? (
+              <>
+                <Check className="size-3.5" /> Lưu liên hệ
+              </>
+            ) : (
+              <>
+                <Plus className="size-3.5" /> Thêm liên hệ
+              </>
+            )}
+          </button>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
           <input
             type="text"
@@ -128,7 +181,7 @@ export function ContactsEditor({
             aria-label="Số điện thoại"
             value={phoneNumber}
             onChange={(e) => setPhoneNumber(e.target.value)}
-            className={`${inputClass} font-mono`}
+            className={`${inputClass} tabular-nums`}
           />
           <input
             type="text"
@@ -146,25 +199,18 @@ export function ContactsEditor({
             onChange={(e) => setNote(e.target.value)}
             className={inputClass}
           />
-          <button
-            type="submit"
-            disabled={isPending || !name.trim()}
-            className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="size-3.5" /> Thêm liên hệ
-          </button>
         </div>
       </form>
 
       {error && (
-        <div className="p-2.5 rounded-lg bg-red-950/60 border border-red-700/60 text-red-300 text-xs flex items-center gap-2">
+        <div className="text-red-400 text-xs flex items-center gap-1.5">
           <AlertCircle className="size-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {/* List */}
-      <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl overflow-hidden divide-y divide-zinc-800/80">
+      <div className="divide-y divide-zinc-800/60">
         {contacts.length === 0 ? (
           <div className="p-6 text-center text-zinc-500 text-xs">
             Chưa có liên hệ nào.
@@ -173,7 +219,9 @@ export function ContactsEditor({
           contacts.map((c) => (
             <div
               key={c.id}
-              className="group px-3 py-2 flex items-center justify-between gap-3 hover:bg-zinc-800/40 transition-colors"
+              className={`group px-3 py-2 flex items-center justify-between gap-3 hover:bg-zinc-800/40 transition-colors ${
+                editingId === c.id ? "bg-sky-950/30" : ""
+              }`}
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -186,25 +234,35 @@ export function ContactsEditor({
                     </span>
                   )}
                   {c.category && (
-                    <span className="text-[10px] text-zinc-400 bg-zinc-800 px-1.5 rounded border border-zinc-700 shrink-0">
+                    <span className="text-[10px] text-zinc-400 bg-zinc-800 px-1.5 rounded shrink-0">
                       {c.category}
                     </span>
                   )}
                 </div>
                 <div className="text-[11px] text-zinc-400 mt-0.5 truncate">
-                  <span className="font-mono">{c.phone_number || "—"}</span>
+                  <span className="tabular-nums">{c.phone_number || "—"}</span>
                   {c.note && <span className="text-zinc-500"> · {c.note}</span>}
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => handleDeleteContact(c.id)}
-                className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer shrink-0"
-                aria-label={`Xóa ${c.name}`}
-              >
-                <Trash2 className="size-3.5" />
-              </button>
+              <div className="flex items-center shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleEditContact(c)}
+                  className="p-1.5 text-zinc-500 hover:text-sky-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                  aria-label={`Sửa ${c.name}`}
+                >
+                  <Pencil className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteContact(c.id)}
+                  className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                  aria-label={`Xóa ${c.name}`}
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </div>
             </div>
           ))
         )}

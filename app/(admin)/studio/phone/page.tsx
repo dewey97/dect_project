@@ -12,7 +12,6 @@ import {
   getPhoneBrowserHistory,
 } from "@/lib/actions/phone-actions";
 import { getCharactersByCase } from "@/lib/actions/character-actions";
-import { getCheckpointsByCase } from "@/lib/actions/checkpoint-actions";
 import { PhoneStudioClient } from "@/components/admin/phone-studio/phone-studio-client";
 import type { CaseCharacterDevice } from "@/lib/types/database";
 
@@ -43,7 +42,6 @@ export default async function PhoneStudioPage({
     bankRes,
     historyRes,
     charactersRes,
-    checkpointsRes,
   ] = await Promise.all([
     getCases(),
     getPhoneApps(caseId),
@@ -55,7 +53,6 @@ export default async function PhoneStudioPage({
     getPhoneBankTransactions(caseId),
     getPhoneBrowserHistory(caseId),
     getCharactersByCase(caseId),
-    getCheckpointsByCase(caseId),
   ]);
 
   const characters = charactersRes.data || [];
@@ -64,7 +61,6 @@ export default async function PhoneStudioPage({
   const device: CaseCharacterDevice =
     (victimChar?.device as CaseCharacterDevice) || {
       chassis: "iphone_classic",
-      wallpaper_url: "/images/cases/case_000/phone/clean_beach_wallpaper.png",
       status_bar: {
         time: "21:30",
         battery: 15,
@@ -82,11 +78,6 @@ export default async function PhoneStudioPage({
       },
     };
 
-  const checkpointsList = (checkpointsRes.data || []).map((cp) => ({
-    checkpoint_id: cp.checkpoint_id,
-    title: cp.title,
-  }));
-
   return (
     <PhoneStudioClient
       key={caseId}
@@ -102,7 +93,6 @@ export default async function PhoneStudioPage({
       initialBankTxs={bankRes.data || []}
       initialHistory={historyRes.data || []}
       initialCharacters={characters}
-      checkpoints={checkpointsList}
     />
   );
 }

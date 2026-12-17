@@ -442,11 +442,14 @@ export function Scene360Viewer({
           >
             <button
               type="button"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+              }}
               onClick={(e) => {
                 e.stopPropagation();
                 onSelectSpot?.(spot);
               }}
-              className="group relative flex items-center justify-center cursor-pointer focus:outline-none p-1"
+              className="group relative flex items-center justify-center cursor-pointer focus:outline-none p-2"
               aria-label={`Điểm khám xét #${spot.num} - ${spot.title || ""}`}
             >
               <svg
@@ -494,11 +497,6 @@ export function Scene360Viewer({
                   />
                 )}
               </svg>
-              {spot.title && (
-                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1 px-2 py-0.5 rounded bg-black/90 border border-amber-500/40 text-[11px] text-amber-200 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-lg font-sans">
-                  {spot.title}
-                </div>
-              )}
             </button>
           </div>
         );
@@ -520,7 +518,6 @@ export function Scene360Viewer({
             strokeWidth="0.5"
           />
           <path d="M14 2 L18 14 L10 14 Z" fill="#ef4444" />
-          <circle cx="14" cy="14" r="2.5" fill="#fff" />
         </svg>
       )}
 

@@ -68,9 +68,8 @@ export function MiscEditors({
   // 1. Notes Form State
   const [noteTitle, setNoteTitle] = useState("");
   const [noteContent, setNoteContent] = useState("");
-  const [, setNoteMeta] = useState("");
   const [noteTimestamp, setNoteTimestamp] = useState("2023-07-23 15:40");
-  const [noteDamaged, setNoteDamaged] = useState(false);
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
 
   // 2. Bank Form State
   const [txType, setTxType] = useState<"in" | "out">("out");
@@ -84,35 +83,58 @@ export function MiscEditors({
   const [safariTitle, setSafariTitle] = useState("");
   const [safariUrl, setSafariUrl] = useState("");
   const [safariTime, setSafariTime] = useState("2023-07-23 20:30");
+  const [editingSafariId, setEditingSafariId] = useState<string | null>(null);
 
   // --- Handlers for Notes ---
+  const resetNoteForm = () => {
+    setEditingNoteId(null);
+    setNoteTitle("");
+    setNoteContent("");
+  };
+
+  const handleEditNote = (n: DbPhoneNote) => {
+    setEditingNoteId(n.id);
+    setNoteTitle(n.title || "");
+    setNoteContent(n.body || "");
+  };
+
   const handleAddNote = () => {
     if (!noteTitle.trim()) {
       alert("Vui lòng nhập tiêu đề ghi chú");
       return;
     }
 
-    const nextSlot =
-      notes.length > 0 ? Math.max(...notes.map((n) => n.slot_index)) + 1 : 0;
+    const editing = editingNoteId
+      ? notes.find((n) => n.id === editingNoteId)
+      : undefined;
+    const nextSlot = editing
+      ? editing.slot_index
+      : notes.length > 0
+        ? Math.max(...notes.map((n) => n.slot_index)) + 1
+        : 0;
 
     startTransition(async () => {
       const res = await upsertPhoneNote({
+        ...(editing ? { id: editing.id } : {}),
         case_slug: caseId,
         title: noteTitle.trim(),
         body: noteContent.trim(),
-        is_pinned: noteDamaged,
+        is_pinned: editing ? Boolean(editing.is_pinned) : false,
         slot_index: nextSlot,
       });
 
       if (res.success && res.data) {
-        const updated = [...notes, res.data];
+        const saved = res.data;
+        const updated = editing
+          ? notes.map((n) => (n.id === editing.id ? saved : n))
+          : [...notes, saved];
         setNotes(updated);
         onNotesChange(updated);
-        setNoteTitle("");
-        setNoteContent("");
-        setNoteMeta("");
-        setNoteDamaged(false);
-        setStatusMsg({ type: "success", text: "Đã thêm ghi chú mới." });
+        resetNoteForm();
+        setStatusMsg({
+          type: "success",
+          text: editing ? "Đã lưu ghi chú." : "Đã thêm ghi chú mới.",
+        });
         setTimeout(() => setStatusMsg({ type: "idle" }), 3000);
       } else {
         setStatusMsg({
@@ -125,6 +147,7 @@ export function MiscEditors({
 
   const handleDeleteNote = (id: string) => {
     if (!confirm("Bạn có chắc chắn muốn xóa ghi chú này?")) return;
+    if (editingNoteId === id) resetNoteForm();
     const filtered = notes.filter((n) => n.id !== id);
     setNotes(filtered);
     onNotesChange(filtered);
@@ -219,19 +242,37 @@ export function MiscEditors({
   };
 
   // --- Handlers for Safari History ---
+  const resetSafariForm = () => {
+    setEditingSafariId(null);
+    setSafariTitle("");
+    setSafariUrl("");
+  };
+
+  const handleEditSafari = (h: DbPhoneBrowserHistory) => {
+    setEditingSafariId(h.id);
+    setSafariTitle(h.title || "");
+    setSafariUrl(h.url || "");
+    setSafariTime(h.visited_at || "");
+  };
+
   const handleAddSafari = () => {
     if (!safariUrl.trim()) {
       alert("Vui lòng nhập địa chỉ URL trang web");
       return;
     }
 
-    const nextSlot =
-      history.length > 0
+    const editing = editingSafariId
+      ? history.find((h) => h.id === editingSafariId)
+      : undefined;
+    const nextSlot = editing
+      ? editing.slot_index
+      : history.length > 0
         ? Math.max(...history.map((h) => h.slot_index)) + 1
         : 0;
 
     startTransition(async () => {
       const res = await upsertPhoneBrowserHistory({
+        ...(editing ? { id: editing.id } : {}),
         case_slug: caseId,
         title: safariTitle.trim() || safariUrl.trim(),
         url: safariUrl.trim(),
@@ -240,12 +281,17 @@ export function MiscEditors({
       });
 
       if (res.success && res.data) {
-        const updated = [...history, res.data];
+        const saved = res.data;
+        const updated = editing
+          ? history.map((h) => (h.id === editing.id ? saved : h))
+          : [...history, saved];
         setHistory(updated);
         onHistoryChange(updated);
-        setSafariTitle("");
-        setSafariUrl("");
-        setStatusMsg({ type: "success", text: "Đã thêm lịch sử duyệt web." });
+        resetSafariForm();
+        setStatusMsg({
+          type: "success",
+          text: editing ? "Đã lưu lịch sử." : "Đã thêm lịch sử duyệt web.",
+        });
         setTimeout(() => setStatusMsg({ type: "idle" }), 3000);
       } else {
         setStatusMsg({
@@ -258,6 +304,7 @@ export function MiscEditors({
 
   const handleDeleteSafari = (id: string) => {
     if (!confirm("Bạn có chắc chắn muốn xóa bản ghi lịch sử này?")) return;
+    if (editingSafariId === id) resetSafariForm();
     const filtered = history.filter((h) => h.id !== id);
     setHistory(filtered);
     onHistoryChange(filtered);
@@ -272,13 +319,13 @@ export function MiscEditors({
   return (
     <div className="space-y-4 text-sm">
       {statusMsg.type === "success" && (
-        <div className="p-3 rounded-lg bg-emerald-950/60 border border-emerald-700/60 text-emerald-300 text-xs flex items-center gap-2">
+        <div className="text-emerald-400 text-xs flex items-center gap-1.5">
           <CheckCircle className="size-4 shrink-0" />
           <span>{statusMsg.text}</span>
         </div>
       )}
       {statusMsg.type === "error" && (
-        <div className="p-3 rounded-lg bg-red-950/60 border border-red-700/60 text-red-300 text-xs flex items-center gap-2">
+        <div className="text-red-400 text-xs flex items-center gap-1.5">
           <AlertCircle className="size-4 shrink-0" />
           <span>{statusMsg.text}</span>
         </div>
@@ -287,8 +334,85 @@ export function MiscEditors({
       {/* ────────────────── SUB-TAB 1: NOTES ────────────────── */}
       {subTab === "notes" && (
         <div className="space-y-4">
-          <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl overflow-hidden">
-            <div className="p-3 border-b border-zinc-800 flex items-center justify-between">
+          {/* Add Note Form */}
+          <div className="sticky -top-4 z-10 -mx-4 -mt-4 px-4 pt-4 pb-4 bg-zinc-950/95 backdrop-blur-sm space-y-3 border-b border-zinc-800/70">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold text-zinc-300">
+                {editingNoteId ? "Sửa ghi chú" : "Tạo ghi chú mới"}
+              </h3>
+              {editingNoteId && (
+                <button
+                  type="button"
+                  onClick={resetNoteForm}
+                  className="flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                >
+                  <X className="size-3.5" /> Hủy sửa
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] text-zinc-500 mb-1">
+                  Tiêu đề ghi chú
+                </label>
+                <input
+                  type="text"
+                  placeholder="VD: Mật khẩu két sắt, Lịch hẹn..."
+                  value={noteTitle}
+                  onChange={(e) => setNoteTitle(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-zinc-900 rounded-lg text-xs text-zinc-200 outline-none placeholder:text-zinc-600 focus:ring-1 focus:ring-sky-500/60"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-zinc-500 mb-1">
+                  Thời gian tạo
+                </label>
+                <input
+                  type="text"
+                  placeholder="2023-07-23 15:40"
+                  value={noteTimestamp}
+                  onChange={(e) => setNoteTimestamp(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-zinc-900 rounded-lg text-xs text-zinc-200 outline-none placeholder:text-zinc-600 focus:ring-1 focus:ring-sky-500/60 tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] text-zinc-500 mb-1">
+                Nội dung ghi chú
+              </label>
+              <textarea
+                rows={4}
+                placeholder="Nội dung chi tiết của ghi chú..."
+                value={noteContent}
+                onChange={(e) => setNoteContent(e.target.value)}
+                className="w-full px-2.5 py-2 bg-zinc-900 rounded-lg text-xs text-zinc-200 outline-none placeholder:text-zinc-600 focus:ring-1 focus:ring-sky-500/60 resize-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end pt-1">
+              <button
+                type="button"
+                onClick={handleAddNote}
+                disabled={isPending || !noteTitle.trim()}
+                className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-medium text-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                {editingNoteId ? (
+                  <>
+                    <CheckCircle className="size-4" /> Lưu ghi chú
+                  </>
+                ) : (
+                  <>
+                    <Plus className="size-4" /> Thêm ghi chú
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+          <div>
+            <div className="pb-1.5 flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Danh sách ghi chú ({notes.length})
               </h3>
@@ -303,7 +427,9 @@ export function MiscEditors({
                 notes.map((n) => (
                   <div
                     key={n.id}
-                    className="p-3 flex items-start justify-between hover:bg-zinc-800/40 transition-colors"
+                    className={`p-3 flex items-start justify-between hover:bg-zinc-800/40 transition-colors ${
+                      editingNoteId === n.id ? "bg-sky-950/30" : ""
+                    }`}
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
@@ -311,7 +437,7 @@ export function MiscEditors({
                           {n.title}
                         </span>
                         {n.is_pinned && (
-                          <span className="text-[10px] text-amber-400 bg-amber-950/80 px-1.5 py-0.2 rounded border border-amber-700/60">
+                          <span className="text-[10px] text-amber-400 bg-amber-950/60 px-1.5 rounded">
                             Đã ghim
                           </span>
                         )}
@@ -321,86 +447,27 @@ export function MiscEditors({
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteNote(n.id)}
-                      className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer shrink-0 ml-2"
-                      title="Xóa ghi chú"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
+                    <div className="flex items-center shrink-0 ml-2">
+                      <button
+                        type="button"
+                        onClick={() => handleEditNote(n)}
+                        className="p-1.5 text-zinc-500 hover:text-sky-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                        title="Sửa"
+                      >
+                        <Pencil className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteNote(n.id)}
+                        className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                        title="Xóa ghi chú"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))
               )}
-            </div>
-          </div>
-
-          {/* Add Note Form */}
-          <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4 space-y-3">
-            <h3 className="text-xs font-semibold text-zinc-300">
-              Tạo ghi chú mới (Notes App)
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Tiêu đề ghi chú
-                </label>
-                <input
-                  type="text"
-                  placeholder="VD: Mật khẩu két sắt, Lịch hẹn..."
-                  value={noteTitle}
-                  onChange={(e) => setNoteTitle(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-sky-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Thời gian tạo
-                </label>
-                <input
-                  type="text"
-                  placeholder="2023-07-23 15:40"
-                  value={noteTimestamp}
-                  onChange={(e) => setNoteTimestamp(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 font-mono focus:outline-none focus:border-sky-500"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-zinc-400 mb-1">
-                Nội dung ghi chú
-              </label>
-              <textarea
-                rows={4}
-                placeholder="Nội dung chi tiết của ghi chú..."
-                value={noteContent}
-                onChange={(e) => setNoteContent(e.target.value)}
-                className="w-full px-3 py-2 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-sky-500 resize-none font-sans"
-              />
-            </div>
-
-            <div className="flex items-center justify-between pt-1">
-              <label className="flex items-center gap-1.5 text-xs text-red-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={noteDamaged}
-                  onChange={(e) => setNoteDamaged(e.target.checked)}
-                  className="accent-red-500 rounded"
-                />
-                Ghi chú bị rách / Bị xóa một phần (Damaged)
-              </label>
-
-              <button
-                type="button"
-                onClick={handleAddNote}
-                disabled={isPending || !noteTitle.trim()}
-                className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-medium text-xs flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="size-4" /> Thêm ghi chú
-              </button>
             </div>
           </div>
         </div>
@@ -410,113 +477,105 @@ export function MiscEditors({
       {subTab === "bank" && (
         <div className="space-y-4">
           {/* Add Bank Tx Form */}
-          <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold text-zinc-300">
-                {editingTxId ? "Sửa giao dịch" : "Thêm giao dịch ngân hàng mới"}
-              </h3>
+          <div className="sticky -top-4 z-10 -mx-4 -mt-4 px-4 pt-4 pb-3 bg-zinc-950/95 backdrop-blur-sm space-y-2 border-b border-zinc-800/70">
+            <div className="flex items-center justify-end gap-2">
               {editingTxId && (
                 <button
                   type="button"
                   onClick={resetBankForm}
-                  className="flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                  className="px-2 py-1.5 text-xs text-zinc-400 hover:text-zinc-200 flex items-center gap-1 cursor-pointer"
                 >
                   <X className="size-3.5" /> Hủy sửa
                 </button>
               )}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Loại giao dịch
-                </label>
-                <select
-                  value={txType}
-                  onChange={(e) => setTxType(e.target.value as "in" | "out")}
-                  className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-sky-500"
-                >
-                  <option value="out">Tiền ra (- Chuyển đi / Rút tiền)</option>
-                  <option value="in">Tiền vào (+ Nhận chuyển khoản)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Số tiền (VNĐ)
-                </label>
-                <input
-                  type="number"
-                  step={10000}
-                  value={txAmount}
-                  onChange={(e) => setTxAmount(Number(e.target.value))}
-                  className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 font-mono focus:outline-none focus:border-sky-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Đối tác giao dịch
-                </label>
-                <input
-                  type="text"
-                  placeholder="VD: Cty TNHH Sao Mai, Hoàng Minh..."
-                  value={txPartner}
-                  onChange={(e) => setTxPartner(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-sky-500"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Nội dung chuyển khoản
-                </label>
-                <input
-                  type="text"
-                  placeholder="VD: Chuyen tien dat coc hop dong..."
-                  value={txNote}
-                  onChange={(e) => setTxNote(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-sky-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Thời gian giao dịch
-                </label>
-                <input
-                  type="text"
-                  placeholder="2023-07-23 19:15"
-                  value={txTime}
-                  onChange={(e) => setTxTime(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 font-mono focus:outline-none focus:border-sky-500"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end pt-2">
               <button
                 type="button"
                 onClick={handleAddBankTx}
                 disabled={isPending || !txPartner.trim()}
-                className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-medium text-xs flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-medium text-xs flex items-center gap-1.5 cursor-pointer"
               >
                 {editingTxId ? (
                   <>
-                    <CheckCircle className="size-4" /> Lưu giao dịch
+                    <CheckCircle className="size-3.5" /> Lưu giao dịch
                   </>
                 ) : (
                   <>
-                    <Plus className="size-4" /> Thêm giao dịch
+                    <Plus className="size-3.5" /> Thêm giao dịch
                   </>
                 )}
               </button>
             </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              <input
+                type="text"
+                placeholder="Đối tác giao dịch"
+                aria-label="Đối tác giao dịch"
+                value={txPartner}
+                onChange={(e) => setTxPartner(e.target.value)}
+                className="w-full px-2.5 py-1.5 bg-zinc-900 rounded-lg text-xs text-zinc-200 outline-none placeholder:text-zinc-600 focus:ring-1 focus:ring-sky-500/60"
+              />
+              <input
+                type="number"
+                step={10000}
+                placeholder="Số tiền (VNĐ)"
+                aria-label="Số tiền (VNĐ)"
+                value={txAmount}
+                onChange={(e) => setTxAmount(Number(e.target.value))}
+                className="w-full px-2.5 py-1.5 bg-zinc-900 rounded-lg text-xs text-zinc-200 outline-none placeholder:text-zinc-600 focus:ring-1 focus:ring-sky-500/60 tabular-nums"
+              />
+              <div
+                role="radiogroup"
+                aria-label="Loại giao dịch"
+                className="flex rounded-lg bg-zinc-900 p-0.5"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={txType === "out"}
+                  onClick={() => setTxType("out")}
+                  className={`flex-1 rounded-md py-1 text-[11px] font-semibold cursor-pointer ${
+                    txType === "out"
+                      ? "bg-zinc-700 text-white"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  Tiền ra (-)
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={txType === "in"}
+                  onClick={() => setTxType("in")}
+                  className={`flex-1 rounded-md py-1 text-[11px] font-semibold cursor-pointer ${
+                    txType === "in"
+                      ? "bg-zinc-700 text-white"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  Tiền vào (+)
+                </button>
+              </div>
+              <input
+                type="text"
+                placeholder="Thời gian (15/02/2016 09:14:22)"
+                aria-label="Thời gian giao dịch"
+                value={txTime}
+                onChange={(e) => setTxTime(e.target.value)}
+                className="w-full px-2.5 py-1.5 bg-zinc-900 rounded-lg text-xs text-zinc-200 outline-none placeholder:text-zinc-600 focus:ring-1 focus:ring-sky-500/60 tabular-nums"
+              />
+              <input
+                type="text"
+                placeholder="Nội dung chuyển khoản"
+                aria-label="Nội dung chuyển khoản"
+                value={txNote}
+                onChange={(e) => setTxNote(e.target.value)}
+                className="md:col-span-2 w-full px-2.5 py-1.5 bg-zinc-900 rounded-lg text-xs text-zinc-200 outline-none placeholder:text-zinc-600 focus:ring-1 focus:ring-sky-500/60"
+              />
+            </div>
           </div>
-          <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl overflow-hidden">
-            <div className="p-3 border-b border-zinc-800 flex items-center justify-between">
+          <div>
+            <div className="pb-1.5 flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Lịch sử biến động số dư ({bankTxs.length})
               </h3>
@@ -537,10 +596,10 @@ export function MiscEditors({
                   >
                     <div className="flex items-center gap-3">
                       <div
-                        className={`size-9 rounded-full flex items-center justify-center shrink-0 border ${
+                        className={`size-8 rounded-full flex items-center justify-center shrink-0 ${
                           b.tx_type === "in"
-                            ? "bg-emerald-950/60 border-emerald-600/60 text-emerald-400"
-                            : "bg-red-950/60 border-red-600/60 text-red-400"
+                            ? "bg-emerald-950/60 text-emerald-400"
+                            : "bg-red-950/60 text-red-400"
                         }`}
                       >
                         {b.tx_type === "in" ? (
@@ -558,7 +617,7 @@ export function MiscEditors({
                         <div className="flex items-center gap-2 text-[11px] text-zinc-400 mt-0.5">
                           {b.note && <span>{b.note}</span>}
                           {b.timestamp && (
-                            <span className="text-zinc-500 font-mono">
+                            <span className="text-zinc-500 tabular-nums">
                               • {b.timestamp}
                             </span>
                           )}
@@ -568,7 +627,7 @@ export function MiscEditors({
 
                     <div className="flex items-center gap-3">
                       <span
-                        className={`text-xs font-bold font-mono ${
+                        className={`text-xs font-bold tabular-nums ${
                           b.tx_type === "in"
                             ? "text-emerald-400"
                             : "text-zinc-100"
@@ -609,8 +668,87 @@ export function MiscEditors({
       {/* ────────────────── SUB-TAB 3: SAFARI ────────────────── */}
       {subTab === "safari" && (
         <div className="space-y-4">
-          <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl overflow-hidden">
-            <div className="p-3 border-b border-zinc-800 flex items-center justify-between">
+          {/* Add Safari History Form */}
+          <div className="sticky -top-4 z-10 -mx-4 -mt-4 px-4 pt-4 pb-4 bg-zinc-950/95 backdrop-blur-sm space-y-3 border-b border-zinc-800/70">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold text-zinc-300">
+                {editingSafariId
+                  ? "Sửa lịch sử duyệt web"
+                  : "Thêm lịch sử duyệt web"}
+              </h3>
+              {editingSafariId && (
+                <button
+                  type="button"
+                  onClick={resetSafariForm}
+                  className="flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                >
+                  <X className="size-3.5" /> Hủy sửa
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] text-zinc-500 mb-1">
+                  Tiêu đề trang web
+                </label>
+                <input
+                  type="text"
+                  placeholder="VD: Tìm kiếm Google: mua vé tàu đi Hải Phòng..."
+                  value={safariTitle}
+                  onChange={(e) => setSafariTitle(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-zinc-900 rounded-lg text-xs text-zinc-200 outline-none placeholder:text-zinc-600 focus:ring-1 focus:ring-sky-500/60"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-zinc-500 mb-1">
+                  Địa chỉ URL
+                </label>
+                <input
+                  type="text"
+                  placeholder="https://google.com/search?q=..."
+                  value={safariUrl}
+                  onChange={(e) => setSafariUrl(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-zinc-900 rounded-lg text-xs text-zinc-200 outline-none placeholder:text-zinc-600 focus:ring-1 focus:ring-sky-500/60 tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+              <div>
+                <label className="block text-[11px] text-zinc-500 mb-1">
+                  Thời gian truy cập
+                </label>
+                <input
+                  type="text"
+                  placeholder="2023-07-23 20:30"
+                  value={safariTime}
+                  onChange={(e) => setSafariTime(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-zinc-900 rounded-lg text-xs text-zinc-200 outline-none placeholder:text-zinc-600 focus:ring-1 focus:ring-sky-500/60 tabular-nums"
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleAddSafari}
+              disabled={isPending || !safariUrl.trim()}
+              className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-medium text-xs flex items-center gap-1.5 cursor-pointer mt-2"
+            >
+              {editingSafariId ? (
+                <>
+                  <CheckCircle className="size-4" /> Lưu
+                </>
+              ) : (
+                <>
+                  <Plus className="size-4" /> Thêm vào lịch sử web
+                </>
+              )}
+            </button>
+          </div>
+          <div>
+            <div className="pb-1.5 flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 Lịch sử duyệt web ({history.length})
               </h3>
@@ -625,10 +763,12 @@ export function MiscEditors({
                 history.map((h) => (
                   <div
                     key={h.id}
-                    className="p-3 flex items-center justify-between hover:bg-zinc-800/40 transition-colors"
+                    className={`p-3 flex items-center justify-between hover:bg-zinc-800/40 transition-colors ${
+                      editingSafariId === h.id ? "bg-sky-950/30" : ""
+                    }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="size-9 rounded-lg bg-zinc-800/80 border border-zinc-700 flex items-center justify-center shrink-0 text-sky-400">
+                      <div className="size-8 rounded-lg bg-zinc-800/70 flex items-center justify-center shrink-0 text-sky-400">
                         <Globe className="size-4" />
                       </div>
                       <div>
@@ -637,7 +777,7 @@ export function MiscEditors({
                             {h.title}
                           </span>
                         </div>
-                        <div className="flex items-center gap-2 text-[11px] text-zinc-400 mt-0.5 font-mono">
+                        <div className="flex items-center gap-2 text-[11px] text-zinc-400 mt-0.5 tabular-nums">
                           <span className="text-sky-400/90 truncate max-w-[280px]">
                             {h.url}
                           </span>
@@ -650,77 +790,28 @@ export function MiscEditors({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteSafari(h.id)}
-                      className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
-                      title="Xóa lịch sử"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
+                    <div className="flex items-center shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleEditSafari(h)}
+                        className="p-1.5 text-zinc-500 hover:text-sky-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                        title="Sửa"
+                      >
+                        <Pencil className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSafari(h.id)}
+                        className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-zinc-800 rounded transition-colors cursor-pointer"
+                        title="Xóa lịch sử"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))
               )}
             </div>
-          </div>
-
-          {/* Add Safari History Form */}
-          <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4 space-y-3">
-            <h3 className="text-xs font-semibold text-zinc-300">
-              Thêm lịch sử duyệt web
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Tiêu đề trang web
-                </label>
-                <input
-                  type="text"
-                  placeholder="VD: Tìm kiếm Google: mua vé tàu đi Hải Phòng..."
-                  value={safariTitle}
-                  onChange={(e) => setSafariTitle(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-sky-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Địa chỉ URL
-                </label>
-                <input
-                  type="text"
-                  placeholder="https://google.com/search?q=..."
-                  value={safariUrl}
-                  onChange={(e) => setSafariUrl(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 font-mono focus:outline-none focus:border-sky-500"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Thời gian truy cập
-                </label>
-                <input
-                  type="text"
-                  placeholder="2023-07-23 20:30"
-                  value={safariTime}
-                  onChange={(e) => setSafariTime(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 font-mono focus:outline-none focus:border-sky-500"
-                />
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleAddSafari}
-              disabled={isPending || !safariUrl.trim()}
-              className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-medium text-xs flex items-center gap-1.5 cursor-pointer mt-2"
-            >
-              <Plus className="size-4" /> Thêm vào lịch sử web
-            </button>
           </div>
         </div>
       )}

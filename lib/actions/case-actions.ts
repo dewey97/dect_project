@@ -77,7 +77,7 @@ export async function getCases() {
   }
 }
 
-/** Lấy danh sách Vụ án công khai cho trang /activate */
+/** Lấy danh sách Vụ án công khai */
 export async function getPublicCases() {
   try {
     const supabase = await createClient();
@@ -261,7 +261,6 @@ export async function updateCase(
 
     revalidatePath("/studio/cases");
     revalidatePath(`/studio/cases/${data.slug}`);
-    revalidatePath("/activate");
     return { success: true, data: data as DbCase };
   } catch (error: unknown) {
     console.error("Error updating case:", error);

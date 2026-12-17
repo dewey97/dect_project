@@ -154,13 +154,16 @@ export function AdminSidebar({
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="group relative size-9 rounded-lg bg-primary/20 hover:bg-primary/30 border border-primary/30 hover:border-primary/50 flex items-center justify-center transition-all cursor-pointer shadow-sm"
+            className="group relative size-9 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 hover:border-white/20 flex items-center justify-center transition-all cursor-pointer shadow-sm overflow-hidden"
             title="Mở rộng thanh điều hướng"
           >
-            <span className="font-mono text-primary font-bold text-xs tracking-tighter transition-all duration-200 group-hover:opacity-0 group-hover:scale-75">
-              AS
-            </span>
-            <ChevronRight className="size-4 text-primary absolute opacity-0 group-hover:opacity-100 group-hover:scale-110 transition-all duration-200" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/mark-dark.png"
+              alt="XPLORE"
+              className="size-6 object-contain transition-all duration-200 group-hover:opacity-0 group-hover:scale-75"
+            />
+            <ChevronRight className="size-4 text-zinc-200 absolute opacity-0 group-hover:opacity-100 group-hover:scale-110 transition-all duration-200" />
           </button>
         ) : (
           <>
@@ -170,14 +173,17 @@ export function AdminSidebar({
               className="group flex items-center gap-2.5 transition-opacity hover:opacity-90 min-w-0 text-left cursor-pointer"
               title="Thu gọn thanh điều hướng"
             >
-              <div className="relative size-8 rounded-lg bg-primary/20 flex items-center justify-center border border-primary/30 shrink-0 group-hover:bg-primary/30 group-hover:border-primary/50 transition-all">
-                <span className="font-mono text-primary font-bold text-xs tracking-tighter transition-all duration-200 group-hover:opacity-0 group-hover:scale-75">
-                  AS
-                </span>
-                <ChevronLeft className="size-4 text-primary absolute opacity-0 group-hover:opacity-100 group-hover:scale-110 transition-all duration-200" />
+              <div className="relative size-8 rounded-lg bg-zinc-900 flex items-center justify-center border border-white/10 shrink-0 group-hover:bg-zinc-800 group-hover:border-white/20 transition-all overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/brand/mark-dark.png"
+                  alt="XPLORE"
+                  className="size-5 object-contain transition-all duration-200 group-hover:opacity-0 group-hover:scale-75"
+                />
+                <ChevronLeft className="size-4 text-zinc-200 absolute opacity-0 group-hover:opacity-100 group-hover:scale-110 transition-all duration-200" />
               </div>
               <div className="min-w-0">
-                <h1 className="font-semibold text-sm leading-tight text-zinc-100 truncate group-hover:text-primary transition-colors">
+                <h1 className="font-semibold text-sm leading-tight text-zinc-100 truncate">
                   Admin Studio
                 </h1>
               </div>

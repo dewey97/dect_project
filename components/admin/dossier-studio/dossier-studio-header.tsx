@@ -8,13 +8,18 @@ import {
   RotateCcw,
   Check,
   Save,
-  Printer} from 'lucide-react'
+  Printer,
+  LayoutGrid,
+  FolderKanban,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { DbCase } from '@/lib/types/database'
 
 interface DossierStudioHeaderProps {
   caseId: string
   initialCases: DbCase[]
+  viewMode: 'by_type' | 'by_dossier'
+  setViewMode: React.Dispatch<React.SetStateAction<'by_type' | 'by_dossier'>>
   highlightEditable: boolean
   setHighlightEditable: React.Dispatch<React.SetStateAction<boolean>>
   zoomScale: number
@@ -31,6 +36,8 @@ interface DossierStudioHeaderProps {
 export function DossierStudioHeader({
   caseId,
   initialCases,
+  viewMode,
+  setViewMode,
   highlightEditable,
   setHighlightEditable,
   zoomScale,
@@ -60,6 +67,38 @@ export function DossierStudioHeader({
           <Edit3 className="w-3.5 h-3.5" />
           <span>EDIT: {highlightEditable ? 'ON' : 'OFF'}</span>
         </button>
+
+        {/* View Mode Switcher: Theo loại tài liệu <-> Theo bộ hồ sơ (Bàn chơi) */}
+        <div className="flex items-center bg-black/50 p-1 rounded-lg border border-white/10 text-xs">
+          <button
+            type="button"
+            onClick={() => setViewMode('by_type')}
+            className={cn(
+              'flex items-center gap-1.5 px-2.5 py-1 rounded-md font-semibold transition-all',
+              viewMode === 'by_type'
+                ? 'bg-zinc-800 text-white shadow-sm'
+                : 'text-neutral-400 hover:text-white'
+            )}
+            title="Xem & soạn thảo theo loại tài liệu (Lý lịch, Lời khai, Vật chứng)"
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>Theo loại</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('by_dossier')}
+            className={cn(
+              'flex items-center gap-1.5 px-2.5 py-1 rounded-md font-semibold transition-all',
+              viewMode === 'by_dossier'
+                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
+                : 'text-neutral-400 hover:text-white border border-transparent'
+            )}
+            title="Xem theo Bộ hồ sơ & kéo-thả vị trí đồng bộ sang Gameplay Online"
+          >
+            <FolderKanban className="w-3.5 h-3.5" />
+            <span>Theo bộ hồ sơ</span>
+          </button>
+        </div>
 
         {/* Zoom Controls (Figma / Vector Canvas) */}
         <div className="flex items-center bg-black/50 p-1 rounded-lg border border-white/10 text-xs">

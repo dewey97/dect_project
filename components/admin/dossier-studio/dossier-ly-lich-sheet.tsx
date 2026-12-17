@@ -65,21 +65,24 @@ export function DossierLyLichSheet({
       id={`doc-sheet-${docItem.tag_code}`}
       onClick={onSelect}
       className={cn(
-        "flex flex-col items-center gap-6 transition-all",
-        !readOnly && "cursor-pointer group p-3 rounded-2xl border-2",
-        !readOnly &&
-          (isSelected
-            ? "border-amber-500/80 bg-amber-500/5 shadow-2xl ring-4 ring-amber-500/10"
-            : "border-transparent hover:border-white/20 hover:bg-white/[0.02]"),
+        "flex flex-col items-center gap-4 transition-all",
+        !readOnly && "cursor-pointer group",
       )}
     >
       {/* Header Label */}
       {!readOnly && (
-        <div className="flex items-center justify-between w-full px-2 py-1 text-xs">
-          <div className="flex items-center gap-2">
+        <div
+          className={cn(
+            "flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl border transition-all text-xs",
+            isSelected
+              ? "border-amber-500/80 bg-[#1a1b22] shadow-[0_0_20px_rgba(245,158,11,0.15)] ring-2 ring-amber-500/20"
+              : "border-white/10 bg-[#14151a] group-hover:border-white/25 group-hover:bg-[#181920]",
+          )}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
             <span
               className={cn(
-                "font-mono font-bold px-2 py-0.5 rounded text-[11px]",
+                "font-mono font-bold px-2 py-0.5 rounded text-[11px] shrink-0",
                 isSelected
                   ? "bg-amber-500 text-black font-extrabold"
                   : "bg-zinc-800 text-zinc-300",
@@ -87,24 +90,24 @@ export function DossierLyLichSheet({
             >
               {docItem.tag_code}
             </span>
-            <span className="font-semibold text-zinc-200 text-sm max-w-[160px] truncate">
+            <span className="font-semibold text-zinc-200 text-sm max-w-[240px] truncate">
               {docData.fullName || docItem.subject_name}
             </span>
           </div>
-          <span className="text-[11px] text-zinc-500 font-mono">
-            Lý Lịch (Figma Master)
-          </span>
         </div>
       )}
 
-      {/* Khung tài liệu: Chuẩn 1:1 theo Figma Master (Double Red Border, Dotted lines, Đầy đủ chứng nhận điều tra) */}
+      {/* Khung tài liệu: Double Red Border, Dotted lines, Đầy đủ chứng nhận điều tra */}
       <div
         style={{
           width: "1050px",
           height: "730px",
           fontFamily: "EB Garamond, serif",
         }}
-        className="print-canvas-hs bg-[#FAF7EE] p-[15px] shadow-2xl relative select-text text-[#171717] flex justify-between items-stretch overflow-hidden print-page-break"
+        className={cn(
+          "print-canvas-hs bg-[#FAF7EE] p-[15px] shadow-2xl relative select-text text-[#171717] flex justify-between items-stretch overflow-hidden print-page-break transition-shadow",
+          !readOnly && isSelected && "ring-2 ring-amber-500/50",
+        )}
       >
         {/* NỬA TRÁI (TRANG 1) - KHUNG VIỀN ĐÔI MÀU ĐỎ #BA2B27 */}
         <div className="w-[500px] h-[699px] bg-[#FFFDF6] border-[3px] border-[#BA2B27] p-2 relative flex flex-col justify-between">

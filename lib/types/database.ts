@@ -97,6 +97,7 @@ export interface DbCaseDossier {
   title: string;
   document_codes: string[];
   flow_position: { x: number; y: number } | null;
+  layout_config?: Record<string, { x: number; y: number }> | null;
   description: string | null;
   created_at: string;
   updated_at: string;

@@ -13,6 +13,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { normalizeCallType } from "@/lib/phone/call-type";
 import { usePhoneData } from "@/lib/hooks/use-phone-data";
 import {
   findCharacterByPhoneOrName,
@@ -150,19 +151,6 @@ export function PhoneApp({
       groupedContacts[key].push(c);
     });
 
-  const defaultDurations: Record<string, string> = {
-    L01: "00:45",
-    L02: "01:24",
-    L03: "02:18",
-    L04: "00:52",
-    L05: "03:10",
-    L06: "01:05",
-    L07: "04:30",
-    L08: "00:38",
-    L09: "02:05",
-    L10: "01:40",
-  };
-
   const recents: PhoneCallRecord[] = (callsData as RawCallRecord[]).map(
     (item: RawCallRecord, idx: number): PhoneCallRecord => {
       const rawName =
@@ -173,24 +161,18 @@ export function PhoneApp({
         ? item.time_str
         : item.timestamp || item.time || "";
 
+      const kind = normalizeCallType(item.call_type);
       const isMissed =
-        item.call_type === "INCOMING_MISSED" ||
+        kind === "missed" ||
         String(item.is_missed).toUpperCase() === "TRUE" ||
         item.is_missed === true;
 
-      const isOutgoing = item.call_type === "OUTGOING";
-      const isIncoming =
-        item.call_type === "INCOMING" || item.call_type === "INCOMING_ACCEPTED";
+      const isOutgoing = !isMissed && kind === "outgoing";
+      const isIncoming = !isMissed && kind === "incoming";
 
-      const duration =
-        item.duration ||
-        item.call_duration ||
-        item.duration_str ||
-        (!isMissed
-          ? defaultDurations[item.call_id || ""] ||
-            defaultDurations[`L0${idx + 1}`] ||
-            "01:15"
-          : "");
+      const duration = isMissed
+        ? ""
+        : item.duration || item.call_duration || item.duration_str || "";
 
       const callCode =
         item.code || item.call_id || `CALL-${String(idx + 1).padStart(2, "0")}`;
@@ -200,12 +182,11 @@ export function PhoneApp({
         code: callCode,
         name,
         phone,
-        type:
-          item.call_type === "INCOMING_MISSED"
-            ? "di động"
-            : isOutgoing
-              ? "cuộc gọi đi"
-              : item.label_type || "di động",
+        type: isMissed
+          ? "di động"
+          : isOutgoing
+            ? "cuộc gọi đi"
+            : item.label_type || "di động",
         time: timeFormatted,
         duration,
         isMissed,
@@ -443,11 +424,11 @@ export function PhoneApp({
                         {/* Right: [Thời lượng]  [Thời điểm] (ĐÃ BỎ ICON THÔNG TIN (i)) */}
                         <div className="flex items-center gap-2 shrink-0 text-right">
                           {call.duration && (
-                            <span className="text-[13px] font-mono font-normal text-[#8E8E93]">
-                              ({call.duration})
+                            <span className="text-[14px] font-normal tabular-nums text-[#8E8E93]">
+                              {call.duration}
                             </span>
                           )}
-                          <span className="text-[14px] font-normal text-[#8E8E93]">
+                          <span className="text-[14px] font-normal tabular-nums text-[#8E8E93]">
                             {call.time}
                           </span>
                         </div>
@@ -491,9 +472,6 @@ export function PhoneApp({
                   <h2 className="text-[22px] font-semibold text-[#1A1B1F] mt-2 text-center">
                     {selectedContact.name}
                   </h2>
-                  <span className="text-[13px] text-[#8E8E93] mt-0.5">
-                    {selectedContact.category || "Liên hệ cá nhân"}
-                  </span>
                 </div>
 
                 {/* 4 Quick Action Buttons */}
@@ -552,23 +530,13 @@ export function PhoneApp({
                     </div>
                   </div>
 
-                  {/* Category / Relationship */}
-                  <div className="p-3">
-                    <div className="text-[11px] font-medium text-[#8E8E93]">
-                      Phân loại
-                    </div>
-                    <div className="text-[14px] text-[#1A1B1F] mt-0.5">
-                      {selectedContact.category || "Người quen"}
-                    </div>
-                  </div>
-
-                  {/* Investigation Note if any */}
+                  {/* Contact Note if any */}
                   {selectedContact.note && (
-                    <div className="p-3 bg-[#FFFBEA]/60">
-                      <div className="text-[11px] font-medium text-[#B45309]">
-                        Ghi chú vụ án
+                    <div className="p-3">
+                      <div className="text-[11px] font-medium text-[#8E8E93]">
+                        Ghi chú
                       </div>
-                      <div className="text-[13px] text-[#78350F] mt-0.5 whitespace-pre-wrap">
+                      <div className="text-[13px] text-[#1A1B1F] mt-0.5 whitespace-pre-wrap">
                         {selectedContact.note}
                       </div>
                     </div>

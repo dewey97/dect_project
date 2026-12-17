@@ -11,7 +11,7 @@ import { isPlayGatingEnabled } from "@/lib/payments/ownership";
 
 export const dynamic = "force-dynamic";
 
-// `gating` tells /activate whether it may fall back to the old open entry.
+// `gating` tells the client whether play gating is enforced.
 const json = (body: Record<string, unknown>, status = 200) =>
   noStoreJson({ ...body, gating: isPlayGatingEnabled() }, status);
 

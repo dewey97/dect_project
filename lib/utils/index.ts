@@ -88,3 +88,35 @@ export function normalizeMediaUrl(url: string | undefined | null): string {
   return trimmed;
 }
 
+/**
+ * Normalizes audio URLs from Google Drive or local/direct sources.
+ * Routes Google Drive share links through `/api/audio-proxy?id={id}` so `<audio>` can stream them.
+ */
+export function normalizeAudioUrl(url: string | undefined | null): string {
+  if (!url) return "";
+  const trimmed = url.trim();
+
+  if (
+    trimmed.startsWith("/api/audio-proxy") ||
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("blob:") ||
+    trimmed.startsWith("data:")
+  ) {
+    return trimmed;
+  }
+
+  const driveFileMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (driveFileMatch?.[1]) {
+    return `/api/audio-proxy?id=${driveFileMatch[1]}`;
+  }
+
+  if (trimmed.includes("drive.google.com")) {
+    const driveIdMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (driveIdMatch?.[1]) {
+      return `/api/audio-proxy?id=${driveIdMatch[1]}`;
+    }
+  }
+
+  return trimmed;
+}
+

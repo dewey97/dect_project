@@ -65,7 +65,7 @@ Các cột manh mối (`is_clue`, `is_key_clue`, `clue_title`, `clue_analysis`) 
 ```json
 {
   "chassis": "iphone_classic",
-  "wallpaper_url": "/images/cases/case_000/phone/clean_beach_wallpaper.png",
+  "wallpaper_url": "<URL ảnh tải lên Supabase Storage, folder wallpapers>",
   "status_bar": {
     "time": "21:30",
     "battery": 15,
@@ -101,15 +101,16 @@ Giao diện quản trị 3 cột tại `app/(admin)/studio/phone/`:
 1. **Cột 1 — Case Picker & Stats Bar**:
    - Chọn vụ án cần biên soạn.
    - Hiển thị thống kê tổng số chứng cứ số, tin nhắn, cuộc gọi, ảnh.
-   - Nút nạp template mặc định 15 apps iOS chuẩn.
 
 2. **Cột 2 — Editor Tabs chuyên biệt**:
-   - **Thiết bị**: Đổi chassis (`iphone_classic`, `iphone_modern`, `android_vintage`), ảnh nền, pin, sóng. Không có mã mở khóa: màn khóa mở bằng chạm, không lưu passcode (migration 50).
-   - **Launcher Apps**: Bật/tắt app, đổi tên, icon, toggle Dock, khóa app theo Checkpoint ID.
+   - **Thiết bị**: các phần có tiêu đề và đường ngăn mảnh (Máy & hình nền, Thanh trạng thái & màn khóa, Thông tin trong Cài đặt, Ứng dụng): chọn mẫu máy (tên ngắn), nút hình nền (tải lên / bỏ, không có ảnh mặc định), giờ, pin, nhà mạng, ngày màn khóa, các dòng thông tin trong Cài đặt. Không còn ô Label/Description. Không có mã mở khóa: màn khóa mở bằng chạm, không lưu passcode (migration 50).
+   - **Ứng dụng** (nằm trong tab Thiết bị, dưới phần máy): hai cột Màn hình chính / Dock. Mỗi dòng: icon (bấm để tải icon mới), tên. Studio không còn chỉnh khóa app (`is_locked`, `unlock_checkpoint_id`); app đã khóa từ trước vẫn giữ trạng thái trong DB. Rê chuột hiện nút lên/xuống, chuyển Dock, gỡ app. Thêm app bằng ô "Thêm app…" (chỉ liệt kê loại chưa có). Không còn nút tạo 15 app mặc định.
    - **Tin nhắn**: Danh sách hội thoại tự xếp theo tin mới nhất (giống điện thoại, `lib/phone/message-time.ts`) và hiện giờ tin cuối. Mỗi dòng: giờ, Gửi/Nhận, nội dung, loại Chữ/Ảnh/Âm thanh (ảnh/âm thanh: tải lên hoặc dán URL). Kéo tay nắm để đổi thứ tự, nút + giữa hai dòng để chèn, Ctrl+Z / Ctrl+Y để hoàn tác. Tên người gửi tự lấy theo vai trò và tên hội thoại. Bấm hội thoại thì điện thoại mở đúng hội thoại đó; bản nháp chưa lưu hiện ngay trên điện thoại (`PhoneDataOverrideContext`).
      - **Giờ để trống** = cùng giờ tin phía trên. Trên điện thoại, giờ chung của cả cụm chỉ hiện một lần, dưới tin cuối cụm (cụm kết thúc ở tin ngay trước tin có giờ mới). Ô trống hiện mờ giờ thừa hưởng (`↳ 14:30`); dòng không có giờ nào phía trên báo "Thiếu giờ". Giờ đọc được: `20:15`, `22/07 21:17`, `22/07/2016 20:30` (bỏ qua năm khi sắp xếp).
      - Xóa hội thoại là xóa hẳn các dòng trong `phone_messages`, không có thùng rác.
-   - **Cuộc gọi**: Form thêm ở trên cùng: tên, số, loại Nhỡ/Đến/Đi, giờ, thời lượng (ẩn khi gọi nhỡ), ghi âm (tùy chọn). Không còn trường manh mối.
+   - **Cuộc gọi**: Form thêm ở trên cùng: tên, số, loại Nhỡ/Đến/Đi, giờ, thời lượng (ẩn khi gọi nhỡ), ghi âm (tùy chọn). Không còn trường manh mối. `call_type` lưu `INCOMING` / `OUTGOING` / `INCOMING_MISSED`; đọc qua `normalizeCallType` (`lib/phone/call-type.ts`).
+   - **Ảnh**: chỉ thêm bằng nút "Nhập ảnh vào điện thoại" (tải file lên Supabase Storage, chọn được nhiều ảnh). Không còn ô dán URL. Sửa ảnh: đổi tiêu đề, mô tả, ngày, địa điểm, hoặc "Đổi ảnh" (tải file mới).
+   - **Sửa mục đã có**: Cuộc gọi, Danh bạ, Ảnh, Ghi chú, Ngân hàng, Safari đều có nút bút chì: nạp mục lên form, bấm "Lưu" để ghi đè, "Hủy sửa" để quay về thêm mới.
    - **Danh bạ**: Form thêm ở trên cùng: họ tên, tên lưu trên máy, số, nhóm, ghi chú. Liên hệ có tên luôn là đã lưu (`is_saved = true`); không còn avatar, cờ nghi vấn, điền nhanh từ hồ sơ.
    - **Thư viện Ảnh**: Upload hàng loạt ảnh vào bucket `phone-assets`, gắn cờ chứng cứ phá án.
    - **Notes / LRPBANK / Safari**: mỗi mục một tab riêng trên sidebar. LRPBANK (tên ngân hàng trong ứng dụng `banking`): thêm, sửa (bút chì ở từng giao dịch), xóa giao dịch.

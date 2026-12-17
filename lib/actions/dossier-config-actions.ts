@@ -45,13 +45,14 @@ export async function saveCaseDossier(
     documentCodes: string[];
     description?: string;
     flowPosition?: { x: number; y: number } | null;
+    layoutConfig?: Record<string, { x: number; y: number }>;
   },
 ): Promise<{ ok: boolean; error?: string; dossier?: DbCaseDossier }> {
   try {
     await requireAdminAuth();
     const supabase = await createClient();
 
-    const upsertData = {
+    const upsertData: Record<string, unknown> = {
       case_id: caseId,
       dossier_key: payload.dossierKey.trim().toLowerCase(),
       title: payload.title.trim(),
@@ -62,6 +63,10 @@ export async function saveCaseDossier(
       flow_position: payload.flowPosition || null,
       updated_at: new Date().toISOString(),
     };
+
+    if (payload.layoutConfig !== undefined) {
+      upsertData.layout_config = payload.layoutConfig;
+    }
 
     const { data, error } = await supabase
       .from("case_dossiers")
@@ -83,6 +88,51 @@ export async function saveCaseDossier(
         err instanceof Error
           ? err.message
           : "Lỗi không xác định khi lưu bộ hồ sơ",
+    };
+  }
+}
+
+/** Cập nhật hàng loạt layout_config (vị trí hiển thị 2D) cho các bộ hồ sơ */
+export async function saveDossiersLayoutConfig(
+  caseId: string,
+  updates: Array<{
+    dossierKey: string;
+    layoutConfig: Record<string, { x: number; y: number }>;
+  }>,
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await requireAdminAuth();
+    const supabase = await createClient();
+    const now = new Date().toISOString();
+
+    const results = await Promise.all(
+      updates.map((u) =>
+        supabase
+          .from("case_dossiers")
+          .update({
+            layout_config: u.layoutConfig,
+            updated_at: now,
+          })
+          .eq("case_id", caseId)
+          .eq("dossier_key", u.dossierKey.trim().toLowerCase()),
+      ),
+    );
+
+    const firstError = results.find((r) => r.error)?.error;
+    if (firstError) {
+      console.error("[saveDossiersLayoutConfig] Error:", firstError);
+      return { ok: false, error: firstError.message };
+    }
+
+    return { ok: true };
+  } catch (err: unknown) {
+    console.error("[saveDossiersLayoutConfig] Unexpected error:", err);
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Lỗi không xác định khi lưu vị trí bộ hồ sơ",
     };
   }
 }

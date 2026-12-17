@@ -5,7 +5,6 @@
  *   /play/<case_id>/lobby?room=CODE  Phòng chờ và intro đồng bộ của phòng
  *   /play/<case_id>/board            Bàn điều tra online
  *   /play/<case_id>/box              Bàn đồng hành bản hộp
- *   /play/<case_id>/phone            Điện thoại nạn nhân
  *
  * `?room=CODE` là phiên chơi nhóm, không phải trang: gắn kèm khi đang ở phòng.
  * Logic thuần, không import alias để chạy được bằng `node --test`.
@@ -30,9 +29,6 @@ export const boardPath = (caseId: string, room?: string | null) =>
 
 export const boxPath = (caseId: string, room?: string | null) =>
   withRoom(`${base(caseId)}/box`, room);
-
-export const phonePath = (caseId: string, room?: string | null) =>
-  withRoom(`${base(caseId)}/phone`, room);
 
 /** case_id trong pathname `/play/<case_id>/...`, null nếu không phải route chơi. */
 export function caseIdFromPath(pathname: string): string | null {

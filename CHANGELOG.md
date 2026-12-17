@@ -49,6 +49,18 @@ All notable changes to the Detective Case System (dect_project) will be document
 - `scripts/ops/import-runtime-data.mjs`: sửa `ROOT_DIR` (script đã chuyển vào `scripts/ops/`, trước đó đọc nhầm `scripts/data/` và sinh SQL rỗng).
 - Dữ liệu: đã nạp dòng `world` vào `map_vectors` từ `data/maps/world_vector_map.json` (28 POI, 1978 đường).
 
+### Checkpoint Studio: kéo thả thứ tự câu hỏi
+
+- Tab Danh sách: kéo thả hoặc nút ↑ ↓ để đổi thứ tự câu; Studio nối lại `depends_on` thành đường thẳng và lưu ngay (`chainDependencies` trong `lib/progress/question-flow.ts`). Kết luận luôn cuối, Hậu án sau Kết luận.
+- Bỏ dropdown chọn checkpoint trong Inspector (chọn câu ở Danh sách/Sơ đồ).
+- Bỏ dấu cảnh báo "!" (chưa có đáp án, chưa có narrative, chưa có câu hỏi, thiếu tiền đề) ở Danh sách và Sơ đồ; xóa `getCheckpointIssues`. Server vẫn chặn chấm câu chưa cấu hình đáp án.
+
+### Bảng điều tra Studio: tải ảnh lên Supabase, bỏ Test bảng
+
+- Nút **Tải lên** cạnh ô URL của ghim ảnh và ô link ảnh đại diện nhân vật (`components/admin/shared/image-upload-button.tsx`). Ảnh nén WebP trong trình duyệt (cạnh dài ≤ 1920px) trước khi gửi.
+- `/api/admin/upload`: chỉ nhận ảnh/âm thanh/video ≤ 15 MB, làm sạch `subfolder`, đặt `cacheControl` 1 năm, không ghi đè tệp.
+- Bỏ chế độ Test bảng và các modal chơi thử trong `floating-board-panel.tsx`.
+
 ### Gộp "Tên + Mã chứng cứ" và "Tra cứu" vào "Nhiều ô"
 
 - Dropdown loại câu chỉ còn: So khớp, Trắc nghiệm, Tự do, Tự do (AI chấm), Nhiều ô. Câu cũ chưa đổi vẫn mở được (loại hiện "(cũ)").
@@ -69,18 +81,6 @@ All notable changes to the Detective Case System (dect_project) will be document
 
 - Dropdown loại câu bỏ "Danh sách tên". Câu Tự do có công tắc **Nhiều tên, không theo thứ tự**; bật lên là `kind = name_list` (chấm như cũ: đủ tên bắt buộc, cho thêm tên tùy chọn, tên ngoài danh sách là sai). Dữ liệu và cách chấm không đổi.
 
-### Checkpoint Studio: kéo thả thứ tự câu hỏi
-
-- Tab Danh sách: kéo thả hoặc nút ↑ ↓ để đổi thứ tự câu; Studio nối lại `depends_on` thành đường thẳng và lưu ngay (`chainDependencies` trong `lib/progress/question-flow.ts`). Kết luận luôn cuối, Hậu án sau Kết luận.
-- Bỏ dropdown chọn checkpoint trong Inspector (chọn câu ở Danh sách/Sơ đồ).
-- Bỏ dấu cảnh báo "!" (chưa có đáp án, chưa có narrative, chưa có câu hỏi, thiếu tiền đề) ở Danh sách và Sơ đồ; xóa `getCheckpointIssues`. Server vẫn chặn chấm câu chưa cấu hình đáp án.
-
-### Bảng điều tra Studio: tải ảnh lên Supabase, bỏ Test bảng
-
-- Nút **Tải lên** cạnh ô URL của ghim ảnh và ô link ảnh đại diện nhân vật (`components/admin/shared/image-upload-button.tsx`). Ảnh nén WebP trong trình duyệt (cạnh dài ≤ 1920px) trước khi gửi.
-- `/api/admin/upload`: chỉ nhận ảnh/âm thanh/video ≤ 15 MB, làm sạch `subfolder`, đặt `cacheControl` 1 năm, không ghi đè tệp.
-- Bỏ chế độ Test bảng và các modal chơi thử trong `floating-board-panel.tsx`.
-
 ### Dọn code các loại câu hỏi đã bỏ
 
 - Xóa thẩm tra nghi phạm (`suspect_interrogation`, `AddSuspectModal`, form Studio), câu hỏi phụ (`followup`, `FollowupQuestionModal` và các form con) và `CulpritEpilogueModal`.
@@ -96,13 +96,18 @@ All notable changes to the Detective Case System (dect_project) will be document
 - `isPhoneLookup` và `isConclusion` chỉ dùng flag (`unlocksPhone`/`endsCase`), không dò kind cũ.
 - Giữ nguyên board UI (`IndictmentModal`, `PhoneLookupModal`, `nodeKind`) và legacy fallback trong grader.
 
-
 ## [2026-12-11]
 
 ### Sửa lỗi lưu báo "[object Object]"
 
 - Lỗi Supabase là object thường, không phải `Error`, nên `String(error)` hiện "[object Object]". Thêm `errorMessage()` (`lib/utils/error-message.ts`) đọc `message`/`details`/`hint`/`code`; dùng cho mọi server action và route `app/api`.
 - Phone Studio: thêm tab LRPBANK trên sidebar (mở ứng dụng ngân hàng ở preview), sửa được giao dịch đã có; Notes/Safari mỗi tab chỉ hiện đúng mục của nó. Ứng dụng ngân hàng đổi tên thành LRPBANK.
+- Phone Studio, Calls/Contacts/Photos/Notes/Bank/Safari: bỏ khung viền quanh form và danh sách, ô nhập không viền (nền tối, viền sáng khi focus), form ngăn với danh sách bằng một đường mảnh, thông báo lỗi/thành công thành dòng chữ, số và ngày dùng chữ số đều (`tabular-nums`) thay cho font mono.
+- Phone Studio, Ảnh: chỉ nhập ảnh bằng tải file lên ("Nhập ảnh vào điện thoại"), bỏ form thêm ảnh bằng URL; form chỉ hiện khi sửa ảnh, có nút "Đổi ảnh".
+- Phone Studio: sửa được mục đã có ở Cuộc gọi, Danh bạ, Ảnh, Ghi chú, Safari (nút bút chì nạp mục vào form, nút "Lưu"/"Hủy sửa"); form Ghi chú và Safari chuyển lên đầu.
+- Cuộc gọi: `lib/phone/call-type.ts` đọc `call_type` mọi cách viết (`INCOMING`/`incoming`/`INCOMING_MISSED`/`missed`...). Trước đây Studio hiện mọi cuộc gọi là nhỡ (so chữ thường với dữ liệu viết hoa), còn điện thoại không nhận cuộc gọi Studio tạo. Studio giờ lưu `INCOMING`/`OUTGOING`/`INCOMING_MISSED`. Bỏ thời lượng giả (`defaultDurations`, mặc định "01:15") trong app Điện thoại; thời lượng và thời điểm cùng font, cùng cỡ.
+- Phone Studio: tab Apps gộp vào tab Device; bỏ nút "Thêm 15 app mặc định"; danh sách app thành dòng gọn không viền, hai cột Màn hình chính / Dock, nút phụ chỉ hiện khi rê chuột; thêm app chỉ chọn loại chưa có. Bỏ khóa/mở app theo câu hỏi trong Studio. Tab Device có tiêu đề và đường ngăn cho từng phần.
+- Phone Studio, tab Device: gộp thành một khối không viền; mẫu máy chỉ hiện tên ngắn; bỏ ô Label và Description; hình nền thành nút nhỏ (tải lên / bỏ). Xóa ảnh hình nền mặc định trong `public/` (`clean_beach_wallpaper.png`, `ios7_wallpaper.jpg`, `ios9_wave_wallpaper.jpg`); hình nền giờ chỉ lấy từ ảnh tải lên.
 - Bỏ trường manh mối của dữ liệu điện thoại (`is_clue`, `is_key_clue`, `clue_title`, `clue_analysis`): không còn ô nhập trong Phone Studio, không còn nút (i) "Manh mối điều tra" và ghim ★ trong app Tin nhắn. Migration `58_drop_phone_clue_columns.sql` xóa các cột này (chạy sau khi deploy code).
 - Điện thoại: làm lại giao diện LRPBANK theo app ngân hàng thật: nền sáng, thẻ tài khoản (số dư ẩn mặc định), phím tắt Chuyển tiền/QR/Nạp ĐT/Hóa đơn (chế độ chỉ xem), lịch sử giao dịch nhóm theo ngày, mới nhất lên đầu, màn hình chi tiết giao dịch toàn màn hình. Số dư lấy theo `balance_after` của giao dịch mới nhất nếu có.
 - Phone Studio: lưu tin nhắn mới cùng tin cũ bị gửi `id = null`; `savePhoneMessagesBatch` cập nhật tin cũ theo `id`, chèn tin mới riêng, và chỉ xóa tin bị bỏ sau khi lưu xong (trước đây xóa trước, lưu lỗi là mất tin).

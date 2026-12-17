@@ -60,21 +60,14 @@ test.describe("Phone Case Custom App & Deep Clone (P29)", () => {
       // 3. Mở Phone Studio cho case tạm thời
       await page.goto(`/studio/phone?case=${tempCaseSlug}`);
 
-      // 4. Chuyển sang tab Ứng dụng
-      const appsTab = page.getByRole("tab", { name: /Ứng dụng/i });
-      await expect(appsTab).toBeVisible({ timeout: 10_000 });
-      await appsTab.click();
+      // 4. Tab Device (mặc định) chứa phần Ứng dụng: chọn loại app và bấm Thêm
+      const appSelect = page.getByLabel("Chọn app để thêm");
+      await expect(appSelect).toBeVisible({ timeout: 10_000 });
+      await appSelect.selectOption("notes");
+      await page.getByRole("button", { name: "Thêm app" }).click();
 
-      // 5. Nhập tên app tùy biến và bấm Thêm ứng dụng
-      const customAppName = "AppThửNghiệm";
-      const nameInput = page.getByPlaceholder("Tên hiển thị (tùy chọn)");
-      await nameInput.fill(customAppName);
-
-      const addBtn = page.getByRole("button", { name: /Thêm ứng dụng/i });
-      await addBtn.click();
-
-      // 6. Kiểm tra Phone Simulator bên phải đã render app mới
-      const renderedApp = page.locator(`button[title*="${customAppName}"]`);
+      // 5. Phone Simulator bên phải render app mới (tên mặc định "Ghi chú")
+      const renderedApp = page.locator('button[title*="Ghi chú"]');
       await expect(renderedApp).toBeVisible({ timeout: 10_000 });
     } finally {
       // Dọn sạch case tạm và các bảng liên quan (ON DELETE CASCADE)

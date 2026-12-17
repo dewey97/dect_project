@@ -7,8 +7,7 @@ import { useRoomSync } from "@/components/investigation/room/room-sync-context";
 import { normalizeRoomCode } from "@/lib/rooms/code";
 import { readSavedRoomId } from "@/lib/rooms/client";
 import { NICKNAME_MAX_LENGTH, cleanNickname } from "@/lib/rooms/nickname";
-import { boxPath, playPath } from "@/lib/play/routes";
-import { normalizeCaseId } from "@/lib/cases/case-id";
+import { boxPath } from "@/lib/play/routes";
 import { QrScanner } from "./qr-scanner";
 import {
   PHYSICAL_ASSET,
@@ -23,7 +22,39 @@ const NICKNAME_KEY = "dect_player_nickname";
 const DEFAULT_MAX_PLAYERS = 4;
 const MAX_PLAYERS = 8;
 
-type Step = "choose" | "create" | "join" | "join-name";
+// Box code: 12 ký tự, alphabet không có 0/O/1/I/L.
+const BOX_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+function normalizeBoxInput(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+function isBoxCode(normalized: string): boolean {
+  return (
+    normalized.length === 12 &&
+    [...normalized].every((ch) => BOX_ALPHABET.includes(ch))
+  );
+}
+
+/** Parse QR trên hộp game: URL dạng /play/<caseId>?ui=... hoặc plain box code. */
+function parseBoxQr(raw: string): string | null {
+  const text = raw.trim();
+  // Plain box code
+  const plain = normalizeBoxInput(text);
+  if (isBoxCode(plain)) return plain;
+  // URL with ?box= param
+  try {
+    const url = new URL(text);
+    const boxParam = url.searchParams.get("box");
+    if (boxParam) {
+      const norm = normalizeBoxInput(boxParam);
+      if (isBoxCode(norm)) return norm;
+    }
+  } catch {
+    // not a URL
+  }
+  return null;
+}
+
+type Step = "activate" | "choose" | "create" | "join-code" | "join-name";
 
 function savedNickname(): string {
   try {
@@ -42,9 +73,10 @@ function rememberNickname(nickname: string): void {
 }
 
 /**
- * Màn vào game bản vật lý (Figma UIUX New 1. → 1.3.1.):
- * chọn cách chơi, tạo phòng (tên + số thám tử), tham gia phòng (mã rồi tên).
- * Cùng logic phòng với `PlayEntry`; chơi một mình vào thẳng màn chơi `/box`.
+ * Màn vào game bản vật lý:
+ * activate (QR/nhập box code) → choose (solo/tạo phòng/tham gia phòng)
+ * → create (tên + số thám tử) hoặc join-code (nhập mã phòng) → join-name (tên).
+ * Đã sở hữu → skip activate, vào thẳng choose.
  */
 export function PhysicalEntry({
   caseId,
@@ -70,14 +102,21 @@ export function PhysicalEntry({
     clearExitReason,
   } = useRoomSync();
 
-  const [step, setStep] = useState<Step>(
-    pendingRoomCode ? "join-name" : "choose",
-  );
+  const needsActivation = !!access && !ownsCase;
+  const initialStep: Step = pendingRoomCode
+    ? "join-name"
+    : needsActivation
+      ? "activate"
+      : "choose";
+
+  const [step, setStep] = useState<Step>(initialStep);
   const [nickname, setNickname] = useState("");
   const [maxPlayers, setMaxPlayers] = useState(DEFAULT_MAX_PLAYERS);
-  const [code, setCode] = useState(pendingRoomCode ?? "");
+  const [roomCode, setRoomCode] = useState(pendingRoomCode ?? "");
+  const [boxCode, setBoxCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [savedRoomId, setSavedRoomId] = useState<string | null>(null);
+  const [redeeming, setRedeeming] = useState(false);
 
   useEffect(() => {
     const saved = savedNickname();
@@ -85,7 +124,7 @@ export function PhysicalEntry({
   }, []);
   useEffect(() => {
     if (pendingRoomCode) {
-      setCode(pendingRoomCode);
+      setRoomCode(pendingRoomCode);
       setStep("join-name");
     }
   }, [pendingRoomCode]);
@@ -109,6 +148,50 @@ export function PhysicalEntry({
     setStep(next);
   };
 
+  // --- Redeem box code ---
+  const redeemBoxCode = async (code: string) => {
+    setRedeeming(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/box/redeem", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        go("choose");
+        return;
+      }
+      if (data.error === "not_logged_in") {
+        setError("Vui lòng đăng nhập trước khi kích hoạt mã.");
+      } else if (data.error === "invalid_code") {
+        setError("Mã không hợp lệ. Kiểm tra lại mã trên hộp game.");
+      } else if (data.error === "code_used") {
+        setError("Mã này đã được sử dụng.");
+      } else if (data.error === "rate_limited") {
+        setError("Thử quá nhiều lần. Vui lòng đợi 1 phút.");
+      } else {
+        setError("Lỗi kích hoạt. Thử lại sau.");
+      }
+    } catch {
+      setError("Không kết nối được máy chủ. Kiểm tra kết nối mạng.");
+    } finally {
+      setRedeeming(false);
+    }
+  };
+
+  const submitBoxCode = (e: FormEvent) => {
+    e.preventDefault();
+    const normalized = normalizeBoxInput(boxCode);
+    if (!isBoxCode(normalized)) {
+      setError("Mã gồm 12 ký tự (XXXX-XXXX-XXXX). Kiểm tra lại.");
+      return;
+    }
+    redeemBoxCode(normalized);
+  };
+
+  // --- Room ---
   const submitCreate = async (e: FormEvent) => {
     e.preventDefault();
     const nick = cleanNickname(nickname);
@@ -118,16 +201,16 @@ export function PhysicalEntry({
     if (!res.success) setError(res.error ?? "Không tạo được phòng.");
   };
 
-  const submitCode = (e: FormEvent) => {
+  const submitRoomCode = (e: FormEvent) => {
     e.preventDefault();
-    if (!normalizeRoomCode(code)) return setError("Mã phòng gồm 4 ký tự.");
+    if (!normalizeRoomCode(roomCode)) return setError("Mã phòng gồm 4 ký tự.");
     go("join-name");
   };
 
   const submitJoin = async (e: FormEvent) => {
     e.preventDefault();
-    const normalized = normalizeRoomCode(code);
-    if (!normalized) return go("join");
+    const normalized = normalizeRoomCode(roomCode);
+    if (!normalized) return go("join-code");
     const nick = cleanNickname(nickname);
     if (!nick) return setError("Vui lòng nhập tên hiển thị (1–20 ký tự).");
     rememberNickname(nick);
@@ -148,6 +231,69 @@ export function PhysicalEntry({
     />
   );
 
+  // ═══════════════ STEP: ACTIVATE ═══════════════
+  if (step === "activate") {
+    return (
+      <form onSubmit={submitBoxCode}>
+        <PhysicalPanel
+          title="Kích hoạt hộp game"
+          subtitle="Quét mã QR trên hộp hoặc nhập mã kích hoạt"
+          footer={
+            <Link
+              href={`/cases/${caseId}`}
+              className="mx-auto flex min-h-11 items-center px-4 text-sm font-medium"
+            >
+              Quay lại
+            </Link>
+          }
+        >
+          <div className="flex flex-col gap-5 md:flex-row md:items-start">
+            <div className="md:flex-1">
+              <QrScanner<string>
+                parse={parseBoxQr}
+                onResult={(code) => redeemBoxCode(code)}
+                rejectMessage="Mã QR không hợp lệ. Quét mã trên hộp game."
+                prompt="Quét mã QR trên hộp game"
+                hint="Chạm để bật camera"
+              />
+            </div>
+            <p className="text-center text-[13px] md:self-center">Hoặc</p>
+            <div className="flex flex-col gap-1.5 md:flex-1">
+              <label
+                htmlFor="box-code"
+                className="text-lg font-semibold leading-[22px]"
+              >
+                Mã kích hoạt
+              </label>
+              <input
+                id="box-code"
+                value={boxCode}
+                onChange={(e) => {
+                  setBoxCode(e.target.value.toUpperCase());
+                  setError(null);
+                }}
+                maxLength={14}
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="XXXX-XXXX-XXXX"
+                className="h-[38px] w-full rounded-(--px-r) border border-(--px-field-line) bg-(--px-field) px-[15px] text-[13px] font-semibold tracking-widest text-(--px-field-ink) outline-none placeholder:font-normal placeholder:tracking-normal placeholder:text-(--px-field-muted) focus-visible:ring-2 focus-visible:ring-(--px-accent)"
+              />
+              <p className="text-[11px] text-(--px-field-muted)">
+                Mã 12 ký tự in trên hộp game
+              </p>
+            </div>
+          </div>
+          <PhysicalError>{error}</PhysicalError>
+          <PhysicalButton type="submit" disabled={redeeming}>
+            {redeeming ? "Đang kích hoạt…" : "Kích hoạt"}
+          </PhysicalButton>
+        </PhysicalPanel>
+      </form>
+    );
+  }
+
+  // ═══════════════ STEP: CREATE ═══════════════
   if (step === "create") {
     return (
       <form onSubmit={submitCreate}>
@@ -204,51 +350,42 @@ export function PhysicalEntry({
     );
   }
 
-  if (step === "join") {
+  // ═══════════════ STEP: JOIN-CODE (nhập mã phòng, không QR) ═══════════════
+  if (step === "join-code") {
     return (
-      <form onSubmit={submitCode}>
+      <form onSubmit={submitRoomCode}>
         <PhysicalPanel
+          title="Tham gia phòng"
+          subtitle="Nhập mã phòng từ trưởng phòng"
           footer={
             <PhysicalTextButton onClick={() => go("choose")}>
               Quay lại
             </PhysicalTextButton>
           }
         >
-          <QrScanner
-            onResult={({ code: scanned, caseId: scannedCase }) => {
-              // QR phòng của vụ khác: chuyển sang trang vụ đó, form tự điền mã.
-              if (scannedCase && normalizeCaseId(scannedCase) !== caseId) {
-                router.push(playPath(normalizeCaseId(scannedCase), scanned));
-                return;
-              }
-              setCode(scanned);
-              go("join-name");
-            }}
-          />
-          <p className="text-center text-[13px]">Hoặc</p>
           <div className="flex flex-col gap-1.5">
             <label
-              htmlFor="physical-code"
+              htmlFor="room-code"
               className="text-lg font-semibold leading-[22px]"
             >
               Mã phòng
             </label>
             <input
-              id="physical-code"
-              value={code}
+              id="room-code"
+              value={roomCode}
               onChange={(e) => {
-                setCode(e.target.value.toUpperCase());
+                setRoomCode(e.target.value.toUpperCase());
                 setError(null);
               }}
               maxLength={6}
               autoCapitalize="characters"
               autoComplete="off"
               spellCheck={false}
-              placeholder="Nhập mã code"
+              placeholder="Nhập mã phòng"
               className="h-[38px] w-full rounded-(--px-r) border border-(--px-field-line) bg-(--px-field) px-[15px] text-[13px] font-semibold tracking-widest text-(--px-field-ink) outline-none placeholder:font-normal placeholder:tracking-normal placeholder:text-(--px-field-muted) focus-visible:ring-2 focus-visible:ring-(--px-accent)"
             />
             <p className="text-[11px] text-(--px-field-muted)">
-              Nhập mã code từ trưởng phòng
+              Mã 4 ký tự từ trưởng phòng
             </p>
           </div>
           <PhysicalError>{error}</PhysicalError>
@@ -258,18 +395,19 @@ export function PhysicalEntry({
     );
   }
 
+  // ═══════════════ STEP: JOIN-NAME ═══════════════
   if (step === "join-name") {
     return (
       <form onSubmit={submitJoin}>
         <PhysicalPanel
           title="Tham gia phòng"
           subtitle={
-            code
-              ? `Mã phòng ${normalizeRoomCode(code) ?? code}`
-              : "Nhập mã phòng hoặc quét QR để tham gia"
+            roomCode
+              ? `Mã phòng ${normalizeRoomCode(roomCode) ?? roomCode}`
+              : "Nhập mã phòng để tham gia"
           }
           footer={
-            <PhysicalTextButton onClick={() => go("join")}>
+            <PhysicalTextButton onClick={() => go("join-code")}>
               Quay lại
             </PhysicalTextButton>
           }
@@ -284,6 +422,7 @@ export function PhysicalEntry({
     );
   }
 
+  // ═══════════════ STEP: CHOOSE ═══════════════
   const options = [
     canSolo && {
       title: "Chơi một mình",
@@ -303,9 +442,9 @@ export function PhysicalEntry({
     },
     {
       title: "Tham gia phòng",
-      note: "Vào phòng của đồng đội bằng mã hoặc QR",
+      note: "Nhập mã phòng từ trưởng phòng để vào phòng",
       action: "Tham gia ngay",
-      onClick: () => go("join"),
+      onClick: () => go("join-code"),
       disabled: false,
     },
   ].filter((o): o is Exclude<typeof o, false> => Boolean(o));
@@ -324,20 +463,22 @@ export function PhysicalEntry({
       }
     >
       {exitMessage && <PhysicalError>{exitMessage}</PhysicalError>}
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-5 md:flex-row">
         {options.map((option, i) => (
           <div
             key={option.title}
-            className="flex flex-col gap-3 rounded-(--px-r-panel) border-2 border-(--px-line-2) bg-(--px-panel-2) p-2.5"
+            className="flex flex-1 flex-col gap-3 rounded-(--px-r-panel) border-2 border-(--px-line-2) bg-(--px-panel-2) p-2.5"
           >
-            <div className="flex items-center gap-[9px]">
+            <div className="flex items-center gap-[9px] md:flex-col md:items-start md:gap-3">
               <img
                 src={`${PHYSICAL_ASSET}/badge-${i + 1}.svg`}
                 alt=""
-                className="h-[63px] w-[54px] shrink-0"
+                className="h-[63px] w-[54px] shrink-0 md:h-10 md:w-9"
               />
               <div className="flex flex-col gap-[5px]">
-                <h2 className="text-xl font-bold leading-6">{option.title}</h2>
+                <h2 className="text-xl font-bold leading-6 md:text-base">
+                  {option.title}
+                </h2>
                 <p className="text-[10px] font-medium leading-3 text-(--px-field-muted)">
                   {option.note}
                 </p>

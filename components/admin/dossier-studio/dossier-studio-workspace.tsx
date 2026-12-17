@@ -8,6 +8,7 @@ import type { DbCaseDossier, DbCaseEvidence } from "@/lib/types/database";
 import { DossierLoiKhaiSheet } from "./dossier-loi-khai-sheet";
 import { DossierLyLichSheet } from "./dossier-ly-lich-sheet";
 import { DossierEvidenceCard } from "./dossier-evidence-card";
+import { DossierBoardLayoutView } from "./dossier-board-layout-view";
 import {
   UserCheck,
   FileText,
@@ -20,6 +21,19 @@ import { toast } from "@/components/ui/toast";
 import { FIXED_HS_PAPER, FIXED_LK_PAPER } from "./paper-presets";
 
 export interface DossierStudioWorkspaceProps {
+  viewMode: "by_type" | "by_dossier";
+  dossiers: DbCaseDossier[];
+  onUpdateDossierItemPosition: (
+    dossierKey: string,
+    itemKey: string,
+    pos: { x: number; y: number },
+  ) => void;
+  onBatchUpdateDossierLayout: (
+    updates: Array<{
+      dossierKey: string;
+      layoutConfig: Record<string, { x: number; y: number }>;
+    }>,
+  ) => void;
   canvasContainerRef: React.RefObject<HTMLDivElement | null>;
   handleMouseDown: (e: React.MouseEvent) => void;
   handleMouseMove: (e: React.MouseEvent) => void;
@@ -66,6 +80,10 @@ export interface DossierStudioWorkspaceProps {
 }
 
 export function DossierStudioWorkspace({
+  viewMode,
+  dossiers,
+  onUpdateDossierItemPosition,
+  onBatchUpdateDossierLayout,
   canvasContainerRef,
   handleMouseDown,
   handleMouseMove,
@@ -153,6 +171,42 @@ export function DossierStudioWorkspace({
           </div>
         )}
 
+        {viewMode === "by_dossier" ? (
+          <DossierBoardLayoutView
+            dossiers={dossiers}
+            activeDossier={activeDossier}
+            hsDocs={displayedHsDocs}
+            lkDocs={displayedLkDocs}
+            evidenceList={displayedEvidence}
+            zoomScale={zoomScale}
+            activeSectionType={activeSectionType}
+            selectedTagCode={selectedTagCode}
+            selectedEvidenceId={selectedEvidenceId}
+            hsData={hsData}
+            lkData={lkData}
+            highlightEditable={highlightEditable}
+            showSeal={showSeal}
+            sealAngle={sealAngle}
+            onSelectHs={(docItem) => {
+              setSelectedTagCode(docItem.tag_code);
+              setActiveSectionType("ly_lich");
+              setHsData(docItem.content as LyLichData);
+            }}
+            onSelectLk={(docItem) => {
+              setSelectedTagCode(docItem.tag_code);
+              setActiveSectionType("loi_khai");
+              setLkData(docItem.content as LoiKhaiData);
+            }}
+            onSelectEvidence={handleSelectEvidence}
+            updateMatrixHsDocument={updateMatrixHsDocument}
+            onUploadHsPhoto={onUploadHsPhoto}
+            updateMatrixLkDocument={updateMatrixLkDocument}
+            setLightboxUrl={setLightboxUrl}
+            onUpdateDossierItemPosition={onUpdateDossierItemPosition}
+            onBatchUpdateDossierLayout={onBatchUpdateDossierLayout}
+          />
+        ) : (
+          <>
         {/* PHÂN KHU 1: HỒ SƠ LÝ LỊCH (A4 NGANG) */}
         <div id="canvas-ly-lich-section" className="flex flex-col gap-4">
           <div className="sticky left-0 z-10 flex items-center gap-2.5 bg-[#141618]/90 border border-white/10 px-3.5 py-1.5 rounded-lg w-fit backdrop-blur-md shadow-sm">
@@ -310,6 +364,8 @@ export function DossierStudioWorkspace({
             })}
           </div>
         </div>
+          </>
+        )}
       </div>
     </main>
   );

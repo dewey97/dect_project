@@ -1,20 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useTransition } from "react";
-import {
-  Smartphone,
-  Save,
-  Upload,
-  Clock,
-  Battery,
-  Wifi,
-  Shield,
-  Plus,
-  Trash2,
-  CheckCircle,
-  AlertCircle,
-  Image as ImageIcon,
-} from "lucide-react";
+import { Save, Upload, Plus, X, Check } from "lucide-react";
 import type { CaseCharacterDevice } from "@/lib/types/database";
 import {
   DEVICE_PRESET_LIST,
@@ -154,273 +141,236 @@ export function DeviceForm({
       if (res.success) {
         setSaveStatus({
           type: "success",
-          message: "Device saved.",
+          message: "Đã lưu",
         });
-        setTimeout(() => setSaveStatus({ type: "idle" }), 4000);
+        setTimeout(() => setSaveStatus({ type: "idle" }), 2500);
       } else {
         setSaveStatus({
           type: "error",
-          message: res.error || "Failed to save device.",
+          message: res.error || "Không lưu được.",
         });
       }
     });
   };
 
   const settingsInfo = device.settings_info || {};
+  const preset = getDevicePreset(device.model_id, device.chassis);
 
   return (
-    <div className="space-y-6 text-sm">
-      {/* Save Action */}
-      <div className="flex justify-end">
-        <button
-          onClick={handleSave}
-          disabled={isPending}
-          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 active:scale-95 text-white font-medium text-xs transition-all disabled:opacity-50 cursor-pointer shadow-sm"
-        >
-          <Save className="size-3.5" />
-          {isPending ? "Saving..." : "Save"}
-        </button>
-      </div>
+    <div className="text-xs text-zinc-300">
+      {/* Thiết bị, hình nền, trạng thái & màn khóa */}
+      <SectionTitle first>Thiết bị & hiển thị</SectionTitle>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Mẫu máy">
+          <select
+            id="device-preset-select"
+            data-testid="device-preset-select"
+            aria-label="Mẫu máy"
+            value={device.model_id || preset.id}
+            onChange={(e) => {
+              const chosen = getDevicePreset(e.target.value as PhonePresetId);
+              const updated: CaseCharacterDevice = {
+                ...device,
+                model_id: chosen.id,
+                chassis: chosen.chassis,
+              };
+              setDevice(updated);
+              onDeviceChange(updated);
+            }}
+            className={`${baseFieldClass} w-40 pr-6`}
+          >
+            {DEVICE_PRESET_LIST.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name.replace(/\s*\(.*\)\s*$/, "")}
+              </option>
+            ))}
+          </select>
+        </Field>
 
-      {saveStatus.type === "success" && (
-        <div className="p-3 rounded-lg bg-emerald-950/60 border border-emerald-700/60 text-emerald-300 text-xs flex items-center gap-2">
-          <CheckCircle className="size-4 shrink-0" />
-          <span>{saveStatus.message}</span>
-        </div>
-      )}
-      {saveStatus.type === "error" && (
-        <div className="p-3 rounded-lg bg-red-950/60 border border-red-700/60 text-red-300 text-xs flex items-center gap-2">
-          <AlertCircle className="size-4 shrink-0" />
-          <span>{saveStatus.message}</span>
-        </div>
-      )}
-
-      {/* Section 1: Chassis & Model */}
-      <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4 space-y-4">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-          <Smartphone className="size-3.5 text-zinc-400" />
-          Chassis & Identity
-        </h3>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1">
-              Device Preset
-            </label>
-            <select
-              id="device-preset-select"
-              data-testid="device-preset-select"
-              value={
-                device.model_id ||
-                getDevicePreset(device.model_id, device.chassis).id
-              }
-              onChange={(e) => {
-                const presetId = e.target.value as PhonePresetId;
-                const chosen = getDevicePreset(presetId);
-                const updated: CaseCharacterDevice = {
-                  ...device,
-                  model_id: chosen.id,
-                  chassis: chosen.chassis,
-                };
-                setDevice(updated);
-                onDeviceChange(updated);
-              }}
-              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-sky-500"
-            >
-              {DEVICE_PRESET_LIST.map((preset) => (
-                <option key={preset.id} value={preset.id}>
-                  {preset.name} ({preset.description})
-                </option>
-              ))}
-            </select>
-            <p className="text-[11px] text-zinc-400 mt-1">
-              Frame: {getDevicePreset(device.model_id, device.chassis).frameW}×
-              {getDevicePreset(device.model_id, device.chassis).frameH}px
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1">
-              Label
-            </label>
+        <div className="inline-flex items-center rounded-lg bg-zinc-900">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-zinc-300 hover:text-white">
+            <Upload className="size-3.5" />
+            {uploadingField === "wallpaper_url"
+              ? "Đang tải..."
+              : device.wallpaper_url
+                ? "Đổi hình nền"
+                : "Tải hình nền"}
             <input
-              type="text"
-              value={device.label || ""}
-              onChange={(e) => handleChange("label", e.target.value)}
-              placeholder="VD: iPhone 6s Plus (64GB, Space Gray)"
-              className="w-full px-3 py-2 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-sky-500"
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => handleFileUpload(e, "wallpaper_url")}
             />
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-zinc-300 mb-1">
-            Description
           </label>
-          <textarea
-            rows={2}
-            value={device.description || ""}
-            onChange={(e) => handleChange("description", e.target.value)}
-            placeholder="VD: Thu giữ trong túi áo nạn nhân tại hiện trường, màn hình rạn nhẹ góc trên..."
-            className="w-full px-3 py-2 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-sky-500 resize-none"
-          />
-        </div>
-      </div>
-
-      {/* Section 2: Wallpaper & Media */}
-      <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4 space-y-4">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-          <ImageIcon className="size-3.5 text-zinc-400" />
-          Wallpaper
-        </h3>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1">
-              Home Wallpaper
-            </label>
-            <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 cursor-pointer text-xs">
-              <Upload className="size-3.5" />
-              {uploadingField === "wallpaper_url" ? "Uploading..." : "Upload"}
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => handleFileUpload(e, "wallpaper_url")}
-              />
-            </label>
-            {device.wallpaper_url && (
-              <p className="mt-1 text-[11px] text-zinc-500 font-mono truncate max-w-[260px]">
-                {device.wallpaper_url}
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Section 3: Status Bar & Lock Screen (compact) */}
-      <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4 space-y-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-          <Clock className="size-3.5 text-zinc-400" />
-          Status Bar & Lock Screen
-        </h3>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-[11px] text-zinc-400 mb-1">
-              Frozen Time
-            </label>
-            <input
-              type="text"
-              value={device.status_bar?.time || "21:30"}
-              onChange={(e) => handleStatusBarChange("time", e.target.value)}
-              placeholder="21:30"
-              className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 font-mono focus:outline-none focus:border-sky-500"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-zinc-400 mb-1">
-              Pin (%)
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={100}
-              value={device.status_bar?.battery ?? 15}
-              onChange={(e) =>
-                handleStatusBarChange("battery", Number(e.target.value))
-              }
-              className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 font-mono focus:outline-none focus:border-sky-500"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-zinc-400 mb-1">
-              Carrier
-            </label>
-            <input
-              type="text"
-              value={device.status_bar?.service_text || "Không có Dịch vụ"}
-              onChange={(e) =>
-                handleStatusBarChange("service_text", e.target.value)
-              }
-              placeholder="Viettel..."
-              className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-sky-500"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-zinc-400 mb-1">
-              Lock Screen Date
-            </label>
-            <input
-              type="text"
-              value={device.lock_screen?.date || "Thứ Bảy, 23 tháng 7"}
-              onChange={(e) => handleLockScreenChange("date", e.target.value)}
-              placeholder="Thứ Bảy, 23 tháng 7"
-              className="w-full px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-sky-500"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Section 4: Settings Info Key-Values */}
-      <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4 space-y-4">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-          <Shield className="size-3.5 text-zinc-400" />
-          Settings Info
-        </h3>
-
-        <div className="space-y-2">
-          {Object.entries(settingsInfo).map(([key, val]) => (
-            <div
-              key={key}
-              className="flex items-center gap-2 bg-zinc-950/70 p-2 rounded-lg border border-zinc-800/80"
+          {device.wallpaper_url && (
+            <button
+              type="button"
+              onClick={() => handleChange("wallpaper_url", "")}
+              aria-label="Bỏ hình nền"
+              title="Bỏ hình nền"
+              className="border-l border-zinc-800 px-1.5 py-1.5 text-zinc-500 hover:text-red-400 cursor-pointer"
             >
-              <span className="w-32 text-xs font-mono text-zinc-400 truncate capitalize">
-                {key.replace(/_/g, " ")}:
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+
+        <Field label="Giờ">
+          <input
+            type="text"
+            value={device.status_bar?.time || "21:30"}
+            onChange={(e) => handleStatusBarChange("time", e.target.value)}
+            placeholder="21:30"
+            className={`${baseFieldClass} w-16 text-center font-mono`}
+          />
+        </Field>
+        <Field label="Pin %">
+          <input
+            type="number"
+            min={1}
+            max={100}
+            value={device.status_bar?.battery ?? 15}
+            onChange={(e) =>
+              handleStatusBarChange("battery", Number(e.target.value))
+            }
+            className={`${baseFieldClass} w-14 text-center font-mono`}
+          />
+        </Field>
+        <Field label="Nhà mạng" className="min-w-[110px] flex-1">
+          <input
+            type="text"
+            value={device.status_bar?.service_text || "Không có Dịch vụ"}
+            onChange={(e) =>
+              handleStatusBarChange("service_text", e.target.value)
+            }
+            placeholder="Viettel"
+            className={fieldClass}
+          />
+        </Field>
+        <Field label="Ngày màn khóa" className="min-w-[140px] flex-[1.3]">
+          <input
+            type="text"
+            value={device.lock_screen?.date || "Thứ Bảy, 23 tháng 7"}
+            onChange={(e) => handleLockScreenChange("date", e.target.value)}
+            placeholder="Thứ Bảy, 23 tháng 7"
+            className={fieldClass}
+          />
+        </Field>
+
+        <div className="ml-auto flex items-center gap-2">
+          {saveStatus.type === "success" && (
+            <span className="flex items-center gap-1 text-emerald-400">
+              <Check className="size-3.5" /> {saveStatus.message}
+            </span>
+          )}
+          {saveStatus.type === "error" && (
+            <span className="text-red-400">{saveStatus.message}</span>
+          )}
+          <button
+            onClick={handleSave}
+            disabled={isPending}
+            className="flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 font-medium text-white hover:bg-sky-500 disabled:opacity-50 cursor-pointer"
+          >
+            <Save className="size-3.5" />
+            {isPending ? "Đang lưu..." : "Lưu"}
+          </button>
+        </div>
+      </div>
+
+      {/* Thông tin trong Cài đặt */}
+      <div>
+        <SectionTitle>Thông tin trong Cài đặt</SectionTitle>
+        <div className="divide-y divide-zinc-800/70">
+          {Object.entries(settingsInfo).map(([key, val]) => (
+            <div key={key} className="group flex items-center gap-2 py-1">
+              <span className="w-28 shrink-0 truncate capitalize text-zinc-500">
+                {key.replace(/_/g, " ")}
               </span>
               <input
                 type="text"
                 value={String(val)}
                 onChange={(e) => handleSettingsChange(key, e.target.value)}
-                className="flex-1 px-2.5 py-1 bg-zinc-900 border border-zinc-700 rounded text-xs text-zinc-200 focus:outline-none focus:border-sky-500"
+                className={`${ghostClass} flex-1`}
               />
               <button
                 type="button"
                 onClick={() => handleRemoveSetting(key)}
-                className="p-1 text-zinc-500 hover:text-red-400 cursor-pointer"
-                title="Xóa trường này"
+                aria-label={`Xóa ${key}`}
+                className="p-1 text-zinc-600 opacity-0 hover:text-red-400 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
               >
-                <Trash2 className="size-3.5" />
+                <X className="size-3.5" />
               </button>
             </div>
           ))}
-        </div>
-
-        {/* Add custom setting field */}
-        <div className="flex gap-2 pt-2 border-t border-zinc-800/80">
-          <input
-            type="text"
-            placeholder="Key (e.g. imei, sim_operator)"
-            value={customKey}
-            onChange={(e) => setCustomKey(e.target.value)}
-            className="w-44 px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-sky-500"
-          />
-          <input
-            type="text"
-            placeholder="Value"
-            value={customVal}
-            onChange={(e) => setCustomVal(e.target.value)}
-            className="flex-1 px-2.5 py-1.5 bg-zinc-950 border border-zinc-700 rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-sky-500"
-          />
-          <button
-            type="button"
-            onClick={handleAddCustomSetting}
-            className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium flex items-center gap-1 cursor-pointer"
-          >
-            <Plus className="size-3.5" /> Add
-          </button>
+          <div className="flex items-center gap-2 py-1">
+            <input
+              type="text"
+              placeholder="Tên trường (imei, sim...)"
+              value={customKey}
+              onChange={(e) => setCustomKey(e.target.value)}
+              className={`${ghostClass} w-28 shrink-0`}
+            />
+            <input
+              type="text"
+              placeholder="Giá trị"
+              value={customVal}
+              onChange={(e) => setCustomVal(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleAddCustomSetting()}
+              className={`${ghostClass} flex-1`}
+            />
+            <button
+              type="button"
+              onClick={handleAddCustomSetting}
+              disabled={!customKey.trim()}
+              aria-label="Thêm trường"
+              className="p-1 text-zinc-400 hover:text-white disabled:opacity-30 cursor-pointer"
+            >
+              <Plus className="size-3.5" />
+            </button>
+          </div>
         </div>
       </div>
     </div>
+  );
+}
+
+const baseFieldClass =
+  "rounded-lg bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-200 outline-none focus:ring-1 focus:ring-sky-500";
+const fieldClass = `${baseFieldClass} w-full`;
+const ghostClass =
+  "rounded px-1.5 py-1 bg-transparent text-xs text-zinc-200 outline-none hover:bg-zinc-900 focus:bg-zinc-900 placeholder:text-zinc-600";
+
+export function SectionTitle({
+  children,
+  first,
+}: {
+  children: React.ReactNode;
+  first?: boolean;
+}) {
+  return (
+    <h3
+      className={`mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 ${
+        first ? "" : "mt-6 border-t border-zinc-800 pt-4"
+      }`}
+    >
+      {children}
+    </h3>
+  );
+}
+
+function Field({
+  label,
+  className = "",
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className={`block ${className}`}>
+      <span className="mb-1 block text-[11px] text-zinc-500">{label}</span>
+      {children}
+    </label>
   );
 }

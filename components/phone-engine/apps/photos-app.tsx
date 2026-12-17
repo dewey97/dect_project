@@ -3,11 +3,14 @@
 import { useState, useEffect } from "react";
 import {
   Image as ImageIcon,
+  Images,
   ArrowLeft,
   Info,
-  CloudOff,
   Loader2,
   RefreshCw,
+  Heart,
+  Layers,
+  Search,
 } from "lucide-react";
 import { cn, normalizeImageUrl } from "@/lib/utils";
 import { usePhoneData } from "@/lib/hooks/use-phone-data";
@@ -221,27 +224,17 @@ export function PhotosApp({ onBackToHome }: PhotosAppProps) {
               </button>
             </div>
           ) : photos.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4 pb-14">
-              <div className="size-16 rounded-full bg-[#1C1C1E] border border-white/10 flex items-center justify-center text-[#8E8E93]">
-                <CloudOff className="size-8 stroke-[1.5]" />
-              </div>
-              <div className="space-y-1.5 max-w-[260px]">
-                <h2 className="text-[16px] font-bold text-white tracking-tight">
-                  Thư viện trống
-                </h2>
-                <p className="text-[12px] text-[#8E8E93]">
-                  Không tìm thấy ảnh trong hồ sơ vụ án.
-                </p>
-              </div>
-              <button
-                onClick={refetch}
-                className="px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-[#8E8E93] hover:text-white text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
-              >
-                <RefreshCw className="size-3" /> Làm mới
-              </button>
+            <div className="flex-1 flex flex-col items-center justify-center px-6 text-center pb-6">
+              <Images className="size-12 text-[#636366] stroke-[1.25] mb-3" />
+              <h2 className="text-[17px] font-semibold text-white tracking-tight mb-1">
+                Không có ảnh hoặc video
+              </h2>
+              <p className="text-[13px] text-[#8E8E93] leading-snug max-w-[230px]">
+                Ảnh bạn chụp bằng Camera hoặc lưu về máy sẽ xuất hiện tại đây.
+              </p>
             </div>
           ) : (
-            <div className="flex-1 overflow-y-auto p-1 pb-10 flex flex-col justify-between">
+            <div className="flex-1 overflow-y-auto p-1 flex flex-col justify-between">
               <div className="grid grid-cols-3 gap-1">
                 {photos.map((photo) => (
                   <StudioEditableItem
@@ -282,6 +275,26 @@ export function PhotosApp({ onBackToHome }: PhotosAppProps) {
               </div>
             </div>
           )}
+
+          {/* iOS Photos Tab Bar */}
+          <div className="shrink-0 bg-[#161618]/90 backdrop-blur-md border-t border-white/10 px-3 pt-1.5 pb-5 grid grid-cols-4 text-[10px] select-none">
+            <div className="flex flex-col items-center gap-0.5 text-[#0A84FF]">
+              <Images className="size-[18px] stroke-[2]" />
+              <span className="font-medium">Thư viện</span>
+            </div>
+            <div className="flex flex-col items-center gap-0.5 text-[#8E8E93]">
+              <Heart className="size-[18px] stroke-[1.75]" />
+              <span>Cho bạn</span>
+            </div>
+            <div className="flex flex-col items-center gap-0.5 text-[#8E8E93]">
+              <Layers className="size-[18px] stroke-[1.75]" />
+              <span>Album</span>
+            </div>
+            <div className="flex flex-col items-center gap-0.5 text-[#8E8E93]">
+              <Search className="size-[18px] stroke-[1.75]" />
+              <span>Tìm kiếm</span>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -88,6 +88,7 @@ export interface PhoneSimulatorProps {
   onPinClue?: (clueId: string, metadata?: Record<string, unknown>) => void;
   initialApp?: string;
   initialThreadKey?: string;
+  initialPhoneTab?: "recents" | "keypad" | "contacts";
 }
 
 const BASE_DEVICE: Device = {
@@ -133,11 +134,13 @@ function PhoneScreenContent({
   onClose,
   apps: customApps,
   initialThreadKey,
+  initialPhoneTab,
 }: {
   frameless?: boolean;
   onClose?: () => void;
   apps?: DbCasePhoneApp[];
   initialThreadKey?: string;
+  initialPhoneTab?: "recents" | "keypad" | "contacts";
 }) {
   const {
     device,
@@ -194,7 +197,10 @@ function PhoneScreenContent({
               />
             )}
             {activeApp === "phone" && (
-              <PhoneApp initialTab="keypad" onBackToHome={goHome} />
+              <PhoneApp
+                initialTab={initialPhoneTab || "keypad"}
+                onBackToHome={goHome}
+              />
             )}
             {activeApp === "safari" && (
               <SafariApp history={history} onBackToHome={goHome} />
@@ -329,11 +335,13 @@ function PhoneSimulatorShell({
   onClose,
   apps,
   initialThreadKey,
+  initialPhoneTab,
 }: {
   frameless?: boolean;
   onClose?: () => void;
   apps?: DbCasePhoneApp[];
   initialThreadKey?: string;
+  initialPhoneTab?: "recents" | "keypad" | "contacts";
 }) {
   const { isLocked, unlock, goHome, device } = usePhone();
 
@@ -362,6 +370,7 @@ function PhoneSimulatorShell({
         onClose={onClose}
         apps={apps}
         initialThreadKey={initialThreadKey}
+        initialPhoneTab={initialPhoneTab}
       />
     </DeviceChassis>
   );
@@ -383,6 +392,7 @@ export function PhoneSimulator({
   onPinClue,
   initialApp,
   initialThreadKey,
+  initialPhoneTab,
 }: PhoneSimulatorProps) {
   const activeDevice: Device = {
     ...BASE_DEVICE,
@@ -410,6 +420,7 @@ export function PhoneSimulator({
           onClose={onClose}
           apps={apps}
           initialThreadKey={initialThreadKey}
+          initialPhoneTab={initialPhoneTab}
         />
       </EvidenceAnchorProvider>
     </PhoneProvider>

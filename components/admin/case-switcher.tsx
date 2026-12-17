@@ -65,33 +65,22 @@ export function CaseSwitcher({
         aria-expanded={open}
         title={`Case: ${current?.title ?? currentCaseId}`}
         className={cn(
-          "w-full rounded-lg border border-amber-500/25 bg-amber-500/10 text-amber-200 transition-colors hover:bg-amber-500/15",
+          "w-full rounded-lg text-zinc-200 transition-colors cursor-pointer",
+          open
+            ? "bg-zinc-800/90 text-white"
+            : "bg-zinc-900/60 hover:bg-zinc-800/70",
           isCollapsed
-            ? "flex flex-col items-center gap-1 px-1 py-2"
+            ? "flex items-center justify-center py-2"
             : "flex items-center gap-2.5 px-2.5 py-2 text-left",
         )}
       >
-        <Folders
-          className={cn(
-            "shrink-0 text-amber-400",
-            isCollapsed ? "size-4.5" : "size-4",
-          )}
-        />
-        {isCollapsed ? (
-          <span className="block max-w-full truncate text-[10px] font-semibold leading-none">
-            Case
-          </span>
-        ) : (
+        <Folders className="size-4 shrink-0 text-zinc-400" />
+        {!isCollapsed && (
           <>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[10px] font-mono uppercase tracking-wider text-amber-400/70">
-                Case
-              </span>
-              <span className="block truncate text-sm font-semibold">
-                {current?.title ?? currentCaseId}
-              </span>
+            <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
+              {current?.title ?? currentCaseId}
             </span>
-            <ChevronsUpDown className="size-4 shrink-0 text-amber-400/70" />
+            <ChevronsUpDown className="size-3.5 shrink-0 text-zinc-500" />
           </>
         )}
       </button>
@@ -101,40 +90,48 @@ export function CaseSwitcher({
           role="listbox"
           aria-label="Chọn case"
           className={cn(
-            "absolute z-50 mt-1 w-64 overflow-hidden rounded-lg border border-white/10 bg-zinc-950 shadow-2xl",
+            "absolute z-50 mt-1.5 w-64 overflow-hidden rounded-xl border border-white/10 bg-zinc-900/95 backdrop-blur-xl shadow-2xl p-1",
             isCollapsed ? "left-full top-0 ml-2 mt-0" : "left-0 right-0 w-auto",
           )}
         >
-          <ul className="max-h-80 overflow-y-auto py-1">
-            {cases.map((c) => (
-              <li key={c.slug}>
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={c.slug === currentCaseId}
-                  onClick={() => choose(c.slug)}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-200 hover:bg-zinc-800"
-                >
-                  <Check
+          <ul className="max-h-80 overflow-y-auto space-y-0.5">
+            {cases.map((c) => {
+              const selected = c.slug === currentCaseId;
+              return (
+                <li key={c.slug}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => choose(c.slug)}
                     className={cn(
-                      "size-4 shrink-0",
-                      c.slug === currentCaseId ? "text-amber-400" : "invisible",
+                      "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer",
+                      selected
+                        ? "bg-zinc-800 text-white font-medium"
+                        : "text-zinc-300 hover:bg-zinc-800/60 hover:text-white",
                     )}
-                  />
-                  <span className="min-w-0 flex-1 truncate">{c.title}</span>
-                  <span className="shrink-0 font-mono text-[10px] text-zinc-500">
-                    {c.slug}
-                  </span>
-                </button>
-              </li>
-            ))}
+                  >
+                    <Check
+                      className={cn(
+                        "size-3.5 shrink-0",
+                        selected ? "text-sky-400" : "invisible",
+                      )}
+                    />
+                    <span className="min-w-0 flex-1 truncate">{c.title}</span>
+                    <span className="shrink-0 font-mono text-[10px] text-zinc-500">
+                      {c.slug}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
           <Link
             href="/studio/cases"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 border-t border-white/10 px-3 py-2 text-sm text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+            className="mt-1 flex items-center gap-2 rounded-lg border-t border-white/5 px-2.5 py-2 text-xs text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100 transition-colors"
           >
-            <Settings2 className="size-4" />
+            <Settings2 className="size-3.5" />
             Quản lý case
           </Link>
         </div>

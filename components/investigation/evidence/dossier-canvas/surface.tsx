@@ -58,7 +58,6 @@ export interface DossierCanvasSurfaceProps {
   pan: { x: number; y: number; };
   zoomScale: number;
   activeDraggingId: string | null;
-  renderInvestigationBoard: React.ReactNode;
   getItemPosition: (key: string) => { x: number; y: number; };
   handleItemDragStart: (e: React.PointerEvent, key: string) => void;
   handleItemPointerMove: (_e: React.PointerEvent) => void;
@@ -99,7 +98,6 @@ export function DossierCanvasSurface({
   pan,
   zoomScale,
   activeDraggingId,
-  renderInvestigationBoard,
   getItemPosition,
   handleItemDragStart,
   handleItemPointerMove,
@@ -160,56 +158,6 @@ export function DossierCanvasSurface({
           }}
           className="absolute top-0 left-0 relative select-none"
         >
-          {/* ============================================================== */}
-          {/* PHÂN KHU 0: BẢNG ĐIỀU TRA TRÊN MẶT BÀN (MAIN INVESTIGATION CANVAS) */}
-          {/* ============================================================== */}
-          {renderInvestigationBoard && (() => {
-            const key = "inv_board";
-            const pos = getItemPosition(key);
-            const isDragging = activeDraggingId === key;
-
-            return (
-              <div
-                key="inv_board"
-                id="board-investigation-canvas"
-                data-dossier-card="true"
-                data-tour="canvas-desk-investigation-board"
-                onMouseDown={(e) => e.stopPropagation()}
-                style={{
-                  position: "absolute",
-                  left: `${pos.x}px`,
-                  top: `${pos.y}px`,
-                  zIndex: isDragging ? 55 : 12,
-                  width: "896px",
-                  height: "1200px",
-                }}
-                className={cn(
-                  "relative select-none border-0 bg-transparent transition-shadow duration-150 group/board-item shadow-[0_20px_50px_rgba(0,0,0,0.85)]",
-                  isDragging && "shadow-[0_35px_90px_rgba(0,0,0,0.95)] scale-[1.01]"
-                )}
-              >
-                {/* Tay nắm kéo di chuyển nổi tinh tế (chỉ hiện khi hover ở đỉnh bảng) */}
-                <div
-                  data-drag-handle="true"
-                  onMouseDown={(e) => e.stopPropagation()}
-                  onPointerDown={(e) => handleItemDragStart(e, key)}
-                  onPointerMove={handleItemPointerMove}
-                  onPointerUp={handleItemPointerUp}
-                  className="absolute -top-3 left-1/2 -translate-x-1/2 z-40 opacity-0 group-hover/board-item:opacity-100 transition-all duration-200 flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-900/95 border border-amber-600/50 text-amber-200 shadow-xl cursor-grab active:cursor-grabbing text-[11px] font-mono whitespace-nowrap backdrop-blur-md select-none"
-                  title="Nhấn giữ và kéo để di chuyển Bảng điều tra trên bàn"
-                >
-                  <GripHorizontal className="size-3.5 text-amber-400" />
-                  <span>KÉO DI CHUYỂN BẢNG</span>
-                </div>
-
-                {/* Bảng điều tra Fullsize Không Viền */}
-                <div className="w-full h-full relative overflow-hidden">
-                  {renderInvestigationBoard}
-                </div>
-              </div>
-            );
-          })()}
-
           {/* ============================================================== */}
           {/* PHÂN KHU 1: HỒ SƠ & BIÊN BẢN LẤY LỜI KHAI (STATEMENTS)        */}
           {/* ============================================================== */}

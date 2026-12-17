@@ -3,12 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  Save,
-  ExternalLink,
-  Upload,
-} from "lucide-react";
+import { ArrowLeft, Save, ExternalLink, Upload } from "lucide-react";
 import type { DbCase, CaseStatus } from "@/lib/types/database";
 import { updateCase } from "@/lib/actions/case-actions";
 import { uploadEvidenceAsset } from "@/lib/actions/evidence-actions";
@@ -51,7 +46,7 @@ export function CaseDetailClient({ initialCase }: { initialCase: DbCase }) {
   const handleFileUpload = async (
     file: File,
     field: "cover_image_url",
-    setLoading: (val: boolean) => void
+    setLoading: (val: boolean) => void,
   ) => {
     setLoading(true);
     try {
@@ -136,7 +131,9 @@ export function CaseDetailClient({ initialCase }: { initialCase: DbCase }) {
                 type="text"
                 required
                 value={caseData.title}
-                onChange={(e) => setCaseData({ ...caseData, title: e.target.value })}
+                onChange={(e) =>
+                  setCaseData({ ...caseData, title: e.target.value })
+                }
                 className="w-full bg-zinc-950 border border-white/10 rounded-md px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-amber-500"
               />
             </div>
@@ -147,12 +144,21 @@ export function CaseDetailClient({ initialCase }: { initialCase: DbCase }) {
               </label>
               <select
                 value={caseData.status}
-                onChange={(e) => setCaseData({ ...caseData, status: e.target.value as CaseStatus })}
+                onChange={(e) =>
+                  setCaseData({
+                    ...caseData,
+                    status: e.target.value as CaseStatus,
+                  })
+                }
                 className="w-full bg-zinc-950 border border-white/10 rounded-md px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-amber-500"
               >
-                <option value="DRAFT">DRAFT (Bản nháp - Chỉ thấy trong Studio)</option>
+                <option value="DRAFT">
+                  DRAFT (Bản nháp - Chỉ thấy trong Studio)
+                </option>
                 <option value="IN_REVIEW">IN_REVIEW (Đang nghiệm thu)</option>
-                <option value="PUBLISHED">PUBLISHED (Xuất bản - Mở chơi tại /activate)</option>
+                <option value="PUBLISHED">
+                  PUBLISHED (Xuất bản - Mở chơi)
+                </option>
                 <option value="ARCHIVED">ARCHIVED (Lưu trữ / Đóng)</option>
               </select>
             </div>
@@ -163,7 +169,12 @@ export function CaseDetailClient({ initialCase }: { initialCase: DbCase }) {
               </label>
               <select
                 value={caseData.difficulty}
-                onChange={(e) => setCaseData({ ...caseData, difficulty: Number(e.target.value) })}
+                onChange={(e) =>
+                  setCaseData({
+                    ...caseData,
+                    difficulty: Number(e.target.value),
+                  })
+                }
                 className="w-full bg-zinc-950 border border-white/10 rounded-md px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-amber-500"
               >
                 <option value={1}>★☆☆☆☆ 1 - Nhập môn</option>
@@ -182,7 +193,12 @@ export function CaseDetailClient({ initialCase }: { initialCase: DbCase }) {
                 <input
                   type="text"
                   value={caseData.cover_image_url || ""}
-                  onChange={(e) => setCaseData({ ...caseData, cover_image_url: e.target.value })}
+                  onChange={(e) =>
+                    setCaseData({
+                      ...caseData,
+                      cover_image_url: e.target.value,
+                    })
+                  }
                   placeholder="/images/... hoặc https://..."
                   className="flex-1 bg-zinc-950 border border-white/10 rounded-md px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-amber-500"
                 />
@@ -195,7 +211,12 @@ export function CaseDetailClient({ initialCase }: { initialCase: DbCase }) {
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
-                      if (f) handleFileUpload(f, "cover_image_url", setIsUploadingCover);
+                      if (f)
+                        handleFileUpload(
+                          f,
+                          "cover_image_url",
+                          setIsUploadingCover,
+                        );
                     }}
                   />
                 </label>
@@ -210,7 +231,9 @@ export function CaseDetailClient({ initialCase }: { initialCase: DbCase }) {
             <textarea
               rows={2}
               value={caseData.synopsis || ""}
-              onChange={(e) => setCaseData({ ...caseData, synopsis: e.target.value })}
+              onChange={(e) =>
+                setCaseData({ ...caseData, synopsis: e.target.value })
+              }
               placeholder="Tóm tắt bối cảnh vụ việc ngắn gọn..."
               className="w-full bg-zinc-950 border border-white/10 rounded-md px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-amber-500"
             />
@@ -223,7 +246,9 @@ export function CaseDetailClient({ initialCase }: { initialCase: DbCase }) {
             <textarea
               rows={4}
               value={caseData.full_story || ""}
-              onChange={(e) => setCaseData({ ...caseData, full_story: e.target.value })}
+              onChange={(e) =>
+                setCaseData({ ...caseData, full_story: e.target.value })
+              }
               placeholder="Cốt truyện đầy đủ, dòng thời gian sự kiện..."
               className="w-full bg-zinc-950 border border-white/10 rounded-md px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-amber-500 font-sans"
             />
@@ -232,7 +257,10 @@ export function CaseDetailClient({ initialCase }: { initialCase: DbCase }) {
 
         <p className="text-xs text-zinc-500">
           Ảnh khám xét hiện trường (360 và panorama) sửa ở mục{" "}
-          <a href={`/studio/scene-360?case=${caseData.slug}`} className="text-amber-400 underline-offset-4 hover:underline">
+          <a
+            href={`/studio/scene-360?case=${caseData.slug}`}
+            className="text-amber-400 underline-offset-4 hover:underline"
+          >
             Hiện Trường 360
           </a>
           .

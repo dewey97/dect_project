@@ -8,11 +8,17 @@ import {
   Loader2,
   Play,
   Pause,
-  Volume2,
   Maximize2,
   Film,
+  Plus,
+  ArrowUp,
 } from "lucide-react";
-import { cn, normalizeImageUrl, normalizeMediaUrl } from "@/lib/utils";
+import {
+  cn,
+  normalizeImageUrl,
+  normalizeMediaUrl,
+  normalizeAudioUrl,
+} from "@/lib/utils";
 import { usePhoneData } from "@/lib/hooks/use-phone-data";
 import { effectiveTimestamps, threadSortKey } from "@/lib/phone/message-time";
 import { EvidenceAnchorItem } from "../core/evidence-anchor-item";
@@ -92,28 +98,35 @@ export function MessagesApp({
   const { data: rawMessagesData, loading, error } = usePhoneData("messages");
 
   // Ref to message stream container to auto-scroll to latest message
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   // Auto-scroll to latest messages when opening a conversation
   useEffect(() => {
     if (selectedThread) {
       // Use requestAnimationFrame / small timeout to guarantee DOM rendered
       const timer = setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "instant" });
+        const el = scrollContainerRef.current;
+        if (el) {
+          el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
+        }
       }, 50);
       return () => clearTimeout(timer);
     }
   }, [selectedThread?.id]);
 
-  // Global audio element reference
+  // Ref to currently playing audio element (prevents overlapping playback)
+  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Global audio element cleanup on unmount
   useEffect(() => {
     return () => {
-      // Cleanup audio playback on unmount
-      if (activeAudioId) {
-        setIsPlayingAudio(false);
+      if (activeAudioRef.current) {
+        activeAudioRef.current.pause();
+        activeAudioRef.current.src = "";
+        activeAudioRef.current = null;
       }
     };
-  }, [activeAudioId]);
+  }, []);
 
   // Đọc danh sách tin nhắn phẳng (flat rows) từ bảng phone_messages,
   // nhóm theo thread_key và sắp xếp tuần tự theo slot_index.
@@ -280,23 +293,27 @@ export function MessagesApp({
 
   // Play audio toggle
   const togglePlayAudio = (msgId: string, audioUrl: string) => {
-    const existingAudio = document.getElementById(
-      "msg-active-audio",
-    ) as HTMLAudioElement;
-
-    if (activeAudioId === msgId && isPlayingAudio) {
-      if (existingAudio) existingAudio.pause();
-      setIsPlayingAudio(false);
+    if (activeAudioId === msgId && activeAudioRef.current) {
+      if (isPlayingAudio) {
+        activeAudioRef.current.pause();
+        setIsPlayingAudio(false);
+      } else {
+        activeAudioRef.current
+          .play()
+          .then(() => setIsPlayingAudio(true))
+          .catch(() => setIsPlayingAudio(false));
+      }
       return;
     }
 
-    if (existingAudio) {
-      existingAudio.pause();
-      existingAudio.remove();
+    if (activeAudioRef.current) {
+      activeAudioRef.current.pause();
+      activeAudioRef.current.src = "";
+      activeAudioRef.current = null;
     }
 
-    const audio = new Audio(audioUrl);
-    audio.id = "msg-active-audio";
+    const audio = new Audio(normalizeAudioUrl(audioUrl));
+    activeAudioRef.current = audio;
     setActiveAudioId(msgId);
     setIsPlayingAudio(true);
     setAudioProgress(0);
@@ -320,16 +337,20 @@ export function MessagesApp({
       setIsPlayingAudio(false);
       setAudioProgress(0);
       setActiveAudioId(null);
+      activeAudioRef.current = null;
     };
 
     audio.onerror = () => {
       setIsPlayingAudio(false);
       setActiveAudioId(null);
+      activeAudioRef.current = null;
     };
 
     audio.play().catch((err) => {
       console.warn("Could not play audio message:", err);
       setIsPlayingAudio(false);
+      setActiveAudioId(null);
+      activeAudioRef.current = null;
     });
   };
 
@@ -381,7 +402,10 @@ export function MessagesApp({
           </div>
 
           {/* Messages Bubble Stream */}
-          <div className="flex-1 overflow-y-auto no-scrollbar px-3 py-2 space-y-2 flex flex-col justify-start pb-8 scroll-smooth">
+          <div
+            ref={scrollContainerRef}
+            className="flex-1 overflow-y-auto no-scrollbar px-3 py-2 flex flex-col justify-start scroll-smooth"
+          >
             <div className="text-center my-0.5">
               <span className="text-[11px] text-[#717786] bg-[#E9E7ED] px-2.5 py-0.5 rounded-full font-medium">
                 iMessage · iSMS
@@ -390,9 +414,19 @@ export function MessagesApp({
 
             {selectedThread.messages.map((msg: ParsedMessage, mIdx: number) => {
               const isMe = msg.role === "sent";
+              const prevMsg = selectedThread.messages[mIdx - 1];
               const nextMsg = selectedThread.messages[mIdx + 1];
-              const shownTime =
-                !nextMsg || nextMsg.timestamp?.trim() ? threadTimes[mIdx] : "";
+              const sameGroupAsPrev =
+                Boolean(prevMsg) &&
+                prevMsg.role === msg.role &&
+                (!msg.timestamp?.trim() ||
+                  msg.timestamp.trim() === threadTimes[mIdx - 1]);
+              const sameGroupAsNext =
+                Boolean(nextMsg) &&
+                nextMsg.role === msg.role &&
+                (!nextMsg.timestamp?.trim() ||
+                  nextMsg.timestamp.trim() === threadTimes[mIdx]);
+              const shownTime = !sameGroupAsNext ? threadTimes[mIdx] : "";
               const attachment = msg.attachment;
               return (
                 <StudioEditableItem
@@ -411,6 +445,11 @@ export function MessagesApp({
                   <div
                     className={cn(
                       "flex flex-col w-full",
+                      mIdx === 0
+                        ? "mt-1.5"
+                        : sameGroupAsPrev
+                          ? "mt-0.5"
+                          : "mt-2.5",
                       isMe ? "items-end" : "items-start",
                     )}
                   >
@@ -425,82 +464,76 @@ export function MessagesApp({
                       {attachment?.type === "audio" && (
                         <div
                           className={cn(
-                            "rounded-[20px] p-2.5 px-3.5 mb-1 shadow-xs relative transition-all flex items-center gap-3 min-w-[210px]",
+                            "rounded-[20px] px-3 py-2 mb-1 shadow-xs relative transition-all flex items-center gap-2.5 min-w-[200px]",
                             isMe
                               ? "bg-[#0058BC] text-white rounded-br-[4px]"
                               : "bg-[#E9E7ED] text-[#1A1B1F] rounded-bl-[4px]",
                           )}
                         >
                           <button
+                            type="button"
                             onClick={() =>
                               togglePlayAudio(msg.id, attachment.url)
                             }
                             className={cn(
-                              "size-8 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer shadow-xs",
+                              "size-8 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer",
                               isMe
                                 ? "bg-white text-[#0058BC] hover:bg-slate-100"
                                 : "bg-[#0058BC] text-white hover:bg-[#004899]",
                             )}
-                            title="Nghe tin nhắn thoại"
+                            title={
+                              activeAudioId === msg.id && isPlayingAudio
+                                ? "Tạm dừng"
+                                : "Nghe tin nhắn thoại"
+                            }
                           >
                             {activeAudioId === msg.id && isPlayingAudio ? (
-                              <Pause className="size-4 fill-current" />
+                              <Pause className="size-3.5 fill-current" />
                             ) : (
-                              <Play className="size-4 fill-current ml-0.5" />
+                              <Play className="size-3.5 fill-current ml-0.5" />
                             )}
                           </button>
 
-                          <div className="flex-1 min-w-0 flex flex-col justify-center">
-                            <div className="flex items-center justify-between gap-2 mb-1">
-                              <span
-                                className={cn(
-                                  "text-[11px] font-semibold tracking-wide uppercase flex items-center gap-1",
-                                  isMe ? "text-white/80" : "text-[#717786]",
-                                )}
-                              >
-                                <Volume2 className="size-3" /> Tin nhắn thoại
-                              </span>
-                              <span
-                                className={cn(
-                                  "text-[11px] font-mono",
-                                  isMe ? "text-white/90" : "text-[#414755]",
-                                )}
-                              >
-                                {loadedDurations[msg.id] ||
-                                  attachment.duration ||
-                                  "0:08"}
-                              </span>
-                            </div>
-
-                            {/* Audio Waveform visualization */}
-                            <div className="h-3 flex items-center gap-[3px] w-full">
-                              {[
-                                30, 70, 45, 90, 60, 100, 40, 80, 50, 85, 30, 95,
-                                60, 40, 70,
-                              ].map((heightPercent, barIdx) => {
-                                const barThreshold = (barIdx / 15) * 100;
-                                const isPast =
-                                  activeAudioId === msg.id &&
-                                  audioProgress >= barThreshold;
-                                return (
-                                  <div
-                                    key={barIdx}
-                                    className={cn(
-                                      "flex-1 rounded-full transition-colors",
-                                      isMe
-                                        ? isPast
-                                          ? "bg-white"
-                                          : "bg-white/40"
-                                        : isPast
-                                          ? "bg-[#0058BC]"
-                                          : "bg-[#C1C6D7]",
-                                    )}
-                                    style={{ height: `${heightPercent}%` }}
-                                  />
-                                );
-                              })}
-                            </div>
+                          {/* Waveform */}
+                          <div className="flex-1 min-w-0 h-5 flex items-center gap-[2px]">
+                            {[
+                              28, 55, 80, 42, 95, 65, 38, 88, 50, 75, 100, 45,
+                              70, 35, 85, 60, 40, 72, 50, 30,
+                            ].map((heightPercent, barIdx, arr) => {
+                              const barThreshold =
+                                (barIdx / (arr.length - 1)) * 100;
+                              const isPast =
+                                activeAudioId === msg.id &&
+                                audioProgress >= barThreshold;
+                              return (
+                                <div
+                                  key={barIdx}
+                                  className={cn(
+                                    "flex-1 min-w-[2px] rounded-full transition-colors",
+                                    isMe
+                                      ? isPast
+                                        ? "bg-white"
+                                        : "bg-white/35"
+                                      : isPast
+                                        ? "bg-[#0058BC]"
+                                        : "bg-[#B5BAC9]",
+                                  )}
+                                  style={{ height: `${heightPercent}%` }}
+                                />
+                              );
+                            })}
                           </div>
+
+                          <span
+                            className={cn(
+                              "text-[11px] font-mono tabular-nums shrink-0",
+                              isMe ? "text-white/90" : "text-[#414755]",
+                            )}
+                          >
+                            {loadedDurations[msg.id] ||
+                              attachment.duration ||
+                              "0:00"}
+                          </span>
                         </div>
                       )}
 
@@ -583,10 +616,16 @@ export function MessagesApp({
                       {Boolean(msg.text) && (
                         <div
                           className={cn(
-                            "rounded-[18px] px-3 py-1.5 text-[14.5px] leading-snug shadow-xs relative transition-all font-normal",
+                            "rounded-[18px] px-3 py-1.5 max-w-full text-[14.5px] leading-snug shadow-xs relative transition-all font-normal",
                             isMe
-                              ? "bg-[#0058BC] text-white rounded-br-[4px]"
-                              : "bg-[#E9E7ED] text-[#1A1B1F] rounded-bl-[4px]",
+                              ? cn(
+                                  "bg-[#0058BC] text-white",
+                                  !sameGroupAsNext && "rounded-br-[4px]",
+                                )
+                              : cn(
+                                  "bg-[#E9E7ED] text-[#1A1B1F]",
+                                  !sameGroupAsNext && "rounded-bl-[4px]",
+                                ),
                           )}
                         >
                           <p className="whitespace-pre-wrap break-words">
@@ -605,8 +644,22 @@ export function MessagesApp({
                 </StudioEditableItem>
               );
             })}
-            {/* Invisible bottom anchor for auto-scroll */}
-            <div ref={messagesEndRef} className="h-2 shrink-0" />
+          </div>
+
+          {/* iOS iMessage Composer Bar (Diegetic visual bar) */}
+          <div
+            aria-hidden="true"
+            className="shrink-0 px-3 py-2 bg-[#FAF9FE] border-t border-[#E3E2E7] flex items-center gap-2 select-none pointer-events-none"
+          >
+            <div className="size-7 rounded-full bg-[#E9E7ED] text-[#717786] flex items-center justify-center shrink-0">
+              <Plus className="size-4" />
+            </div>
+            <div className="flex-1 h-8 rounded-full border border-[#D4D5DE] bg-white pl-3 pr-1 flex items-center justify-between">
+              <span className="text-[13px] text-[#8E93A2]">iMessage</span>
+              <div className="size-6 rounded-full bg-[#C7CAD6] text-white flex items-center justify-center">
+                <ArrowUp className="size-3.5" />
+              </div>
+            </div>
           </div>
         </div>
       ) : (

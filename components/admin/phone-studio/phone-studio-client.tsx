@@ -3,7 +3,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Smartphone,
-  Grid,
   MessageSquare,
   Phone,
   Users,
@@ -42,7 +41,6 @@ import {
 
 type StudioTab =
   | "device"
-  | "apps"
   | "messages"
   | "calls"
   | "contacts"
@@ -84,7 +82,6 @@ interface PhoneStudioClientProps {
   initialBankTxs: DbPhoneBankTx[];
   initialHistory: DbPhoneBrowserHistory[];
   initialCharacters: DbCaseCharacter[];
-  checkpoints?: Array<{ checkpoint_id: string; title: string }>;
 }
 
 export function PhoneStudioClient({
@@ -99,7 +96,6 @@ export function PhoneStudioClient({
   initialNotes,
   initialBankTxs,
   initialHistory,
-  checkpoints = [],
 }: PhoneStudioClientProps) {
   const caseId = initialCaseId;
   const [activeTab, setActiveTab] = useState<StudioTab>("device");
@@ -120,6 +116,9 @@ export function PhoneStudioClient({
   const [initialThreadKey, setInitialThreadKey] = useState<string | undefined>(
     undefined,
   );
+  const [initialPhoneTab, setInitialPhoneTab] = useState<
+    "recents" | "keypad" | "contacts" | undefined
+  >(undefined);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -138,9 +137,19 @@ export function PhoneStudioClient({
 
   const handleTabClick = useCallback((tab: StudioTab) => {
     setActiveTab(tab);
+    if (tab === "device") {
+      setInitialApp(undefined);
+      setInitialPhoneTab(undefined);
+      setInitialThreadKey(undefined);
+      setPreviewKey((k) => k + 1);
+      return;
+    }
     const appTab = APP_TABS.find((t) => t.id === tab);
     if (appTab) {
       setInitialApp(appTab.phoneApp);
+      setInitialPhoneTab(
+        tab === "calls" ? "recents" : tab === "contacts" ? "contacts" : undefined,
+      );
       setInitialThreadKey(undefined);
       setPreviewKey((k) => k + 1);
     }
@@ -220,13 +229,7 @@ export function PhoneStudioClient({
                 active={activeTab === "device"}
                 icon={Sliders}
                 label="Device"
-                onClick={() => setActiveTab("device")}
-              />
-              <SidebarTab
-                active={activeTab === "apps"}
-                icon={Grid}
-                label="Apps"
-                onClick={() => setActiveTab("apps")}
+                onClick={() => handleTabClick("device")}
               />
 
               <div className="h-px bg-zinc-800 my-2" />
@@ -257,14 +260,15 @@ export function PhoneStudioClient({
                   onBusyChange={setIsBusy}
                 />
               )}
-              {activeTab === "apps" && (
-                <AppLauncherEditor
-                  caseId={caseId}
-                  initialApps={apps}
-                  checkpoints={checkpoints}
-                  onAppsChange={(a) => setApps(a)}
-                  onBusyChange={setIsBusy}
-                />
+              {activeTab === "device" && (
+                <div className="mt-6">
+                  <AppLauncherEditor
+                    caseId={caseId}
+                    initialApps={apps}
+                    onAppsChange={(a) => setApps(a)}
+                    onBusyChange={setIsBusy}
+                  />
+                </div>
               )}
               {activeTab === "messages" && (
                 <MessagesEditor
@@ -352,6 +356,7 @@ export function PhoneStudioClient({
                     frameless={false}
                     initialApp={initialApp}
                     initialThreadKey={initialThreadKey}
+                    initialPhoneTab={initialPhoneTab}
                   />
                 </PhoneDataOverrideContext>
               </div>

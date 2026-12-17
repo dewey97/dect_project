@@ -58,20 +58,6 @@ export async function GET(
       });
     }
 
-    // Nếu tab photos chưa có dữ liệu trong phone_photos, đọc ảnh từ case_evidence
-    if (tab === "photos" && (!data || data.length === 0)) {
-      const { data: evPhotos } = await supabase
-        .from("case_evidence")
-        .select("*")
-        .eq("case_slug", caseSlug)
-        .in("kind", ["photo", "image"])
-        .order("slot_index", { ascending: true });
-
-      if (evPhotos && evPhotos.length > 0) {
-        data = evPhotos;
-      }
-    }
-
     // Two-way aliasing cho ảnh và vật chứng tương thích hoàn toàn giao diện cũ
     const mapped = (data || []).map((item: Record<string, unknown>) => {
       if (tab === "photos") {

@@ -30,6 +30,7 @@ import {
   type EraserMode,
 } from "./dossier-annotation-layer";
 import { CASE_000_DOSSIER_MAP } from "@/lib/hooks/use-dossier-documents";
+import { useCaseDossiers } from "@/lib/hooks/use-case-dossiers";
 import { useRoomSync } from "@/components/investigation/room/room-sync-context";
 import type { CanvasStickyNote } from "@/lib/types/room";
 import { DossierCanvasToolbar } from "./dossier-canvas/toolbar";
@@ -60,7 +61,6 @@ interface DossierCanvasBoardProps {
   onToggleDossierTray?: () => void;
   onOpenIndictment?: () => void;
   isBoardFullscreen?: boolean;
-  renderInvestigationBoard?: React.ReactNode;
 }
 
 export function DossierCanvasBoard({
@@ -78,9 +78,9 @@ export function DossierCanvasBoard({
   onToggleDossierTray,
   onOpenIndictment,
   isBoardFullscreen = false,
-  renderInvestigationBoard,
 }: DossierCanvasBoardProps) {
   const isLight = uiTheme === "light";
+  const { dossiers: caseDossiers } = useCaseDossiers(caseId);
   // Đồng bộ Realtime Group Play
   const { roomCode, roomState, syncUpdate, nickname } = useRoomSync();
 
@@ -270,37 +270,56 @@ export function DossierCanvasBoard({
     });
   }, [pdfItems, dossierDocuments]);
 
-  // Tính toán vị trí mặc định cho từng tài liệu
+  // Tính toán vị trí mặc định cho từng tài liệu (ưu tiên layout_config từ Dossier Studio)
   const defaultPositions = useMemo(() => {
+    const studioMap: Record<string, { x: number; y: number }> = {};
+    for (const d of caseDossiers) {
+      const cfg = d.layout_config;
+      if (!cfg || typeof cfg !== "object") continue;
+      for (const [k, pos] of Object.entries(cfg)) {
+        if (pos && typeof pos.x === "number" && typeof pos.y === "number") {
+          studioMap[k] = pos;
+          studioMap[k.toUpperCase()] = pos;
+        }
+      }
+    }
+
+    const resolvePos = (
+      key: string,
+      fallback: { x: number; y: number },
+    ): { x: number; y: number } =>
+      studioMap[key] || studioMap[key.toUpperCase()] || fallback;
+
     const map: Record<string, { x: number; y: number }> = {};
 
-    // 0. Bảng Điều Tra (Đặt ở vị trí trang trọng đầu bàn hồ sơ)
-    map["inv_board"] = { x: 80, y: 80 };
-
-    // Hàng 1: Biên bản Lời khai (A4 portrait ~860px bước nhảy, bắt đầu ngay sau Bảng điều tra)
+    // Hàng 1: Biên bản Lời khai (A4 portrait ~860px bước nhảy)
     lkDocuments.forEach((doc, idx) => {
-      map[`lk_${doc.tag_code}`] = { x: 1040 + idx * 920, y: 80 };
+      const key = `lk_${doc.tag_code}`;
+      map[key] = resolvePos(key, { x: 80 + idx * 920, y: 80 });
     });
 
     // Hàng 2: Lý lịch bị can (A4 landscape ~1180px bước nhảy, ngay dưới Bảng điều tra)
     hsDocuments.forEach((doc, idx) => {
-      map[`hs_${doc.tag_code}`] = { x: 80 + idx * 1180, y: 1380 };
+      const key = `hs_${doc.tag_code}`;
+      map[key] = resolvePos(key, { x: 80 + idx * 1180, y: 1380 });
     });
 
     // Hàng 3: Tài liệu lưu trữ & Kết quả giám định (A4 portrait ~920px bước nhảy)
     unmappedPdfItems.forEach((item, idx) => {
       const code = item.data.code || item.data.id;
-      map[`pdf_${code}`] = { x: 80 + idx * 920, y: 2350 };
+      const key = `pdf_${code}`;
+      map[key] = resolvePos(key, { x: 80 + idx * 920, y: 2350 });
     });
 
     // Hàng 4: Tang vật hiện trường
     evidenceItems.forEach((item, idx) => {
       const code = item.data.code || item.data.id;
-      map[`ev_${code}`] = { x: 80 + idx * 320, y: 3300 };
+      const key = `ev_${code}`;
+      map[key] = resolvePos(key, { x: 80 + idx * 320, y: 3300 });
     });
 
     return map;
-  }, [lkDocuments, hsDocuments, unmappedPdfItems, evidenceItems]);
+  }, [caseDossiers, lkDocuments, hsDocuments, unmappedPdfItems, evidenceItems]);
 
   const getItemPosition = useCallback(
     (key: string) => {
@@ -1162,7 +1181,6 @@ export function DossierCanvasBoard({
   pan={pan}
   zoomScale={zoomScale}
   activeDraggingId={activeDraggingId}
-  renderInvestigationBoard={renderInvestigationBoard}
   getItemPosition={getItemPosition}
   handleItemDragStart={handleItemDragStart}
   handleItemPointerMove={handleItemPointerMove}
@@ -1239,8 +1257,6 @@ export function DossierCanvasBoard({
   searchButtonRef={searchButtonRef}
   setIsSearchOpen={setIsSearchOpen}
   onOpenNotebook={onOpenNotebook}
-  renderInvestigationBoard={renderInvestigationBoard}
-  focusOnElement={focusOnElement}
   handleToggleAudio={handleToggleAudio}
   isAudioMuted={isAudioMuted}
   handleZoomOut={handleZoomOut}

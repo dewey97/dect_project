@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   MessageSquare,
   Plus,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { DraftMessageItem } from "./messages-editor";
 import { effectiveTimestamps } from "@/lib/phone/message-time";
+import { normalizeAudioUrl } from "@/lib/utils";
 
 export interface MessagesThreadPanelProps {
   activeThreadKey: string;
@@ -117,11 +118,7 @@ export function MessagesThreadPanel({
       handleUpdateRow(idx, "body", "");
       handleUpdateRow(idx, "attachment_type", kind);
       handleUpdateRow(idx, "attachment_url", null);
-      handleUpdateRow(
-        idx,
-        "attachment_duration",
-        kind === "audio" ? "0:08" : null,
-      );
+      handleUpdateRow(idx, "attachment_duration", null);
     }
   };
 
@@ -357,23 +354,9 @@ export function MessagesThreadPanel({
                   {/* Content: text or upload */}
                   <div className="min-w-0">
                     {kind === "text" ? (
-                      <textarea
-                        rows={1}
+                      <AutoResizeTextarea
                         value={msg.body || ""}
-                        onChange={(e) =>
-                          handleUpdateRow(idx, "body", e.target.value)
-                        }
-                        onInput={(e) => {
-                          const t = e.currentTarget;
-                          t.style.height = "auto";
-                          t.style.height = t.scrollHeight + "px";
-                        }}
-                        ref={(el) => {
-                          if (el) {
-                            el.style.height = "auto";
-                            el.style.height = el.scrollHeight + "px";
-                          }
-                        }}
+                        onChange={(val) => handleUpdateRow(idx, "body", val)}
                         placeholder="Nội dung..."
                         aria-label="Nội dung tin nhắn"
                         className={`${fieldClass} block w-full text-xs leading-relaxed resize-none overflow-hidden`}
@@ -382,10 +365,10 @@ export function MessagesThreadPanel({
                       <div className="flex items-center gap-2 px-1.5 py-1 text-xs">
                         <label className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 cursor-pointer shrink-0">
                           <Upload className="size-3.5 text-sky-400" />
-                          Tải lên
+                          {msg.attachment_url ? "Đổi file" : "Tải lên"}
                           <input
                             type="file"
-                            className="sr-only"
+                            className="hidden"
                             accept={kind === "audio" ? "audio/*" : "image/*"}
                             onChange={(e) => handleUploadAttachment(e, idx)}
                           />
@@ -398,36 +381,13 @@ export function MessagesThreadPanel({
                             className="h-9 w-9 shrink-0 rounded object-cover bg-zinc-800"
                           />
                         )}
-                        <input
-                          type="url"
-                          value={msg.attachment_url || ""}
-                          onChange={(e) =>
-                            handleUpdateRow(
-                              idx,
-                              "attachment_url",
-                              e.target.value.trim() || null,
-                            )
-                          }
-                          placeholder="hoặc dán URL..."
-                          aria-label={
-                            kind === "audio" ? "URL âm thanh" : "URL ảnh"
-                          }
-                          className={`${fieldClass} min-w-0 flex-1 text-[11px] font-mono text-zinc-400`}
-                        />
                         {kind === "audio" && (
-                          <input
-                            type="text"
-                            value={msg.attachment_duration || ""}
-                            onChange={(e) =>
-                              handleUpdateRow(
-                                idx,
-                                "attachment_duration",
-                                e.target.value,
-                              )
+                          <AudioDurationScanner
+                            url={msg.attachment_url}
+                            duration={msg.attachment_duration}
+                            onDetected={(dur) =>
+                              handleUpdateRow(idx, "attachment_duration", dur)
                             }
-                            placeholder="0:08"
-                            aria-label="Thời lượng"
-                            className={`${fieldClass} w-12 text-[11px] font-mono text-zinc-400`}
                           />
                         )}
                       </div>
@@ -477,5 +437,112 @@ export function MessagesThreadPanel({
         {draftMessages.length > 0 && renderGap(draftMessages.length)}
       </div>
     </div>
+  );
+}
+
+function AutoResizeTextarea({
+  value,
+  onChange,
+  placeholder,
+  className,
+  "aria-label": ariaLabel,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  className?: string;
+  "aria-label"?: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      className={className}
+    />
+  );
+}
+
+function formatAudioSeconds(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+}
+
+function AudioDurationScanner({
+  url,
+  duration,
+  onDetected,
+}: {
+  url: string | null | undefined;
+  duration: string | null | undefined;
+  onDetected: (formatted: string) => void;
+}) {
+  const [scanning, setScanning] = useState(false);
+  const onDetectedRef = useRef(onDetected);
+  onDetectedRef.current = onDetected;
+
+  useEffect(() => {
+    const trimmed = url?.trim();
+    if (!trimmed) {
+      setScanning(false);
+      return;
+    }
+
+    const src = normalizeAudioUrl(trimmed);
+    if (!src) return;
+
+    let cancelled = false;
+    setScanning(true);
+
+    const audio = new Audio();
+    audio.preload = "metadata";
+
+    const handleLoaded = () => {
+      if (cancelled) return;
+      setScanning(false);
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        const formatted = formatAudioSeconds(audio.duration);
+        if (formatted !== duration) {
+          onDetectedRef.current(formatted);
+        }
+      }
+    };
+
+    const handleError = () => {
+      if (!cancelled) setScanning(false);
+    };
+
+    audio.addEventListener("loadedmetadata", handleLoaded);
+    audio.addEventListener("error", handleError);
+    audio.src = src;
+
+    return () => {
+      cancelled = true;
+      audio.removeEventListener("loadedmetadata", handleLoaded);
+      audio.removeEventListener("error", handleError);
+      audio.src = "";
+    };
+  }, [url, duration]);
+
+  return (
+    <span
+      title="Thời lượng quét thực tế từ file âm thanh"
+      className="shrink-0 rounded bg-zinc-800/70 px-1.5 py-0.5 text-[11px] font-mono text-zinc-400"
+    >
+      {scanning ? "Đang quét..." : duration || "--:--"}
+    </span>
   );
 }
